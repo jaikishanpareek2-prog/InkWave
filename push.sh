@@ -1,0 +1,18 @@
+set -e
+cd "$HOME/inkwave-gradle"
+gh auth status 2>&1 | grep -q workflow || gh auth refresh -h github.com -s workflow
+U=$(gh api user -q .login)
+echo "GitHub user: $U"
+if [ -f "$HOME/sdk/my.keystore" ]; then
+  base64 -w0 "$HOME/sdk/my.keystore" | gh secret set KS_B64 -R "$U/inkwave"
+  echo "Signing key stored as a private secret."
+fi
+[ -d .git ] || git init -q -b main
+git config user.name "$U"
+git config user.email "$U@users.noreply.github.com"
+git add -A
+git commit -qm "${1:-InkWave gradle build}" || true
+git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$U/inkwave.git"
+gh auth setup-git
+git push -u origin main --force
+echo "PUSHED. Next: bash ~/inkwave-gradle/get.sh"
