@@ -84,8 +84,14 @@ class CornerSmoother {
         }
         jumps = 0
         for (i in 0 until 8) p[i] = p[i] + (found[i] - p[i]) * 0.4f
-        if (d < 0.015f) steady++ else steady = 0
-        state = if (steady >= 5) 2 else 1
+        if (d < 0.03f) {
+            if (steady < 10) steady++
+        } else if (d > 0.06f) {
+            steady = 0
+        } else if (steady > 0) {
+            steady--
+        }
+        state = if (steady >= 4 || (state == 2 && steady >= 2)) 2 else 1
     }
 }
 
