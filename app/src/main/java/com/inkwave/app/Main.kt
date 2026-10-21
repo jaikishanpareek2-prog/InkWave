@@ -1,6 +1,7 @@
 package com.inkwave.app
 
 import android.app.Activity
+import androidx.activity.ComponentActivity
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import android.app.AlertDialog
 import android.content.Context
@@ -388,7 +389,7 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
     }
 }
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var secBox: LinearLayout
     private var tmpPdf: File? = null
     private var busy: AlertDialog? = null
@@ -522,6 +523,17 @@ class MainActivity : Activity() {
         secBox.orientation = LinearLayout.VERTICAL
         col.addView(secBox, LinearLayout.LayoutParams(MATCH, WRAP))
         sv.addView(col)
+        if (!HomePrefs.classic(this)) {
+            setInkHome(
+                HomeActions(
+                    scan = { startScan() },
+                    tool = { id -> openTool(TOOLS[id]) },
+                    library = { startActivity(Intent(this, LibraryActivity::class.java)) },
+                    settings = { startActivity(Intent(this, SettingsActivity::class.java)) }
+                )
+            )
+            return
+        }
         setContentView(sv)
         buildChips()
         buildSections()
