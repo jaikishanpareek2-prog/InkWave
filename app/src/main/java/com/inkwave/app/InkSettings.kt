@@ -129,7 +129,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             try {
                 val dir = ScanImg.scansDir(ctx)
                 val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }
-                n.toString() + tr(" documents  ·  ", " документов  ·  ") + sizeText(dirSize(dir))
+                n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir))
             } catch (e: Exception) {
                 "-"
             }
