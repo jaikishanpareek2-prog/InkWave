@@ -435,6 +435,14 @@ class MainActivity : Activity() {
         lib.contentDescription = tr("My scans", "Мои сканы")
         lib.setOnClickListener { startActivity(Intent(this, LibraryActivity::class.java)) }
         lib.pressFx()
+        val thm = CookieIcon(this, 7, Mx.SURFACE_HI, Mx.PRIMARY)
+        thm.isClickable = true
+        thm.contentDescription = tr("Theme Studio", "Студия тем")
+        thm.setOnClickListener { startActivity(Intent(this, ThemeStudioActivity::class.java)) }
+        thm.pressFx()
+        val thmP = LinearLayout.LayoutParams(d(48), d(48))
+        thmP.rightMargin = d(10)
+        head.addView(thm, thmP)
         head.addView(lib, LinearLayout.LayoutParams(d(56), d(56)))
         val hp = LinearLayout.LayoutParams(MATCH, WRAP)
         hp.setMargins(d(22), 0, d(22), d(16))
