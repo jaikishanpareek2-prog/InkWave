@@ -43,6 +43,9 @@ class CameraActivity : Activity() {
     private var cam: CameraDevice? = null
     private var sess: CameraCaptureSession? = null
     private var reader: ImageReader? = null
+    private var liveReader: ImageReader? = null
+    private var live: LiveDetector? = null
+    private var overlay: DocOverlay? = null
     private var thread: HandlerThread? = null
     private var bg: Handler? = null
     private var sensorOri = 90
@@ -80,6 +83,10 @@ class CameraActivity : Activity() {
         holder = FrameLayout(this)
         tv = TextureView(this)
         holder.addView(tv, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        val ov = DocOverlay(this)
+        ov.labels = arrayOf(tr("Searching...", "Поиск..."), tr("Document found", "Документ найден"), tr("Ready", "Готово"))
+        overlay = ov
+        holder.addView(ov, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
         root.addView(holder, FrameLayout.LayoutParams(MATCH, MATCH))
         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
@@ -211,11 +218,16 @@ class CameraActivity : Activity() {
         t.start()
         thread = t
         bg = Handler(t.looper)
+        val lv = LiveDetector { c, st -> overlay?.setTarget(c, st) }
+        lv.start()
+        live = lv
         if (tv.isAvailable) openCamera()
     }
 
     override fun onPause() {
         closeCamera()
+        live?.stop()
+        live = null
         thread?.quitSafely()
         thread = null
         bg = null
@@ -238,6 +250,12 @@ class CameraActivity : Activity() {
         } catch (e: Exception) {
         }
         reader = null
+        try {
+            liveReader?.close()
+        } catch (e: Exception) {
+        }
+        liveReader = null
+        overlay?.setTarget(null, 0)
         opening = false
     }
 
@@ -318,6 +336,29 @@ class CameraActivity : Activity() {
             val rd = ImageReader.newInstance(jpg.width, jpg.height, ImageFormat.JPEG, 2)
             rd.setOnImageAvailableListener({ r -> onImage(r) }, b)
             reader = rd
+            val lv = live
+            if (lv != null) {
+                try {
+                    val ys = map.getOutputSizes(ImageFormat.YUV_420_888)
+                    var lb: Size? = null
+                    if (ys != null) {
+                        for (s in ys) {
+                            val cur = lb
+                            if (s.width >= 240 && s.width <= 800 && abs(s.width.toFloat() / s.height - ratio) < 0.03f) {
+                                if (cur == null || s.width * s.height > cur.width * cur.height) lb = s
+                            }
+                        }
+                    }
+                    if (lb != null) {
+                        lv.orient = sensorOri
+                        val lr = ImageReader.newInstance(lb.width, lb.height, ImageFormat.YUV_420_888, 2)
+                        lv.attach(lr)
+                        liveReader = lr
+                    }
+                } catch (e: Exception) {
+                    liveReader = null
+                }
+            }
             runOnUiThread {
                 fitPreview()
                 updateUi()
@@ -363,9 +404,10 @@ class CameraActivity : Activity() {
             tw = (ch.toFloat() * ps.height / ps.width).toInt()
         }
         tv.layoutParams = FrameLayout.LayoutParams(tw, th, Gravity.CENTER)
+        overlay?.layoutParams = FrameLayout.LayoutParams(tw, th, Gravity.CENTER)
     }
 
-    private fun startPreview() {
+    private fun startPreview(withLive: Boolean = true) {
         val c = cam ?: return
         val rd = reader ?: return
         val ps = prevSize ?: return
@@ -376,7 +418,13 @@ class CameraActivity : Activity() {
             val req = c.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             req.addTarget(surf)
             req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-            c.createCaptureSession(listOf(surf, rd.surface), object : CameraCaptureSession.StateCallback() {
+            val lr = if (withLive) liveReader else null
+            if (lr != null) req.addTarget(lr.surface)
+            val outs = ArrayList<Surface>()
+            outs.add(surf)
+            outs.add(rd.surface)
+            if (lr != null) outs.add(lr.surface)
+            c.createCaptureSession(outs, object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) {
                     if (cam == null) return
                     sess = s
@@ -387,12 +435,26 @@ class CameraActivity : Activity() {
                 }
 
                 override fun onConfigureFailed(s: CameraCaptureSession) {
-                    runOnUiThread { showProblem() }
+                    if (lr != null && cam != null) {
+                        dropLive()
+                        startPreview(false)
+                    } else {
+                        runOnUiThread { showProblem() }
+                    }
                 }
             }, bg)
         } catch (e: Exception) {
             runOnUiThread { showProblem() }
         }
+    }
+
+    private fun dropLive() {
+        try {
+            liveReader?.close()
+        } catch (e: Exception) {
+        }
+        liveReader = null
+        runOnUiThread { overlay?.visibility = View.GONE }
     }
 
     private fun shoot() {
