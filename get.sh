@@ -6,7 +6,7 @@ sleep 10
 ID=$(gh run list -R "$R" -L 1 --json databaseId -q '.[0].databaseId')
 if ! gh run watch "$ID" -R "$R" --exit-status >/dev/null 2>&1; then
   echo "BUILD FAILED. Send me these lines:"
-  gh run view "$ID" -R "$R" --log-failed 2>&1 | grep -E "e: |error:|What went wrong|Could not|FAILURE|Execution failed|not found|##\[error\]" | cut -c1-220 | head -30
+  gh run view "$ID" -R "$R" --log-failed 2>&1 | grep -E "e: |error:|What went wrong|Could not|FAILURE|Execution failed|not found|##\[error\]|Caused by|More than one|Duplicate|duplicate|Could not resolve" | cut -c1-220 | head -40
   exit 1
 fi
 rm -rf /sdcard/Download/iw-gh

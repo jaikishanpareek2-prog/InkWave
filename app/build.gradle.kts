@@ -52,6 +52,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            pickFirsts += setOf("**/libc++_shared.so", "**/libandroidx.graphics.path.so")
+        }
         resources {
             excludes += setOf(
                 "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA",
