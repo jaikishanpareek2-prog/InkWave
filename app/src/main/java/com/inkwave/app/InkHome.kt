@@ -185,7 +185,7 @@ fun ComponentActivity.setInkHome(a: HomeActions) {
 
 // ---------- icons ----------
 
-enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER }
+enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES }
 
 @Composable
 fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
@@ -245,6 +245,48 @@ fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
                 drawLine(tint, Offset(s * 0.5f, s * 0.46f), Offset(s * 0.5f, s * 0.68f), strokeWidth = sw, cap = StrokeCap.Round)
                 drawCircle(tint, radius = sw * 0.6f, center = Offset(s * 0.5f, s * 0.32f))
             }
+            IconKind.HAPTIC -> {
+                drawRoundRect(tint, topLeft = Offset(s * 0.34f, s * 0.18f), size = Size(s * 0.32f, s * 0.64f), cornerRadius = CornerRadius(s * 0.07f), style = st)
+                drawArc(tint, 120f, 120f, false, topLeft = Offset(s * 0.10f, s * 0.35f), size = Size(s * 0.20f, s * 0.30f), style = st)
+                drawArc(tint, -60f, 120f, false, topLeft = Offset(s * 0.70f, s * 0.35f), size = Size(s * 0.20f, s * 0.30f), style = st)
+            }
+            IconKind.WAVE -> {
+                val p = Path()
+                p.moveTo(s * 0.14f, s * 0.5f)
+                p.cubicTo(s * 0.26f, s * 0.22f, s * 0.38f, s * 0.22f, s * 0.5f, s * 0.5f)
+                p.cubicTo(s * 0.62f, s * 0.78f, s * 0.74f, s * 0.78f, s * 0.86f, s * 0.5f)
+                drawPath(p, tint, style = st)
+            }
+            IconKind.COMPACT -> {
+                drawLine(tint, Offset(s * 0.22f, s * 0.36f), Offset(s * 0.78f, s * 0.36f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.22f, s * 0.64f), Offset(s * 0.78f, s * 0.64f), strokeWidth = sw, cap = StrokeCap.Round)
+                val p = Path()
+                p.moveTo(s * 0.40f, s * 0.12f); p.lineTo(s * 0.5f, s * 0.22f); p.lineTo(s * 0.60f, s * 0.12f)
+                p.moveTo(s * 0.40f, s * 0.88f); p.lineTo(s * 0.5f, s * 0.78f); p.lineTo(s * 0.60f, s * 0.88f)
+                drawPath(p, tint, style = st)
+            }
+            IconKind.SPARK -> {
+                val p = Path()
+                p.moveTo(s * 0.5f, s * 0.12f); p.lineTo(s * 0.58f, s * 0.42f); p.lineTo(s * 0.88f, s * 0.5f)
+                p.lineTo(s * 0.58f, s * 0.58f); p.lineTo(s * 0.5f, s * 0.88f); p.lineTo(s * 0.42f, s * 0.58f)
+                p.lineTo(s * 0.12f, s * 0.5f); p.lineTo(s * 0.42f, s * 0.42f)
+                p.close()
+                drawPath(p, tint, style = st)
+            }
+            IconKind.CONTRAST -> {
+                drawCircle(tint, radius = s * 0.34f, center = Offset(s * 0.5f, s * 0.5f), style = st)
+                drawArc(tint, 90f, 180f, true, topLeft = Offset(s * 0.16f, s * 0.16f), size = Size(s * 0.68f, s * 0.68f))
+            }
+            IconKind.HOME -> {
+                val p = Path()
+                p.moveTo(s * 0.16f, s * 0.5f); p.lineTo(s * 0.5f, s * 0.18f); p.lineTo(s * 0.84f, s * 0.5f)
+                p.moveTo(s * 0.26f, s * 0.44f); p.lineTo(s * 0.26f, s * 0.82f); p.lineTo(s * 0.74f, s * 0.82f); p.lineTo(s * 0.74f, s * 0.44f)
+                drawPath(p, tint, style = st)
+            }
+            IconKind.SHAPES -> {
+                drawCircle(tint, radius = s * 0.18f, center = Offset(s * 0.34f, s * 0.34f), style = st)
+                drawRoundRect(tint, topLeft = Offset(s * 0.46f, s * 0.46f), size = Size(s * 0.38f, s * 0.38f), cornerRadius = CornerRadius(s * 0.06f), style = st)
+            }
             IconKind.FOLDER -> {
                 val p = Path()
                 p.moveTo(s * 0.16f, s * 0.30f); p.lineTo(s * 0.40f, s * 0.30f); p.lineTo(s * 0.48f, s * 0.40f)
@@ -269,7 +311,7 @@ fun ToolGlyph(id: Int, tint: Color, size: Dp) {
 
 @Composable
 fun CookieBadge(size: Dp, bg: Color, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.size(size).background(bg, CookieShape()), contentAlignment = Alignment.Center, content = content)
+    Box(modifier.size(size).background(bg, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center, content = content)
 }
 
 // Three friendly tones taken from the theme.
@@ -288,7 +330,7 @@ private fun toneFg(i: Int, c: InkColors): Color = when (((i % 3) + 3) % 3) {
 // ---------- small pieces ----------
 
 @Composable
-private fun Entrance(index: Int, content: @Composable () -> Unit) {
+fun Entrance(index: Int, content: @Composable () -> Unit) {
     val m = Ink.motion
     var shown by rememberSaveable { mutableStateOf(!m.animated) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -331,7 +373,7 @@ private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, onCl
             .size(52.dp)
             .inkClick(onClick = onClick)
             .semantics { contentDescription = desc }
-            .background(bg, CookieShape(9, 0.055f)),
+            .background(bg, PolarShape(Ink.cfg.iconShape)),
         contentAlignment = Alignment.Center
     ) {
         InkIcon(kind, fg, Modifier.size(24.dp))
@@ -356,7 +398,7 @@ private fun HomeHeader(a: HomeActions) {
                 .size(52.dp)
                 .inkClick(onClick = a.library)
                 .semantics { contentDescription = tr("My scans", "Мои сканы") }
-                .background(c.primaryContainer, CookieShape(9, 0.055f)),
+                .background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
             contentAlignment = Alignment.Center
         ) {
             ToolGlyph(1, c.onPrimaryContainer, 30.dp)
@@ -433,14 +475,14 @@ private fun Hero(onScan: () -> Unit) {
                 .size(170.dp)
                 .align(Alignment.TopEnd)
                 .offset(x = 56.dp, y = (-36).dp)
-                .background(c.primary.copy(alpha = 0.20f), CookieShape(8, 0.09f))
+                .background(c.primary.copy(alpha = 0.20f), PolarShape(Ink.cfg.iconShape))
         )
         Box(
             Modifier
                 .size(84.dp)
                 .align(Alignment.BottomEnd)
                 .offset(x = (-26).dp, y = (-22).dp)
-                .background(c.secondary.copy(alpha = 0.30f), CookieShape(6, 0.10f)),
+                .background(c.secondary.copy(alpha = 0.30f), PolarShape(Ink.cfg.iconShape)),
             contentAlignment = Alignment.Center
         ) {
             InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(38.dp))
@@ -578,17 +620,18 @@ private fun EmptyWorkspace(onScan: () -> Unit) {
 @Composable
 private fun ToolTile(tool: Tool, onClick: () -> Unit, modifier: Modifier) {
     val c = Ink.colors
+    val compact = Ink.cfg.compact
     Column(
         modifier
             .inkClick(onClick = onClick)
             .semantics { contentDescription = tr(tool.en, tool.ru) }
             .clip(Ink.shapes.card)
             .background(c.surface2)
-            .padding(horizontal = 8.dp, vertical = 14.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CookieBadge(56.dp, toneBg(tool.id, c)) { ToolGlyph(tool.id, toneFg(tool.id, c), 32.dp) }
-        Spacer(Modifier.height(10.dp))
+        CookieBadge(if (compact) 44.dp else 56.dp, toneBg(tool.id, c)) { ToolGlyph(tool.id, toneFg(tool.id, c), if (compact) 26.dp else 32.dp) }
+        Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
         InkText(tr(tool.en, tool.ru), size = 13, weight = FontWeight.Medium, align = TextAlign.Center, maxLines = 2)
     }
 }

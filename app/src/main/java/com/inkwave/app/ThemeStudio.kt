@@ -8,12 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +24,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -39,9 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -52,7 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-// Theme Studio: pick mode, color, shape, motion and performance with a live preview.
+// Look & feel (Theme Studio): theme cards, palettes, shapes, motion. Everything changes live.
 // Cancel keeps the old look. Apply saves it for every InkWave screen that uses InkWaveTheme.
 
 class ThemeStudioActivity : ComponentActivity() {
@@ -69,6 +75,7 @@ class ThemeStudioActivity : ComponentActivity() {
                 StudioScreen(
                     cfg = draft,
                     onChange = { draft = it },
+                    onReset = { draft = ThemeConfig() },
                     onApply = {
                         ThemeStore.save(this@ThemeStudioActivity, draft)
                         finish()
@@ -94,15 +101,108 @@ fun InkSystemBars() {
     }
 }
 
-private class SwatchItem(val id: String, val label: String, val color: Color?, val brush: Brush?)
+private fun modeLabel(m: ThemeMode): String = when (m) {
+    ThemeMode.SYSTEM -> tr("System", "Система")
+    ThemeMode.LIGHT -> tr("Light", "Светлая")
+    ThemeMode.DUSK -> tr("Dusk", "Сумерки")
+    ThemeMode.DARK -> tr("Dark", "Тёмная")
+    ThemeMode.OLED -> "OLED"
+}
+
+fun modeName(m: ThemeMode): String = modeLabel(m)
+
+fun paletteName(id: String): String = when (id) {
+    "dynamic" -> tr("Phone colors", "Цвета телефона")
+    "custom" -> tr("My color", "Мой цвет")
+    else -> InkAccents.find(id)?.label ?: id
+}
+
+// ---------- theme cards: a tiny phone drawn with that theme's own colors ----------
 
 @Composable
-private fun Swatch(item: SwatchItem, selected: Boolean, onClick: () -> Unit) {
+private fun MiniPhone(c: InkColors, modifier: Modifier = Modifier) {
+    Column(
+        modifier.background(c.bg).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(Modifier.fillMaxWidth(0.55f).height(8.dp).clip(RoundedCornerShape(50)).background(c.surface3))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(8.dp)).background(c.primaryContainer))
+            Box(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(8.dp)).background(c.tertiaryContainer))
+        }
+        Box(Modifier.fillMaxWidth(0.8f).height(5.dp).clip(RoundedCornerShape(50)).background(c.subtle.copy(alpha = 0.6f)))
+        Box(Modifier.fillMaxWidth(0.5f).height(5.dp).clip(RoundedCornerShape(50)).background(c.subtle.copy(alpha = 0.4f)))
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(50)).background(c.primary))
+    }
+}
+
+@Composable
+private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, onClick: () -> Unit) {
+    val c = Ink.colors
+    val ctx = LocalContext.current
+    val light = remember(cfg, mode) { buildInkColors(cfg.copy(mode = ThemeMode.LIGHT), false, false, ctx) }
+    val dark = remember(cfg, mode) {
+        buildInkColors(cfg.copy(mode = if (mode == ThemeMode.SYSTEM) ThemeMode.DARK else mode), true, mode == ThemeMode.OLED, ctx)
+    }
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier
+            .width(84.dp)
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = modeLabel(mode)
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(width = 84.dp, height = 128.dp)
+                .clip(shape)
+                .border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outline, shape)
+        ) {
+            if (mode == ThemeMode.LIGHT) {
+                MiniPhone(light, Modifier.fillMaxSize())
+            } else if (mode == ThemeMode.SYSTEM) {
+                MiniPhone(light, Modifier.fillMaxSize())
+                MiniPhone(
+                    dark,
+                    Modifier.fillMaxSize().drawWithContent {
+                        clipRect(left = size.width / 2f) { this@drawWithContent.drawContent() }
+                    }
+                )
+            } else {
+                MiniPhone(dark, Modifier.fillMaxSize())
+            }
+            if (selected) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).background(c.primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) { InkText("✓", size = 12, weight = FontWeight.Bold, color = c.onPrimary) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        InkText(modeLabel(mode), size = 13, weight = if (selected) FontWeight.Medium else FontWeight.Normal, color = if (selected) c.primary else c.subtle, maxLines = 1)
+    }
+}
+
+// ---------- palette dots: three colors in one circle, the chosen one turns into a cookie ----------
+
+private class PaletteItem(val id: String, val label: String, val brush: Brush?)
+
+@Composable
+private fun PaletteDot(item: PaletteItem, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
     val m = Ink.motion
-    val sz by animateDpAsState(if (selected) 56.dp else 48.dp, m.bouncy(), label = "sw")
+    val dark = c.dark
+    val cols = remember(item.id, dark) {
+        buildInkColors(ThemeConfig(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, accent = item.id), dark, false, null)
+    }
+    val t by animateFloatAsState(if (selected) 1f else 0f, m.bouncy<Float>(), label = "dot")
+    val shape: Shape = MorphShape(IconShape.CIRCLE, IconShape.COOKIE, t)
     Column(
-        modifier = Modifier
+        Modifier
             .width(76.dp)
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) {
@@ -111,31 +211,37 @@ private fun Swatch(item: SwatchItem, selected: Boolean, onClick: () -> Unit) {
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
-            val shape: Shape = if (selected) CookieShape(9, 0.07f) else CircleShape
+        Box(Modifier.size(64.dp).clip(shape), contentAlignment = Alignment.Center) {
             val b = item.brush
-            val base = Modifier.size(sz).clip(shape)
-            val filled = if (b != null) base.background(b, shape) else base.background(item.color ?: c.primary, shape)
-            Box(filled, contentAlignment = Alignment.Center) {
-                if (selected) InkText("✓", size = 20, weight = FontWeight.Bold, color = Color(0xFF101010))
+            if (b != null) {
+                Box(Modifier.fillMaxSize().background(b))
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().background(cols.primary))
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxSize().background(cols.primaryContainer))
+                        Box(Modifier.weight(1f).fillMaxSize().background(cols.tertiary))
+                    }
+                }
+            }
+            if (selected) {
+                Box(Modifier.size(28.dp).background(Color(0xCC000000), CircleShape), contentAlignment = Alignment.Center) {
+                    InkText("✓", size = 15, weight = FontWeight.Bold, color = Color.White)
+                }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        InkText(
-            item.label, size = 11,
-            color = if (selected) c.text else c.subtle,
-            align = TextAlign.Center, maxLines = 2
-        )
+        Spacer(Modifier.height(6.dp))
+        InkText(item.label, size = 11, color = if (selected) c.text else c.subtle, align = TextAlign.Center, maxLines = 2)
     }
 }
 
 @Composable
-private fun SwatchRow(items: List<SwatchItem>, current: String, onPick: (String) -> Unit) {
+private fun PaletteRow(items: List<PaletteItem>, current: String, onPick: (String) -> Unit) {
     Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        items.forEach { it2 -> Swatch(it2, it2.id == current) { onPick(it2.id) } }
+        items.forEach { it2 -> PaletteDot(it2, it2.id == current) { onPick(it2.id) } }
     }
 }
 
@@ -146,10 +252,99 @@ private val HUE_BRUSH = Brush.horizontalGradient(
     )
 )
 
+// ---------- shape pickers ----------
+
+@Composable
+private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Ink.colors
+    val shape = PolarShape(kind)
+    Column(
+        Modifier
+            .width(68.dp)
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = label
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .background(if (selected) c.primary else c.primaryContainer, shape)
+                .border(if (selected) 3.dp else 0.dp, if (selected) c.text else Color.Transparent, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) InkText("✓", size = 18, weight = FontWeight.Bold, color = c.onPrimary)
+        }
+        Spacer(Modifier.height(6.dp))
+        InkText(label, size = 11, color = if (selected) c.text else c.subtle, align = TextAlign.Center, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Ink.colors
+    Column(
+        Modifier
+            .width(92.dp)
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = label
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(width = 88.dp, height = 58.dp)
+                .background(if (selected) c.primary else c.primaryContainer, shape)
+                .border(if (selected) 3.dp else 0.dp, if (selected) c.text else Color.Transparent, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) InkText("✓", size = 18, weight = FontWeight.Bold, color = c.onPrimary)
+        }
+        Spacer(Modifier.height(6.dp))
+        InkText(label, size = 11, color = if (selected) c.text else c.subtle, align = TextAlign.Center, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StudioHeader() {
+    val c = Ink.colors
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(c.primaryContainer, c.bg)))
+    ) {
+        InkWaveBackdrop(Modifier.fillMaxWidth().height(200.dp))
+        Box(
+            Modifier
+                .size(220.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 70.dp, y = (-30).dp)
+                .background(c.primary.copy(alpha = 0.14f), PolarShape(Ink.cfg.iconShape))
+        )
+        Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 22.dp)) {
+            Box(
+                Modifier.size(60.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
+                contentAlignment = Alignment.Center
+            ) { InkIcon(IconKind.DROP, c.onPrimaryContainer, Modifier.size(30.dp)) }
+            Spacer(Modifier.height(16.dp))
+            InkText(tr("Look & feel", "Внешний вид"), size = 36, weight = FontWeight.Medium, color = c.onPrimaryContainer)
+            InkText(
+                tr("Theme, shapes, motion and density", "Тема, формы, анимации и плотность"),
+                size = 15, color = c.onPrimaryContainer.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
 @Composable
 fun StudioScreen(
     cfg: ThemeConfig,
     onChange: (ThemeConfig) -> Unit,
+    onReset: () -> Unit,
     onApply: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -157,19 +352,17 @@ fun StudioScreen(
     val m = Ink.motion
     val ctx = LocalContext.current
     val dynamicOk = Build.VERSION.SDK_INT >= 31
-    val isDark = c.dark
+    var classic by remember { mutableStateOf(HomePrefs.classic(ctx)) }
 
-    fun swatchOf(a: Accent): SwatchItem = SwatchItem(a.id, a.label, hsl(a.hue, a.sat, if (isDark) 0.72f else 0.50f), null)
-
-    val standard = InkAccents.standard.map { swatchOf(it) }
-    val premium = InkAccents.premium.map { swatchOf(it) }
-    val special = ArrayList<SwatchItem>()
+    val standard = InkAccents.standard.map { PaletteItem(it.id, it.label, null) }
+    val premium = InkAccents.premium.map { PaletteItem(it.id, it.label, null) }
+    val special = ArrayList<PaletteItem>()
     if (dynamicOk) {
-        special.add(SwatchItem("dynamic", tr("Phone colors", "Цвета телефона"), null, Brush.linearGradient(listOf(c.primary, c.secondary, c.tertiary))))
+        special.add(PaletteItem("dynamic", tr("Phone colors", "Цвета телефона"), Brush.linearGradient(listOf(c.primary, c.secondary, c.tertiary))))
     }
     special.add(
-        SwatchItem(
-            "custom", tr("My color", "Мой цвет"), null,
+        PaletteItem(
+            "custom", tr("My color", "Мой цвет"),
             Brush.sweepGradient(
                 listOf(
                     Color(0xFFFF4D4D), Color(0xFFFFD84D), Color(0xFF4DFF88),
@@ -188,122 +381,171 @@ fun StudioScreen(
         onChange(n)
     }
 
+    val iconNames = listOf(
+        tr("Cookie", "Печенье"), tr("Flower", "Цветок"), tr("Squircle", "Сквиркл"),
+        tr("Circle", "Круг"), tr("Square", "Квадрат")
+    )
+    val heroKinds = HeroShape.values().toList()
+    val heroNames = listOf(
+        tr("Auto", "Авто"), tr("Asymmetric", "Асимметрия"), tr("Soft", "Мягкая"),
+        tr("Wavy", "Волна"), tr("Cut corner", "Срез"), tr("Sharp", "Строгая")
+    )
+    val autoHero = inkShapes(cfg.shape).hero
+
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        InkWaveBackdrop(Modifier.fillMaxWidth().height(260.dp))
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                InkText(tr("Theme Studio", "Студия тем"), size = 30, weight = FontWeight.Medium)
-                InkText(
-                    tr("Everything below changes live. Press Apply to keep it.", "Всё ниже меняется сразу. Нажмите «Применить», чтобы сохранить."),
-                    size = 13, color = c.subtle
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
-            ) {
-                MiniInkPreview()
-
-                InkSection(tr("Appearance", "Оформление")) {
-                    InkSegmented(
-                        listOf(tr("System", "Система"), tr("Light", "Светлая"), tr("Dark", "Тёмная"), "OLED"),
-                        cfg.mode.ordinal
-                    ) { onChange(cfg.copy(mode = ThemeMode.values()[it])) }
-                    InkSwitchRow(
-                        tr("High contrast", "Высокая контрастность"),
-                        tr("Clearer text and borders", "Более чёткий текст и границы"),
-                        cfg.highContrast
-                    ) { onChange(cfg.copy(highContrast = it)) }
-                }
-
-                InkSection(tr("Colors", "Цвета")) {
-                    SwatchRow(standard, cfg.accent) { pick(it) }
-                }
-                InkSection(tr("Premium palettes", "Премиум палитры")) {
-                    SwatchRow(premium, cfg.accent) { pick(it) }
-                }
-                InkSection(tr("Special", "Особые")) {
-                    SwatchRow(special, cfg.accent) { pick(it) }
-                }
-
-                AnimatedVisibility(
-                    visible = cfg.accent == "custom",
-                    enter = if (m.animated) fadeIn() + expandVertically() else EnterTransition.None,
-                    exit = if (m.animated) fadeOut() + shrinkVertically() else ExitTransition.None
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                StudioHeader()
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(28.dp)
                 ) {
-                    InkSection(tr("My color", "Мой цвет")) {
-                        InkSlider(tr("Main color", "Основной цвет"), cfg.cHue, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue = it)) }
-                        InkSlider(tr("Second color", "Второй цвет"), cfg.cHue2, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue2 = it)) }
-                        InkSlider(tr("Third color", "Третий цвет"), cfg.cHue3, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue3 = it)) }
-                        InkSlider(
-                            tr("Color strength", "Насыщенность"), cfg.cSat, 0f, 1f,
-                            Brush.horizontalGradient(listOf(hsl(cfg.cHue, 0f, 0.6f), hsl(cfg.cHue, 1f, 0.6f)))
-                        ) { onChange(cfg.copy(cSat = it)) }
-                        InkSlider(
-                            tr("Background tint", "Оттенок фона"), cfg.bgTint, 0f, 1f,
-                            Brush.horizontalGradient(listOf(c.surface3, hsl(cfg.cHue, 0.6f, if (isDark) 0.25f else 0.85f)))
-                        ) { onChange(cfg.copy(bgTint = it)) }
-                    }
-                }
+                    InkSection(tr("Preview", "Просмотр")) { MiniHome() }
 
-                InkSection(tr("Shapes", "Формы")) {
-                    val shapeNames = listOf(
-                        tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
-                        tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
-                    )
-                    shapeNames.indices.chunked(3).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { i ->
-                                InkChip(shapeNames[i], cfg.shape.ordinal == i, { onChange(cfg.copy(shape = ShapeStyle.values()[i])) }, Modifier.weight(1f))
+                    InkSection(tr("Theme", "Тема")) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            for (md in ThemeMode.values()) {
+                                ThemeCard(md, cfg, cfg.mode == md) { onChange(cfg.copy(mode = md)) }
                             }
                         }
                     }
-                }
 
-                InkSection(tr("Motion", "Анимации")) {
-                    InkSegmented(
-                        listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
-                        cfg.motion.ordinal
-                    ) { onChange(cfg.copy(motion = MotionMode.values()[it])) }
-                    InkSwitchRow(
-                        tr("Haptic feedback", "Вибро отклик"),
-                        tr("Small taps when you press things", "Лёгкие касания при нажатии"),
-                        cfg.haptics
-                    ) { onChange(cfg.copy(haptics = it)) }
-                    InkSwitchRow(
-                        tr("Ink wave background", "Фон с чернильными волнами"),
-                        tr("Off automatically in Performance mode", "Автоматически выключается в режиме производительности"),
-                        cfg.bgFx
-                    ) { onChange(cfg.copy(bgFx = it)) }
-                }
+                    InkSection(tr("Palette", "Палитра")) {
+                        PaletteRow(standard, cfg.accent) { pick(it) }
+                        PaletteRow(premium, cfg.accent) { pick(it) }
+                        PaletteRow(special, cfg.accent) { pick(it) }
+                    }
 
-                InkSection(tr("Performance", "Производительность")) {
-                    val perfNames = listOf(
-                        tr("Quality", "Качество"), tr("Balanced", "Баланс"),
-                        tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
-                    )
-                    perfNames.indices.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { i ->
-                                InkChip(perfNames[i], cfg.perf.ordinal == i, { onChange(cfg.copy(perf = PerfMode.values()[i])) }, Modifier.weight(1f))
+                    AnimatedVisibility(
+                        visible = cfg.accent == "custom",
+                        enter = if (m.animated) fadeIn() + expandVertically() else EnterTransition.None,
+                        exit = if (m.animated) fadeOut() + shrinkVertically() else ExitTransition.None
+                    ) {
+                        InkSection(tr("My color", "Мой цвет")) {
+                            InkSlider(tr("Main color", "Основной цвет"), cfg.cHue, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue = it)) }
+                            InkSlider(tr("Second color", "Второй цвет"), cfg.cHue2, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue2 = it)) }
+                            InkSlider(tr("Third color", "Третий цвет"), cfg.cHue3, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue3 = it)) }
+                            InkSlider(
+                                tr("Color strength", "Насыщенность"), cfg.cSat, 0f, 1f,
+                                Brush.horizontalGradient(listOf(hsl(cfg.cHue, 0f, 0.6f), hsl(cfg.cHue, 1f, 0.6f)))
+                            ) { onChange(cfg.copy(cSat = it)) }
+                            InkSlider(
+                                tr("Background tint", "Оттенок фона"), cfg.bgTint, 0f, 1f,
+                                Brush.horizontalGradient(listOf(c.surface3, hsl(cfg.cHue, 0.6f, if (c.dark) 0.25f else 0.85f)))
+                            ) { onChange(cfg.copy(bgTint = it)) }
+                        }
+                    }
+
+                    InkSection(tr("Shapes", "Формы")) {
+                        InkText(tr("Corner style", "Скругления"), size = 13, color = c.subtle)
+                        val styleNames = listOf(
+                            tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
+                            tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
+                        )
+                        styleNames.indices.chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { i ->
+                                    InkChip(styleNames[i], cfg.shape.ordinal == i, { onChange(cfg.copy(shape = ShapeStyle.values()[i])) }, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        InkText(tr("Icon shape", "Форма значков"), size = 13, color = c.subtle)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val kinds = IconShape.values()
+                            for (i in kinds.indices) {
+                                IconShapeChoice(kinds[i], iconNames[i], cfg.iconShape == kinds[i]) { onChange(cfg.copy(iconShape = kinds[i])) }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        InkText(tr("Scan card shape", "Форма карточки скана"), size = 13, color = c.subtle)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            for (i in heroKinds.indices) {
+                                HeroShapeChoice(heroShapeOf(heroKinds[i], autoHero), heroNames[i], cfg.heroShape == heroKinds[i]) {
+                                    onChange(cfg.copy(heroShape = heroKinds[i]))
+                                }
                             }
                         }
                     }
-                }
 
-                InkText(
-                    tr("Your choice is saved on this phone. The new Home screen will use it in the next update.", "Ваш выбор сохраняется на этом телефоне. Новый главный экран подхватит его в следующем обновлении."),
-                    size = 13, color = c.subtle
-                )
-                Spacer(Modifier.height(8.dp))
+                    InkSection(tr("Motion and feel", "Анимации и отклик")) {
+                        InkSegmented(
+                            listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
+                            cfg.motion.ordinal
+                        ) { onChange(cfg.copy(motion = MotionMode.values()[it])) }
+                        InkGroup {
+                            InkToggleRow(
+                                RowPos.FIRST, tr("Haptic feedback", "Вибро отклик"),
+                                tr("Small taps when you press things", "Лёгкие касания при нажатии"),
+                                cfg.haptics, { onChange(cfg.copy(haptics = it)) }
+                            ) { InkIcon(IconKind.HAPTIC, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                            InkToggleRow(
+                                RowPos.MIDDLE, tr("Ink wave background", "Фон с чернильными волнами"),
+                                tr("Off automatically in Performance mode", "Выключается в режиме скорости"),
+                                cfg.bgFx, { onChange(cfg.copy(bgFx = it)) }
+                            ) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                            InkToggleRow(
+                                RowPos.MIDDLE, tr("Compact mode", "Компактный режим"),
+                                tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"),
+                                cfg.compact, { onChange(cfg.copy(compact = it)) }
+                            ) { InkIcon(IconKind.COMPACT, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                            InkToggleRow(
+                                RowPos.LAST, tr("High contrast", "Высокая контрастность"),
+                                tr("Clearer text and borders", "Более чёткий текст и границы"),
+                                cfg.highContrast, { onChange(cfg.copy(highContrast = it)) }
+                            ) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                        }
+                    }
+
+                    InkSection(tr("Performance", "Производительность")) {
+                        val perfNames = listOf(
+                            tr("Quality", "Качество"), tr("Balanced", "Баланс"),
+                            tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
+                        )
+                        perfNames.indices.chunked(2).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { i ->
+                                    InkChip(perfNames[i], cfg.perf.ordinal == i, { onChange(cfg.copy(perf = PerfMode.values()[i])) }, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    InkSection(tr("Home screen", "Главный экран")) {
+                        InkGroup {
+                            InkToggleRow(
+                                RowPos.ONLY, tr("Classic home screen", "Классический главный экран"),
+                                tr("Use the older home. Takes effect next time you open InkWave.", "Старый главный экран. Вступит в силу при следующем запуске."),
+                                classic, {
+                                    classic = it
+                                    HomePrefs.setClassic(ctx, it)
+                                }
+                            ) { InkIcon(IconKind.HOME, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                        }
+                    }
+
+                    InkButton(tr("Reset to defaults", "Сбросить по умолчанию"), onReset, Modifier.fillMaxWidth(), filled = false)
+                    InkText(
+                        tr("Your choice is saved on this phone and used by every new InkWave screen.", "Ваш выбор сохраняется на этом телефоне и используется всеми новыми экранами InkWave."),
+                        size = 13, color = c.subtle
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(c.bg)
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {

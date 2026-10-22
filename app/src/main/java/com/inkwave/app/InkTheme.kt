@@ -11,6 +11,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -32,7 +33,9 @@ import kotlin.math.abs
 // InkWave theme system (Compose). One place for colors, shapes, motion and performance.
 // The settings are stored in ThemeStore and every Compose screen reads them through InkWaveTheme.
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK, OLED }
+enum class ThemeMode { SYSTEM, LIGHT, DUSK, DARK, OLED }
+enum class IconShape { COOKIE, FLOWER, SQUIRCLE, CIRCLE, SQUARE }
+enum class HeroShape { AUTO, ASYMMETRIC, SOFT, WAVY, CUT, SHARP }
 enum class ShapeStyle { CLASSIC, SOFT, EXPRESSIVE, ROUNDED, PILL, SHARP }
 enum class MotionMode { FULL, REDUCED, OFF }
 enum class PerfMode { QUALITY, BALANCED, PERFORMANCE, BATTERY }
@@ -50,7 +53,10 @@ data class ThemeConfig(
     val cSat: Float = 0.9f,
     val cHue2: Float = 280f,
     val cHue3: Float = 320f,
-    val bgTint: Float = 0.5f
+    val bgTint: Float = 0.5f,
+    val iconShape: IconShape = IconShape.COOKIE,
+    val heroShape: HeroShape = HeroShape.AUTO,
+    val compact: Boolean = false
 )
 
 class Accent(
@@ -181,14 +187,19 @@ fun buildInkColors(cfg: ThemeConfig, dark: Boolean, oled: Boolean, ctx: Context?
         h = a.hue; s = a.sat; h2 = a.hue2; h3 = a.hue3; bgH = a.bgHue; tint = a.tint
     }
     val hc = cfg.highContrast
+    val dusk = cfg.mode == ThemeMode.DUSK
     return if (dark) {
+        // Dusk is a soft navy between Dark and Light.
+        val dh = if (dusk) 225f + ((bgH - 225f + 540f) % 360f - 180f) * 0.25f else bgH
+        val ds = if (dusk) 0.30f else 0.30f * tint
+        val base = if (oled) 0f else if (dusk) 0.125f else 0.065f
         InkColors(
             dark = true,
-            bg = if (oled) Color.Black else hsl(bgH, 0.30f * tint, 0.065f),
-            surface = hsl(bgH, 0.26f * tint, if (oled) 0.07f else 0.10f),
-            surface2 = hsl(bgH, 0.24f * tint, if (oled) 0.11f else 0.14f),
-            surface3 = hsl(bgH, 0.22f * tint, if (oled) 0.15f else 0.19f),
-            surfaceTop = hsl(bgH, 0.22f * tint, if (oled) 0.19f else 0.23f),
+            bg = if (oled) Color.Black else hsl(dh, ds, base),
+            surface = hsl(dh, ds * 0.9f, if (oled) 0.07f else base + 0.035f),
+            surface2 = hsl(dh, ds * 0.85f, if (oled) 0.11f else base + 0.075f),
+            surface3 = hsl(dh, ds * 0.8f, if (oled) 0.15f else base + 0.125f),
+            surfaceTop = hsl(dh, ds * 0.8f, if (oled) 0.19f else base + 0.165f),
             primary = hsl(h, s, 0.82f),
             onPrimary = hsl(h, s, 0.18f),
             primaryContainer = hsl(h, s * 0.62f, 0.26f),
@@ -251,6 +262,18 @@ private fun asym(a: Int, b: Int): Shape =
     RoundedCornerShape(topStart = a.dp, topEnd = b.dp, bottomEnd = a.dp, bottomStart = b.dp)
 private fun topOnly(d: Int): Shape =
     RoundedCornerShape(topStart = d.dp, topEnd = d.dp, bottomEnd = 0.dp, bottomStart = 0.dp)
+
+fun InkShapes.withHero(h: Shape): InkShapes =
+    InkShapes(small, medium, large, card, cardAlt, button, chip, sheet, h)
+
+fun heroShapeOf(h: HeroShape, fallback: Shape): Shape = when (h) {
+    HeroShape.AUTO -> fallback
+    HeroShape.ASYMMETRIC -> asym(44, 16)
+    HeroShape.SOFT -> rr(28)
+    HeroShape.WAVY -> WavyShape()
+    HeroShape.CUT -> CutCornerShape(topStart = 0.dp, topEnd = 30.dp, bottomEnd = 0.dp, bottomStart = 30.dp)
+    HeroShape.SHARP -> rr(4)
+}
 
 fun inkShapes(s: ShapeStyle): InkShapes = when (s) {
     ShapeStyle.CLASSIC -> InkShapes(rr(8), rr(12), rr(16), rr(12), rr(12), rr(12), rr(8), topOnly(16), rr(16))
@@ -322,7 +345,10 @@ object ThemeStore {
             cSat = p.getFloat("cSat", d.cSat),
             cHue2 = p.getFloat("cHue2", d.cHue2),
             cHue3 = p.getFloat("cHue3", d.cHue3),
-            bgTint = p.getFloat("bgTint", d.bgTint)
+            bgTint = p.getFloat("bgTint", d.bgTint),
+            iconShape = enumOr(p.getString("iconShape", null), d.iconShape),
+            heroShape = enumOr(p.getString("heroShape", null), d.heroShape),
+            compact = p.getBoolean("compact", d.compact)
         )
     }
 
@@ -341,6 +367,9 @@ object ThemeStore {
             .putFloat("cHue2", c.cHue2)
             .putFloat("cHue3", c.cHue3)
             .putFloat("bgTint", c.bgTint)
+            .putString("iconShape", c.iconShape.name)
+            .putString("heroShape", c.heroShape.name)
+            .putBoolean("compact", c.compact)
             .apply()
     }
 }
@@ -348,6 +377,7 @@ object ThemeStore {
 val LocalInkColors = compositionLocalOf { buildInkColors(ThemeConfig(), true, false, null) }
 val LocalInkShapes = compositionLocalOf { inkShapes(ShapeStyle.EXPRESSIVE) }
 val LocalInkMotion = compositionLocalOf { InkMotion(MotionMode.FULL, true, false) }
+val LocalInkCfg = compositionLocalOf { ThemeConfig() }
 
 @Composable
 private fun ac(c: Color, m: InkMotion): Color =
@@ -392,7 +422,10 @@ fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
     val motion = remember(cfg.motion, cfg.perf, cfg.haptics, cfg.bgFx) { effectiveMotion(cfg, ctx) }
     val target = remember(cfg, dark, oled) { buildInkColors(cfg, dark, oled, ctx) }
     val colors = animatedInk(target, motion)
-    val shapes = remember(cfg.shape) { inkShapes(cfg.shape) }
+    val shapes = remember(cfg.shape, cfg.heroShape) {
+        val base = inkShapes(cfg.shape)
+        base.withHero(heroShapeOf(cfg.heroShape, base.hero))
+    }
     val scheme = if (dark) {
         darkColorScheme(
             primary = colors.primary, onPrimary = colors.onPrimary,
@@ -421,7 +454,8 @@ fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalInkColors provides colors,
         LocalInkShapes provides shapes,
-        LocalInkMotion provides motion
+        LocalInkMotion provides motion,
+        LocalInkCfg provides cfg
     ) {
         MaterialTheme(colorScheme = scheme) {
             content()

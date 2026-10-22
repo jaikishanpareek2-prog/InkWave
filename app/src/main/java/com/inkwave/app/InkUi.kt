@@ -72,7 +72,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -87,6 +91,8 @@ object Ink {
         @Composable @ReadOnlyComposable get() = LocalInkShapes.current
     val motion: InkMotion
         @Composable @ReadOnlyComposable get() = LocalInkMotion.current
+    val cfg: ThemeConfig
+        @Composable @ReadOnlyComposable get() = LocalInkCfg.current
 }
 
 // One haptic language: tick = small, medium = important, strong = capture, success = done.
@@ -309,7 +315,7 @@ fun InkSwitchRow(title: String, sub: String, checked: Boolean, onChange: (Boolea
 @Composable
 fun InkSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        InkText(title.uppercase(), size = 12, weight = FontWeight.Medium, color = Ink.colors.subtle)
+        InkText(title, size = 14, weight = FontWeight.Medium, color = Ink.colors.primary)
         content()
     }
 }
@@ -426,88 +432,273 @@ private fun DrawScope.drawWave(baseFrac: Float, ampFrac: Float, freq: Float, pha
     drawPath(path, color)
 }
 
-@Composable
-private fun MiniTile(bg: Color, dot: Color, shape: Shape, modifier: Modifier) {
-    Box(
-        modifier.height(56.dp).clip(shape).background(bg),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(Modifier.size(20.dp).background(dot, CookieShape(6, 0.10f)))
+// ---------- polar shapes: cookie, flower, squircle, circle, square (they can morph into each other) ----------
+
+private fun polarR(kind: IconShape, a: Float): Float {
+    val c = cos(a)
+    val s = sin(a)
+    return when (kind) {
+        IconShape.CIRCLE -> 1f
+        IconShape.COOKIE -> (1f + 0.06f * cos(9f * a)) / 1.06f
+        IconShape.FLOWER -> (1f + 0.17f * cos(7f * a)) / 1.17f
+        IconShape.SQUIRCLE -> {
+            val q = abs(c).toDouble().pow(4.0) + abs(s).toDouble().pow(4.0)
+            (1.0 / q.pow(0.25)).toFloat()
+        }
+        IconShape.SQUARE -> {
+            val q = abs(c).toDouble().pow(12.0) + abs(s).toDouble().pow(12.0)
+            (1.0 / q.pow(1.0 / 12.0)).toFloat()
+        }
     }
 }
 
-// A small picture of the InkWave home screen that follows the chosen theme live.
+private fun buildPolar(size: Size, rAt: (Float) -> Float): Outline {
+    val p = Path()
+    val n = 120
+    for (i in 0..n) {
+        val a = (i.toFloat() / n) * 2f * PI.toFloat()
+        val r = rAt(a)
+        val x = size.width / 2f * (1f + r * cos(a))
+        val y = size.height / 2f * (1f + r * sin(a))
+        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    p.close()
+    return Outline.Generic(p)
+}
+
+data class PolarShape(val kind: IconShape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        buildPolar(size) { a -> polarR(kind, a) }
+}
+
+// t = 0 is the first shape, t = 1 is the second shape.
+class MorphShape(private val from: IconShape, private val to: IconShape, private val t: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        buildPolar(size) { a -> polarR(from, a) * (1f - t) + polarR(to, a) * t }
+}
+
+// A card with a soft wave along the bottom edge, like ink.
+class WavyShape(private val amp: Dp = 9.dp, private val waves: Int = 3, private val corner: Dp = 28.dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val a = with(density) { amp.toPx() }
+        val cr = with(density) { corner.toPx() }
+        val k = cr * 0.45f
+        val p = Path()
+        p.moveTo(0f, cr)
+        p.cubicTo(0f, k, k, 0f, cr, 0f)
+        p.lineTo(size.width - cr, 0f)
+        p.cubicTo(size.width - k, 0f, size.width, k, size.width, cr)
+        p.lineTo(size.width, size.height - a)
+        val n = 60
+        for (i in 0..n) {
+            val f = i.toFloat() / n
+            val x = size.width * (1f - f)
+            val y = size.height - a - a * sin(f * waves * 2f * PI.toFloat())
+            p.lineTo(x, y)
+        }
+        p.close()
+        return Outline.Generic(p)
+    }
+}
+
+// ---------- connected rows (big outer corners, small inner corners) ----------
+
+enum class RowPos { ONLY, FIRST, MIDDLE, LAST }
+
+fun rowShape(pos: RowPos): Shape = when (pos) {
+    RowPos.ONLY -> RoundedCornerShape(28.dp)
+    RowPos.FIRST -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 6.dp, bottomStart = 6.dp)
+    RowPos.MIDDLE -> RoundedCornerShape(6.dp)
+    RowPos.LAST -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
+}
+
+fun posOf(i: Int, n: Int): RowPos = when {
+    n <= 1 -> RowPos.ONLY
+    i == 0 -> RowPos.FIRST
+    i == n - 1 -> RowPos.LAST
+    else -> RowPos.MIDDLE
+}
+
 @Composable
-fun MiniInkPreview(modifier: Modifier = Modifier) {
+fun InkGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+}
+
+@Composable
+fun InkRow(
+    pos: RowPos,
+    title: String,
+    sub: String,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
+    val c = Ink.colors
+    val compact = Ink.cfg.compact
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(rowShape(pos))
+            .background(c.surface2)
+            .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(if (compact) 40.dp else 46.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
+            contentAlignment = Alignment.Center
+        ) { icon() }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            InkText(title, size = 16, weight = FontWeight.Medium)
+            if (sub.isNotEmpty()) InkText(sub, size = 13, color = c.subtle)
+        }
+        Spacer(Modifier.width(8.dp))
+        trailing()
+    }
+}
+
+// A switch with a mark inside the thumb, so the state is not shown by color alone.
+@Composable
+fun InkSwitch(checked: Boolean) {
+    val c = Ink.colors
+    val m = Ink.motion
+    val track by animateColorAsState(if (checked) c.primary else c.surface3, m.soft<Color>(220), label = "swt")
+    val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, m.bouncy(), label = "swx")
+    Box(
+        Modifier
+            .size(width = 56.dp, height = 32.dp)
+            .clip(RoundedCornerShape(50))
+            .background(track)
+            .border(2.dp, if (checked) Color.Transparent else c.outline, RoundedCornerShape(50))
+            .padding(3.dp)
+    ) {
+        Box(
+            Modifier
+                .offset(x = thumbX)
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(if (checked) c.onPrimary else c.subtle),
+            contentAlignment = Alignment.Center
+        ) {
+            InkText(if (checked) "✓" else "✕", size = 13, weight = FontWeight.Bold, color = if (checked) c.primary else c.bg)
+        }
+    }
+}
+
+@Composable
+fun InkToggleRow(
+    pos: RowPos,
+    title: String,
+    sub: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    icon: @Composable () -> Unit
+) {
+    val m = Ink.motion
+    val view = LocalView.current
+    InkRow(
+        pos, title, sub,
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = {
+            InkHaptics.fire(view, m.haptics, Hap.TICK)
+            onChange(it)
+        }),
+        icon = icon,
+        trailing = { InkSwitch(checked) }
+    )
+}
+
+// ---------- preview: a small copy of the real Home, only things that exist on it ----------
+
+@Composable
+private fun MiniTile(label: String, glyph: Int, scan: Boolean, index: Int, modifier: Modifier) {
+    val c = Ink.colors
+    val bg = when (index % 3) {
+        0 -> c.primaryContainer
+        1 -> c.secondaryContainer
+        else -> c.tertiaryContainer
+    }
+    val fg = when (index % 3) {
+        0 -> c.onPrimaryContainer
+        1 -> c.secondary
+        else -> c.tertiary
+    }
+    Column(
+        modifier.clip(Ink.shapes.card).background(c.surface2).padding(vertical = 10.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.size(34.dp).background(bg, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
+            if (scan) InkIcon(IconKind.SCAN, fg, Modifier.size(20.dp)) else ToolGlyph(glyph, fg, 20.dp)
+        }
+        Spacer(Modifier.height(6.dp))
+        InkText(label, size = 11, weight = FontWeight.Medium, align = TextAlign.Center, maxLines = 2)
+    }
+}
+
+@Composable
+fun MiniHome(modifier: Modifier = Modifier) {
     val c = Ink.colors
     val sh = Ink.shapes
     val frame = RoundedCornerShape(28.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(frame)
-            .background(c.bg)
-            .border(1.dp, c.outline, frame)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                InkText("InkWave", size = 24, weight = FontWeight.Medium)
-                InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 13, color = c.subtle)
-            }
-            Box(
-                Modifier.size(40.dp).background(c.secondaryContainer, CookieShape()),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.size(14.dp).background(c.secondary, CircleShape))
-            }
-        }
-        Box(
+    Column(modifier.fillMaxWidth()) {
+        Column(
             Modifier
                 .fillMaxWidth()
-                .height(112.dp)
-                .clip(sh.hero)
-                .background(c.primaryContainer)
-                .padding(16.dp)
+                .clip(frame)
+                .background(c.bg)
+                .border(1.dp, c.outline, frame)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                Modifier
-                    .size(92.dp)
-                    .align(Alignment.CenterEnd)
-                    .background(c.primary.copy(alpha = 0.25f), CookieShape(7, 0.08f))
-            )
-            Column(Modifier.align(Alignment.CenterStart)) {
-                InkText(tr("Scan document", "Сканировать"), size = 18, weight = FontWeight.Medium, color = c.onPrimaryContainer)
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .clip(sh.button)
-                        .background(c.primary)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    InkText("+ " + tr("Scan", "Скан"), size = 14, weight = FontWeight.Medium, color = c.onPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    InkText("InkWave", size = 22, weight = FontWeight.Medium)
+                    InkText(tr("Good morning", "Доброе утро"), size = 12, color = c.subtle)
+                }
+                Box(Modifier.size(34.dp).background(c.surface3, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
+                    InkIcon(IconKind.SLIDERS, c.text, Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(34.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
+                    ToolGlyph(1, c.onPrimaryContainer, 20.dp)
                 }
             }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp)
+                    .clip(sh.hero)
+                    .background(c.primaryContainer)
+            ) {
+                Box(
+                    Modifier
+                        .size(96.dp)
+                        .align(Alignment.CenterEnd)
+                        .offset(x = 22.dp)
+                        .background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape))
+                )
+                Column(Modifier.padding(16.dp)) {
+                    InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 18, weight = FontWeight.Medium, color = c.onPrimaryContainer)
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.clip(sh.button).background(c.primary).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        InkIcon(IconKind.SCAN, c.onPrimary, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        InkText(tr("Scan document", "Сканировать"), size = 13, weight = FontWeight.Medium, color = c.onPrimary)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniTile(tr("Scan", "Скан"), 0, true, 0, Modifier.weight(1f))
+                MiniTile(tr("Photos to PDF", "Фото в PDF"), 4, false, 1, Modifier.weight(1f))
+                MiniTile(tr("My scans", "Мои сканы"), 1, false, 2, Modifier.weight(1f))
+            }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MiniTile(c.secondaryContainer, c.secondary, sh.card, Modifier.weight(1f))
-            MiniTile(c.tertiaryContainer, c.tertiary, sh.cardAlt, Modifier.weight(1f))
-            MiniTile(c.surface3, c.primary, sh.card, Modifier.weight(1f))
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(sh.button)
-                .background(c.surface2)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(width = 44.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(c.primaryContainer))
-            Box(Modifier.size(18.dp).background(c.subtle.copy(alpha = 0.5f), CircleShape))
-            Box(Modifier.size(18.dp).background(c.subtle.copy(alpha = 0.5f), CircleShape))
-            Box(Modifier.size(18.dp).background(c.subtle.copy(alpha = 0.5f), CircleShape))
-        }
+        Spacer(Modifier.height(6.dp))
+        InkText(
+            tr("Preview only. Your Home looks like this.", "Только просмотр. Так будет выглядеть главный экран."),
+            size = 12, color = c.subtle, modifier = Modifier.padding(horizontal = 6.dp)
+        )
     }
 }

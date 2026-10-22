@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,10 +30,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
@@ -44,7 +49,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// InkWave Settings (Compose). Real settings only: nothing here is a placeholder.
+// InkWave Settings: a colorful hub. Every row is real; nothing is a placeholder.
 
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,38 +89,116 @@ private fun sizeText(b: Long): String {
     return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else String.format(java.util.Locale.US, "%d KB", b / 1024)
 }
 
+// One colored bento tile of the hub.
 @Composable
-private fun SettingRow(icon: IconKind, index: Int, title: String, sub: String, onClick: (() -> Unit)? = null) {
+private fun HubTile(
+    icon: IconKind,
+    title: String,
+    sub: String,
+    bg: Color,
+    fg: Color,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
     val c = Ink.colors
-    val base = if (onClick != null) Modifier.inkClick(onClick = onClick) else Modifier
+    Column(
+        modifier
+            .heightIn(min = 140.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(bg)
+            .inkClick(onClick = onClick)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Box(
+            Modifier.size(48.dp).background(c.bg.copy(alpha = 0.35f), PolarShape(Ink.cfg.iconShape)),
+            contentAlignment = Alignment.Center
+        ) { InkIcon(icon, fg, Modifier.size(26.dp)) }
+        Spacer(Modifier.height(14.dp))
+        Column {
+            InkText(title, size = 20, weight = FontWeight.Medium, color = fg)
+            if (sub.isNotEmpty()) InkText(sub, size = 13, color = fg.copy(alpha = 0.8f))
+        }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, onBack: () -> Unit) {
+    val c = Ink.colors
     Row(
-        base
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(Ink.shapes.medium)
-            .padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val bg = when (index % 3) {
-            0 -> c.primaryContainer
-            1 -> c.secondaryContainer
-            else -> c.tertiaryContainer
-        }
-        val fg = when (index % 3) {
-            0 -> c.onPrimaryContainer
-            1 -> c.secondary
-            else -> c.tertiary
-        }
-        CookieBadge(46.dp, bg) { InkIcon(icon, fg, Modifier.size(24.dp)) }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            InkText(title, size = 16, weight = FontWeight.Medium)
-            if (sub.isNotEmpty()) InkText(sub, size = 13, color = c.subtle)
-        }
-        if (onClick != null) {
-            Spacer(Modifier.width(8.dp))
-            InkIcon(IconKind.CHEVRON, c.subtle, Modifier.size(20.dp))
-        }
+        Box(
+            Modifier
+                .size(48.dp)
+                .inkClick(onClick = onBack)
+                .semantics { contentDescription = tr("Back", "Назад") },
+            contentAlignment = Alignment.Center
+        ) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+        Spacer(Modifier.width(6.dp))
+        InkText(title, size = 30, weight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) {
+    val c = Ink.colors
+    InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) })
+}
+
+@Composable
+private fun ActionRow(pos: RowPos, icon: IconKind, title: String, sub: String, onClick: () -> Unit) {
+    val c = Ink.colors
+    InkRow(
+        pos, title, sub,
+        modifier = Modifier.inkClick(onClick = onClick),
+        icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) },
+        trailing = { InkIcon(IconKind.CHEVRON, c.subtle, Modifier.size(20.dp)) }
+    )
+}
+
+@Composable
+private fun DocumentsPage(usage: String) {
+    InkGroup {
+        InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage)
+        InfoRow(
+            RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"),
+            tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")
+        )
+    }
+}
+
+@Composable
+private fun PrivacyPage() {
+    InkGroup {
+        InfoRow(
+            RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"),
+            tr("You never sign in. InkWave collects nothing about you.", "Входить не нужно. InkWave ничего не собирает о вас.")
+        )
+        InfoRow(
+            RowPos.MIDDLE, IconKind.LOCK, tr("No internet permission", "Нет доступа к интернету"),
+            tr("Your documents cannot leave this phone.", "Документы не могут покинуть этот телефон.")
+        )
+        InfoRow(
+            RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"),
+            tr("It is the only permission InkWave asks for.", "Это единственное разрешение, которое просит InkWave.")
+        )
+    }
+}
+
+@Composable
+private fun AboutPage(version: String) {
+    InkGroup {
+        InfoRow(
+            RowPos.FIRST, IconKind.INFO,
+            "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
+            tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")
+        )
+        InfoRow(
+            RowPos.LAST, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"),
+            "Tesseract OCR, PdfBox Android, Bouncy Castle"
+        )
     }
 }
 
@@ -123,7 +206,7 @@ private fun SettingRow(icon: IconKind, index: Int, title: String, sub: String, o
 fun SettingsScreen(onBack: () -> Unit) {
     val c = Ink.colors
     val ctx = LocalContext.current
-    var classic by remember { mutableStateOf(HomePrefs.classic(ctx)) }
+    var page by rememberSaveable { mutableStateOf(0) }
     val usage by produceState("...") {
         value = withContext(Dispatchers.IO) {
             try {
@@ -142,81 +225,62 @@ fun SettingsScreen(onBack: () -> Unit) {
             ""
         }
     }
+    BackHandler(enabled = page != 0) { page = 0 }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         InkWaveBackdrop(Modifier.fillMaxWidth().height(220.dp))
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .inkClick(onClick = onBack)
-                        .semantics { contentDescription = tr("Back", "Назад") },
-                    contentAlignment = Alignment.Center
-                ) {
-                    InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp))
+        Crossfade(targetState = page, label = "settingsPage") { p ->
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                val title = when (p) {
+                    1 -> tr("Documents", "Документы")
+                    2 -> tr("Privacy", "Конфиденциальность")
+                    3 -> tr("About", "О приложении")
+                    else -> tr("Settings", "Настройки")
                 }
-                Spacer(Modifier.width(6.dp))
-                InkText(tr("Settings", "Настройки"), size = 30, weight = FontWeight.Medium)
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
-            ) {
-                InkSection(tr("Appearance", "Оформление")) {
-                    InkCard {
-                        SettingRow(
-                            IconKind.DROP, 0,
-                            tr("Theme Studio", "Студия тем"),
-                            tr("Colors, mode, shapes, motion", "Цвета, режим, формы, анимации")
-                        ) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) }
-                        InkSwitchRow(
-                            tr("Classic home screen", "Классический главный экран"),
-                            tr("Use the older home. Takes effect next time you open InkWave.", "Старый главный экран. Вступит в силу при следующем запуске."),
-                            classic
-                        ) {
-                            classic = it
-                            HomePrefs.setClassic(ctx, it)
+                PageHeader(title) { if (p == 0) onBack() else page = 0 }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    when (p) {
+                        1 -> DocumentsPage(usage)
+                        2 -> PrivacyPage()
+                        3 -> AboutPage(version)
+                        else -> {
+                            Entrance(0) {
+                                HubTile(
+                                    IconKind.DROP,
+                                    tr("Look & feel", "Внешний вид"),
+                                    tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"),
+                                    c.primaryContainer, c.onPrimaryContainer,
+                                    Modifier.fillMaxWidth()
+                                ) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) }
+                            }
+                            Entrance(1) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    HubTile(
+                                        IconKind.FOLDER, tr("Documents", "Документы"), usage,
+                                        c.secondaryContainer, c.text, Modifier.weight(1f)
+                                    ) { page = 1 }
+                                    HubTile(
+                                        IconKind.LOCK, tr("Privacy", "Конфиденциальность"), tr("Stays on your phone", "Остаётся на телефоне"),
+                                        c.tertiaryContainer, c.text, Modifier.weight(1f)
+                                    ) { page = 2 }
+                                }
+                            }
+                            Entrance(2) {
+                                HubTile(
+                                    IconKind.INFO, tr("About", "О приложении"),
+                                    "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
+                                    c.surface2, c.text, Modifier.fillMaxWidth()
+                                ) { page = 3 }
+                            }
                         }
                     }
+                    Spacer(Modifier.height(24.dp))
                 }
-                InkSection(tr("Documents", "Документы")) {
-                    InkCard {
-                        SettingRow(IconKind.FOLDER, 1, tr("Saved scans", "Сохранённые сканы"), usage)
-                    }
-                }
-                InkSection(tr("Privacy", "Конфиденциальность")) {
-                    InkCard {
-                        SettingRow(
-                            IconKind.LOCK, 2,
-                            tr("Private by design", "Приватность по умолчанию"),
-                            tr(
-                                "No account, no tracking. InkWave has no internet permission, so your documents never leave this phone.",
-                                "Без аккаунта и слежки. У InkWave нет доступа к интернету, поэтому документы не покидают телефон."
-                            )
-                        )
-                    }
-                }
-                InkSection(tr("About", "О приложении")) {
-                    InkCard {
-                        SettingRow(
-                            IconKind.INFO, 0,
-                            "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
-                            tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")
-                        )
-                        SettingRow(
-                            IconKind.INFO, 1,
-                            tr("Open source parts", "Открытые компоненты"),
-                            "Tesseract OCR, PdfBox Android, Bouncy Castle"
-                        )
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
