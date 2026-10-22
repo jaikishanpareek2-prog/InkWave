@@ -99,6 +99,16 @@ class LibraryActivity : Activity() {
             more.setTextColor(Color.WHITE)
             more.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
             more.gravity = Gravity.CENTER
+            more.contentDescription = tr("Document actions", "Действия с документом")
+            more.setOnClickListener { actions(si) }
+            val print = TextView(this@LibraryActivity)
+            print.text = "🖨"
+            print.setTextColor(Color.WHITE)
+            print.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            print.gravity = Gravity.CENTER
+            print.contentDescription = tr("Print document", "Распечатать документ")
+            print.setOnClickListener { printPdf(si) }
+            row.addView(print, LinearLayout.LayoutParams(d(40), d(48)))
             row.addView(more, LinearLayout.LayoutParams(d(36), d(48)))
             val wrap = LinearLayout(this@LibraryActivity)
             wrap.setPadding(d(14), d(5), d(14), d(5))
@@ -267,21 +277,21 @@ class LibraryActivity : Activity() {
 
     private fun actions(si: ScanItem) {
         val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites ★", "В избранное ★")
-        val names = arrayOf(tr("Open", "Открыть"), tr("Share PDF", "Поделиться PDF"), tr("Share as pictures", "Поделиться картинками"), favLabel, tr("Move to folder...", "В папку..."), tr("Save a copy...", "Сохранить копию..."), tr("Searchable PDF...", "PDF с поиском..."), tr("Rename", "Переименовать"), tr("Delete", "Удалить"), tr("Print", "Печать"))
+        val names = arrayOf(tr("Open", "Открыть"), tr("Print", "Печать"), tr("Share PDF", "Поделиться PDF"), tr("Share as pictures", "Поделиться картинками"), favLabel, tr("Move to folder...", "В папку..."), tr("Save a copy...", "Сохранить копию..."), tr("Searchable PDF...", "PDF с поиском..."), tr("Rename", "Переименовать"), tr("Delete", "Удалить"))
         AlertDialog.Builder(this)
             .setTitle(si.name)
             .setItems(names) { _, w ->
                 when (w) {
                     0 -> openPdf(si)
-                    1 -> sharePdf(si)
-                    2 -> shareImages(si)
-                    3 -> toggleFav(si)
-                    4 -> moveToFolder(si)
-                    5 -> saveCopy(si)
-                    6 -> searchable(si)
-                    7 -> rename(si)
-                    8 -> confirmDelete(si)
-                    9 -> printPdf(si)
+                    1 -> printPdf(si)
+                    2 -> sharePdf(si)
+                    3 -> shareImages(si)
+                    4 -> toggleFav(si)
+                    5 -> moveToFolder(si)
+                    6 -> saveCopy(si)
+                    7 -> searchable(si)
+                    8 -> rename(si)
+                    9 -> confirmDelete(si)
                     else -> confirmDelete(si)
                 }
             }
