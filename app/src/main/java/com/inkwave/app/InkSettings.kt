@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -51,8 +51,6 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// InkWave Settings: a colorful hub. Every row is real; nothing is a placeholder.
-
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,292 +62,75 @@ class SettingsActivity : ComponentActivity() {
             var cfg by remember { mutableStateOf(ThemeStore.load(ctx)) }
             val owner = LocalLifecycleOwner.current
             DisposableEffect(owner) {
-                val obs = LifecycleEventObserver { _, e ->
-                    if (e == Lifecycle.Event.ON_RESUME) cfg = ThemeStore.load(ctx)
-                }
+                val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) cfg = ThemeStore.load(ctx) }
                 owner.lifecycle.addObserver(obs)
                 onDispose { owner.lifecycle.removeObserver(obs) }
             }
-            InkWaveTheme(cfg) {
-                InkSystemBars()
-                SettingsScreen(onBack = { finish() })
-            }
+            InkWaveTheme(cfg) { InkSystemBars(); SettingsScreen(onBack = { finish() }) }
         }
     }
 }
 
-// Which scanner the Scan button opens: "google" (Google's smart scanner) or "inkwave" (InkWave's own camera).
 object ScannerPrefs {
     private const val F = "inkwave_scanner"
-    fun engine(c: Context): String =
-        c.getSharedPreferences(F, Context.MODE_PRIVATE).getString("engine", "google") ?: "google"
+    fun engine(c: Context): String = c.getSharedPreferences(F, Context.MODE_PRIVATE).getString("engine", "google") ?: "google"
+    fun set(c: Context, v: String) { c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putString("engine", v).apply() }
+}
+private fun dirSize(f: File): Long { if (f.isFile) return f.length(); var t = 0L; for (k in f.listFiles() ?: emptyArray()) t += dirSize(k); return t }
+private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else String.format(java.util.Locale.US, "%d KB", b / 1024) }
 
-    fun set(c: Context, v: String) {
-        c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putString("engine", v).apply()
+@Composable private fun HubTile(icon: IconKind, title: String, sub: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
+    val c = Ink.colors
+    Column(modifier.heightIn(min = 140.dp).clip(RoundedCornerShape(32.dp)).background(bg).inkClick(onClick).padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.size(48.dp).background(c.bg.copy(alpha = 0.35f), PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) { InkIcon(icon, fg, Modifier.size(26.dp)) }
+        Spacer(Modifier.height(14.dp)); Column { InkText(title, size = 20, weight = FontWeight.Medium, color = fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = fg.copy(alpha = 0.8f)) }
     }
 }
-
-private fun dirSize(f: File): Long {
-    if (f.isFile) return f.length()
-    var t = 0L
-    val kids = f.listFiles() ?: return 0L
-    for (k in kids) t += dirSize(k)
-    return t
-}
-
-private fun sizeText(b: Long): String {
-    val mb = b / 1048576.0
-    return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else String.format(java.util.Locale.US, "%d KB", b / 1024)
-}
-
-// One colored bento tile of the hub.
-@Composable
-private fun HubTile(
-    icon: IconKind,
-    title: String,
-    sub: String,
-    bg: Color,
-    fg: Color,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
+@Composable private fun PageHeader(title: String, onBack: () -> Unit) {
     val c = Ink.colors
-    Column(
-        modifier
-            .heightIn(min = 140.dp)
-            .clip(RoundedCornerShape(32.dp))
-            .background(bg)
-            .inkClick(onClick = onClick)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Box(
-            Modifier.size(48.dp).background(c.bg.copy(alpha = 0.35f), PolarShape(Ink.cfg.iconShape)),
-            contentAlignment = Alignment.Center
-        ) { InkIcon(icon, fg, Modifier.size(26.dp)) }
-        Spacer(Modifier.height(14.dp))
-        Column {
-            InkText(title, size = 20, weight = FontWeight.Medium, color = fg)
-            if (sub.isNotEmpty()) InkText(sub, size = 13, color = fg.copy(alpha = 0.8f))
-        }
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).inkClick(onBack).semantics { contentDescription = tr("Back", "Назад") }, contentAlignment = Alignment.Center) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+        Spacer(Modifier.width(6.dp)); InkText(title, size = 30, weight = FontWeight.Medium)
     }
 }
-
-@Composable
-private fun PageHeader(title: String, onBack: () -> Unit) {
+@Composable private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) { val c = Ink.colors; InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }) }
+@Composable private fun ChoiceRow(pos: RowPos, icon: IconKind, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
-    Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .inkClick(onClick = onBack)
-                .semantics { contentDescription = tr("Back", "Назад") },
-            contentAlignment = Alignment.Center
-        ) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
-        Spacer(Modifier.width(6.dp))
-        InkText(title, size = 30, weight = FontWeight.Medium)
-    }
+    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary) } })
 }
-
-@Composable
-private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) {
-    val c = Ink.colors
-    InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) })
-}
-
-@Composable
-private fun ActionRow(pos: RowPos, icon: IconKind, title: String, sub: String, onClick: () -> Unit) {
-    val c = Ink.colors
-    InkRow(
-        pos, title, sub,
-        modifier = Modifier.inkClick(onClick = onClick),
-        icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) },
-        trailing = { InkIcon(IconKind.CHEVRON, c.subtle, Modifier.size(20.dp)) }
-    )
-}
-
-@Composable
-private fun ChoiceRow(pos: RowPos, icon: IconKind, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
-    val c = Ink.colors
-    InkRow(
-        pos, title, sub,
-        modifier = Modifier.inkClick(onClick = onClick),
-        icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) },
-        trailing = {
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .background(if (selected) c.primary else c.surface3, CircleShape)
-                    .border(2.dp, if (selected) c.primary else c.outline, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary)
-            }
-        }
-    )
-}
-
-@Composable
-private fun ScannerPage() {
-    val ctx = LocalContext.current
-    val c = Ink.colors
-    var engine by remember { mutableStateOf(ScannerPrefs.engine(ctx)) }
+@Composable private fun ScannerPage() {
+    val ctx = LocalContext.current; val c = Ink.colors; var engine by remember { mutableStateOf(ScannerPrefs.engine(ctx)) }
     InkGroup {
-        ChoiceRow(
-            RowPos.FIRST, IconKind.SCAN,
-            tr("Smart scanner (Google)", "Умный сканер (Google)"),
-            tr("Automatic capture, edges and shadow cleaning. Uses Google Play services on this phone.", "Автоснимок, края и очистка теней. Работает через сервисы Google Play на этом телефоне."),
-            engine == "google"
-        ) {
-            engine = "google"
-            ScannerPrefs.set(ctx, "google")
-        }
-        ChoiceRow(
-            RowPos.LAST, IconKind.SPARK,
-            tr("InkWave camera", "Камера InkWave"),
-            tr("Live outline and auto capture in your theme. Works without Google.", "Живая рамка и автоснимок в вашей теме. Работает без Google."),
-            engine == "inkwave"
-        ) {
-            engine = "inkwave"
-            ScannerPrefs.set(ctx, "inkwave")
-        }
+        ChoiceRow(RowPos.FIRST, IconKind.SCAN, tr("Smart scanner (Google)", "Умный сканер (Google)"), tr("Automatic capture, edges and shadow cleaning. Uses Google Play services on this phone.", "Автоснимок, края и очистка теней. Работает через сервисы Google Play на этом телефоне."), engine == "google") { engine = "google"; ScannerPrefs.set(ctx, "google") }
+        ChoiceRow(RowPos.LAST, IconKind.SPARK, tr("InkWave camera", "Камера InkWave"), tr("Live outline and auto capture in your theme. Works without Google.", "Живая рамка и автоснимок в вашей теме. Работает без Google."), engine == "inkwave") { engine = "inkwave"; ScannerPrefs.set(ctx, "inkwave") }
     }
-    InkText(
-        tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."),
-        size = 13, color = c.subtle
-    )
+    InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
+@Composable private fun DocumentsPage(usage: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage); InfoRow(RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")) } }
+@Composable private fun PrivacyPage() { InkGroup { InfoRow(RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"), tr("You never sign in. InkWave collects nothing about you.", "Входить не нужно. InkWave ничего не собирает о вас.")); InfoRow(RowPos.MIDDLE, IconKind.LOCK, tr("No internet permission", "Нет доступа к интернету"), tr("Your documents cannot leave this phone.", "Документы не могут покинуть этот телефон.")); InfoRow(RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"), tr("It is the only permission InkWave asks for.", "Это единственное разрешение, которое просит InkWave.")) } }
+@Composable private fun AboutPage(version: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")); InfoRow(RowPos.LAST, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, Bouncy Castle") } }
 
-@Composable
-private fun DocumentsPage(usage: String) {
-    InkGroup {
-        InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage)
-        InfoRow(
-            RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"),
-            tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")
-        )
-    }
-}
-
-@Composable
-private fun PrivacyPage() {
-    InkGroup {
-        InfoRow(
-            RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"),
-            tr("You never sign in. InkWave collects nothing about you.", "Входить не нужно. InkWave ничего не собирает о вас.")
-        )
-        InfoRow(
-            RowPos.MIDDLE, IconKind.LOCK, tr("No internet permission", "Нет доступа к интернету"),
-            tr("Your documents cannot leave this phone.", "Документы не могут покинуть этот телефон.")
-        )
-        InfoRow(
-            RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"),
-            tr("It is the only permission InkWave asks for.", "Это единственное разрешение, которое просит InkWave.")
-        )
-    }
-}
-
-@Composable
-private fun AboutPage(version: String) {
-    InkGroup {
-        InfoRow(
-            RowPos.FIRST, IconKind.INFO,
-            "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
-            tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")
-        )
-        InfoRow(
-            RowPos.LAST, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"),
-            "Tesseract OCR, PdfBox Android, Bouncy Castle"
-        )
-    }
-}
-
-@Composable
-fun SettingsScreen(onBack: () -> Unit) {
-    val c = Ink.colors
-    val ctx = LocalContext.current
-    var page by rememberSaveable { mutableStateOf(0) }
-    val usage by produceState("...") {
-        value = withContext(Dispatchers.IO) {
-            try {
-                val dir = ScanImg.scansDir(ctx)
-                val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }
-                n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir))
-            } catch (e: Exception) {
-                "-"
-            }
-        }
-    }
-    val version = remember {
-        try {
-            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
-        } catch (e: Exception) {
-            ""
-        }
-    }
+@Composable fun SettingsScreen(onBack: () -> Unit) {
+    val c = Ink.colors; val ctx = LocalContext.current; var page by rememberSaveable { mutableStateOf(0) }
+    val usage by produceState("...") { value = withContext(Dispatchers.IO) { try { val dir = ScanImg.scansDir(ctx); val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }; n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir)) } catch (_: Exception) { "-" } } }
+    val version = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" } }
     BackHandler(enabled = page != 0) { page = 0 }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                val title = when (p) {
-                    1 -> tr("Documents", "Документы")
-                    2 -> tr("Privacy", "Конфиденциальность")
-                    3 -> tr("About", "О приложении")
-                    4 -> tr("Scanner", "Сканер")
-                    else -> tr("Settings", "Настройки")
-                }
+                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); else -> tr("Settings", "Настройки") }
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
                         1 -> DocumentsPage(usage)
                         2 -> PrivacyPage()
                         3 -> AboutPage(version)
                         4 -> ScannerPage()
                         else -> {
-                            Entrance(0) {
-                                HubTile(
-                                    IconKind.DROP,
-                                    tr("Make it yours", "Сделайте своим"),
-                                    tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"),
-                                    c.primaryContainer, c.onPrimaryContainer,
-                                    Modifier.fillMaxWidth()
-                                ) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) }
-                            }
-                            Entrance(1) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    HubTile(
-                                        IconKind.SCAN, tr("Scanner", "Сканер"),
-                                        if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"),
-                                        c.secondaryContainer, c.text, Modifier.weight(1f)
-                                    ) { page = 4 }
-                                    HubTile(
-                                        IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "),
-                                        c.tertiaryContainer, c.text, Modifier.weight(1f)
-                                    ) { page = 1 }
-                                }
-                            }
-                            Entrance(2) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    HubTile(
-                                        IconKind.LOCK, tr("Privacy", "Конфиденциальность"), tr("Stays on your phone", "Остаётся на телефоне"),
-                                        c.surface3, c.text, Modifier.weight(1f)
-                                    ) { page = 2 }
-                                    HubTile(
-                                        IconKind.INFO, tr("About", "О приложении"),
-                                        "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
-                                        c.surface2, c.text, Modifier.weight(1f)
-                                    ) { page = 3 }
-                                }
-                            }
+                            Entrance(0) { HubTile(IconKind.DROP, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), c.primaryContainer, c.onPrimaryContainer, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
+                            Entrance(1) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), c.secondaryContainer, c.text, Modifier.weight(1f)) { page = 4 }; HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), c.tertiaryContainer, c.text, Modifier.weight(1f)) { page = 1 } } }
+                            Entrance(2) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { HubTile(IconKind.LOCK, tr("Privacy", "Конфиденциальность"), tr("Stays on your phone", "Остаётся на телефоне"), c.surface3, c.text, Modifier.weight(1f)) { page = 2 }; HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", c.surface2, c.text, Modifier.weight(1f)) { page = 3 } } }
+                            Entrance(3) { HubTile(IconKind.INFO, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR, backup and error alerts", "Уведомления о сканировании, PDF, OCR, копировании и ошибках"), c.secondaryContainer, c.text, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) } }
                         }
                     }
                     Spacer(Modifier.height(24.dp))
