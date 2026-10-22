@@ -379,6 +379,13 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.40f * s, y + 0.82f * s, x + 0.24f * s, y + 0.86f * s, g)
                 c.drawLine(x + 0.24f * s, y + 0.86f * s, x + 0.30f * s, y + 0.72f * s, g)
             }
+            13 -> {
+                c.drawRoundRect(x + 0.18f * s, y + 0.36f * s, x + 0.82f * s, y + 0.70f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.30f * s, y + 0.14f * s, x + 0.70f * s, y + 0.48f * s, rr, rr, g)
+                c.drawRect(x + 0.30f * s, y + 0.60f * s, x + 0.70f * s, y + 0.86f * s, g)
+                c.drawLine(x + 0.38f * s, y + 0.70f * s, x + 0.62f * s, y + 0.70f * s, p)
+                c.drawLine(x + 0.38f * s, y + 0.78f * s, x + 0.62f * s, y + 0.78f * s, p)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)
