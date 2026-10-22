@@ -27,7 +27,6 @@ class BackupRestoreActivity : Activity() {
         window.statusBarColor = palette.bg
         window.navigationBarColor = palette.bg
 
-        // Keep the whole hub reachable on short screens and with large font settings.
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -35,36 +34,61 @@ class BackupRestoreActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(28), dp(24), dp(24))
+            setPadding(dp(20), dp(16), dp(20), dp(24))
             setBackgroundColor(palette.bg)
         }
         scroll.addView(root, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ))
-        root.addView(TextView(this).apply {
-            text = tr("Backup and Restore", "Резервное копирование и восстановление")
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(18))
+        }
+        header.addView(TextView(this).apply {
+            text = "‹"
+            textSize = 36f
+            gravity = Gravity.CENTER
             setTextColor(palette.text)
-            textSize = 25f
-            setPadding(0, 0, 0, dp(18))
-        })
-        root.addView(TextView(this).apply {
-            text = tr(
-                "Save your scans, document library and signatures to a ZIP file, or restore them later. Restoring adds missing documents and keeps documents already on this phone.",
-                "Сохраните сканы, библиотеку документов и подписи в ZIP-файл или восстановите их позже. При восстановлении добавляются отсутствующие документы, а уже сохранённые остаются на телефоне."
-            )
-            setTextColor(palette.subtle)
-            textSize = 15f
-            setPadding(0, 0, 0, dp(24))
-        })
-        root.addView(actionButton(tr("Create backup", "Создать резервную копию")) {
+            setOnClickListener { finish() }
+            contentDescription = tr("Back", "Назад")
+        }, LinearLayout.LayoutParams(dp(44), dp(48)))
+        header.addView(TextView(this).apply {
+            text = tr("Backup & Restore", "Резервное копирование")
+            setTextColor(palette.text)
+            textSize = 28f
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(header)
+
+        root.addView(infoCard(
+            tr("Your backup stays under your control", "Ваши резервные копии под вашим контролем"),
+            tr("Local ZIP backups remain available. Optional Drive backups use InkWave's private app folder and need your permission.", "Локальные ZIP-копии остаются доступными. Резервные копии на Диске используют закрытую папку InkWave и требуют вашего разрешения."),
+            palette.surface2
+        ), cardParams(8))
+        root.addView(infoCard(
+            tr("Google Drive", "Google Диск"),
+            tr("Cloud backups are stored in InkWave's private Drive app folder, hidden from the normal Drive file list. InkWave manages them for you.", "Облачные копии хранятся в закрытой папке приложения InkWave на Диске и не отображаются в обычном списке файлов. InkWave управляет ими."),
+            palette.surface2
+        ), cardParams(20))
+
+        root.addView(actionCard(
+            tr("Create backup", "Создать резервную копию"),
+            tr("Save scans, your document library and signatures into a ZIP file you choose where to store.", "Сохраните сканы, библиотеку документов и подписи в ZIP-файл и выберите место хранения."),
+            "▱", palette.primary
+        ) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/zip"
                 putExtra(Intent.EXTRA_TITLE, "InkWave-backup.zip")
             }
             startActivityForResult(intent, createRequest)
-        }, buttonParams())
-        root.addView(actionButton(tr("Restore from backup", "Восстановить из копии")) {
+        }, cardParams(12))
+        root.addView(actionCard(
+            tr("Restore backup", "Восстановить резервную копию"),
+            tr("Choose an InkWave ZIP. Missing documents and library items are added; existing documents are kept.", "Выберите ZIP-копию InkWave. Недостающие документы и элементы библиотеки будут добавлены, существующие документы сохранятся."),
+            "↻", palette.primary
+        ) {
             AlertDialog.Builder(this)
                 .setTitle(tr("Restore backup?", "Восстановить копию?"))
                 .setMessage(tr(
@@ -80,34 +104,75 @@ class BackupRestoreActivity : Activity() {
                     }
                     startActivityForResult(intent, restoreRequest)
                 }.show()
-        }, buttonParams())
-        root.addView(actionButton(tr("Google Drive backup and restore", "Резервная копия и восстановление Google Диска")) {
+        }, cardParams(12))
+        root.addView(actionCard(
+            tr("Google Drive", "Google Диск"),
+            tr("Upload or restore your latest cloud backup. You can also configure automatic backups.", "Загрузите резервную копию в облако или восстановите последнюю. Также доступны настройки автоматического копирования."),
+            "✧", palette.primary
+        ) {
             startActivity(Intent(this, DriveBackupActivity::class.java))
-        }, buttonParams())
-        root.addView(actionButton(tr("Back", "Назад")) { finish() }, buttonParams())
+        }, cardParams(12))
         setContentView(scroll)
     }
 
-    private fun buttonParams() = LinearLayout.LayoutParams(
+    private fun cardParams(bottom: Int) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { bottomMargin = dp(14) }
+    ).apply { bottomMargin = dp(bottom) }
 
-    private fun actionButton(label: String, click: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 17f
-        gravity = Gravity.CENTER
-        textAlignment = TextView.TEXT_ALIGNMENT_CENTER
-        minHeight = dp(56)
-        maxLines = 4
-        setTextColor(palette.text)
-        setPadding(dp(16), dp(16), dp(16), dp(16))
+    private fun infoCard(title: String, description: String, color: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(16))
         background = GradientDrawable().apply {
-            setColor(palette.surface2)
-            cornerRadius = dp(22).toFloat()
-            setStroke(dp(2), palette.primary)
+            setColor(color)
+            cornerRadius = dp(24).toFloat()
         }
+        addView(TextView(this@BackupRestoreActivity).apply {
+            text = title
+            textSize = 17f
+            setTextColor(palette.text)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        addView(TextView(this@BackupRestoreActivity).apply {
+            text = description
+            textSize = 14f
+            setTextColor(palette.subtle)
+            setPadding(0, dp(6), 0, 0)
+        })
+    }
+
+    private fun actionCard(title: String, description: String, glyph: String, color: Int, click: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
         isClickable = true
         isFocusable = true
+        setPadding(dp(20), dp(20), dp(20), dp(20))
+        background = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(34).toFloat()
+        }
+        val icon = TextView(this@BackupRestoreActivity).apply {
+            text = glyph
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(palette.text)
+            background = GradientDrawable().apply {
+                setColor(android.graphics.Color.argb(55, 0, 0, 0))
+                cornerRadius = dp(22).toFloat()
+            }
+        }
+        addView(icon, LinearLayout.LayoutParams(dp(52), dp(52)).apply { bottomMargin = dp(20) })
+        addView(TextView(this@BackupRestoreActivity).apply {
+            text = title
+            textSize = 22f
+            setTextColor(palette.text)
+            setTypeface(typeface, android.graphics.Typeface.MEDIUM)
+        })
+        addView(TextView(this@BackupRestoreActivity).apply {
+            text = description
+            textSize = 14f
+            setTextColor(palette.text)
+            alpha = 0.86f
+            setPadding(0, dp(4), 0, 0)
+        })
         setOnClickListener { click() }
     }
 
