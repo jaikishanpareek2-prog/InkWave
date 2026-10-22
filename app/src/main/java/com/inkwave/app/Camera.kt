@@ -62,6 +62,8 @@ class CameraActivity : Activity() {
     private var hint: TextView? = null
     private var doneBtn: TextView? = null
     private var flashBtn: TextView? = null
+    private var autoBtn: TextView? = null
+    private var autoOn = true
     private val chips = ArrayList<TextView>()
     private val dens get() = resources.displayMetrics.density
 
@@ -86,6 +88,7 @@ class CameraActivity : Activity() {
         val ov = DocOverlay(this)
         ov.labels = arrayOf(tr("Searching...", "Поиск..."), tr("Document found", "Документ найден"), tr("Ready", "Готово"))
         overlay = ov
+        ov.issueLabels = arrayOf("", tr("Hold steady", "Держите ровно"), tr("Too dark, add light", "Слишком темно, добавьте свет"), tr("Glare, tilt a little", "Блик, слегка наклоните"))
         holder.addView(ov, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
         root.addView(holder, FrameLayout.LayoutParams(MATCH, MATCH))
         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -110,6 +113,13 @@ class CameraActivity : Activity() {
         hv.gravity = Gravity.CENTER
         hint = hv
         top.addView(hv, LinearLayout.LayoutParams(0, WRAP, 1f))
+        autoOn = getSharedPreferences("inkwave_cam", Context.MODE_PRIVATE).getBoolean("auto", true)
+        val ab = pill(autoLabel()) { toggleAuto() }
+        autoBtn = ab
+        ab.setPadding(d(12), 0, d(12), 0)
+        val alp = LinearLayout.LayoutParams(WRAP, d(44))
+        alp.setMargins(d(6), 0, d(6), 0)
+        top.addView(ab, alp)
         val fl = pill("⚡") { toggleFlash() }
         flashBtn = fl
         top.addView(fl, LinearLayout.LayoutParams(d(44), d(44)))
@@ -218,7 +228,9 @@ class CameraActivity : Activity() {
         t.start()
         thread = t
         bg = Handler(t.looper)
-        val lv = LiveDetector { c, st -> overlay?.setTarget(c, st) }
+        val lv = LiveDetector { c, st, iss -> overlay?.setTarget(c, st, iss) }
+        lv.autoEnabled = autoOn
+        lv.onAuto = { runOnUiThread { autoShoot() } }
         lv.start()
         live = lv
         if (tv.isAvailable) openCamera()
@@ -455,6 +467,23 @@ class CameraActivity : Activity() {
         }
         liveReader = null
         runOnUiThread { overlay?.visibility = View.GONE }
+    }
+
+    private fun autoLabel(): String {
+        return if (autoOn) tr("Auto: ON", "Авто: ВКЛ") else tr("Auto: OFF", "Авто: ВЫКЛ")
+    }
+
+    private fun toggleAuto() {
+        autoOn = !autoOn
+        getSharedPreferences("inkwave_cam", Context.MODE_PRIVATE).edit().putBoolean("auto", autoOn).apply()
+        autoBtn?.text = autoLabel()
+        live?.autoEnabled = autoOn
+    }
+
+    private fun autoShoot() {
+        if (!autoOn || shooting || cam == null) return
+        overlay?.pulse()
+        shoot()
     }
 
     private fun shoot() {
