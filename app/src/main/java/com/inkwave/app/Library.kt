@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.print.PrintManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -267,7 +268,7 @@ class LibraryActivity : Activity() {
 
     private fun actions(si: ScanItem) {
         val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites ★", "В избранное ★")
-        val names = arrayOf(tr("Open", "Открыть"), tr("Share PDF", "Поделиться PDF"), tr("Share as pictures", "Поделиться картинками"), favLabel, tr("Move to folder...", "В папку..."), tr("Save a copy...", "Сохранить копию..."), tr("Searchable PDF...", "PDF с поиском..."), tr("Rename", "Переименовать"), tr("Delete", "Удалить"))
+        val names = arrayOf(tr("Open", "Открыть"), tr("Share PDF", "Поделиться PDF"), tr("Share as pictures", "Поделиться картинками"), favLabel, tr("Move to folder...", "В папку..."), tr("Save a copy...", "Сохранить копию..."), tr("Searchable PDF...", "PDF с поиском..."), tr("Rename", "Переименовать"), tr("Delete", "Удалить"), tr("Print", "Печать"))
         AlertDialog.Builder(this)
             .setTitle(si.name)
             .setItems(names) { _, w ->
@@ -280,10 +281,20 @@ class LibraryActivity : Activity() {
                     5 -> saveCopy(si)
                     6 -> searchable(si)
                     7 -> rename(si)
+                    8 -> confirmDelete(si)
+                    9 -> printPdf(si)
                     else -> confirmDelete(si)
                 }
             }
             .show()
+    }
+
+    private fun printPdf(si: ScanItem) {
+        try {
+            InkWavePrinter.printPdf(this, uriOf(si), si.name)
+        } catch (e: Exception) {
+            toast(tr("Could not start printing", "Не удалось запустить печать"))
+        }
     }
 
     private fun openPdf(si: ScanItem) {
