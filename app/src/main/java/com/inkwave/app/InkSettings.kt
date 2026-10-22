@@ -131,12 +131,17 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
                             Entrance(1) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), c.secondaryContainer, c.text, Modifier.weight(1f)) { page = 4 }; HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), c.tertiaryContainer, c.text, Modifier.weight(1f)) { page = 1 } } }
                             Entrance(2) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { HubTile(IconKind.LOCK, tr("Privacy", "Конфиденциальность"), tr("Stays on your phone", "Остаётся на телефоне"), c.surface3, c.text, Modifier.weight(1f)) { page = 2 }; HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", c.surface2, c.text, Modifier.weight(1f)) { page = 3 } } }
                             Entrance(3) {
+                                HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), c.surface3, c.text, Modifier.fillMaxWidth()) {
+                                    ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java))
+                                }
+                            }
+                            Entrance(4) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     HubTile(IconKind.FOLDER, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), c.tertiaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) }
                                     HubTile(IconKind.INFO, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), c.secondaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
                                 }
                             }
-                            Entrance(4) {
+                            Entrance(5) {
                                 HubTile(IconKind.SPARK, tr("Google Drive", "Google Диск"), tr("Cloud backup, restore and automatic backup settings", "Облачная копия, восстановление и настройки автокопирования"), c.primaryContainer, c.onPrimaryContainer, Modifier.fillMaxWidth()) {
                                     ctx.startActivity(Intent(ctx, DriveBackupActivity::class.java))
                                 }
