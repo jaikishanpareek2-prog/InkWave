@@ -25,6 +25,7 @@ class DriveBackupActivity : ComponentActivity() {
     private enum class Action { BACKUP, RESTORE, ENABLE_AUTO }
     private var pendingAction: Action? = null
     private lateinit var status: TextView
+    private val palette by lazy { nativeInkPalette(this) }
 
     private val authorizationLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -46,14 +47,18 @@ class DriveBackupActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = palette.bg
+        window.navigationBarColor = palette.bg
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(palette.bg)
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(22), dp(24), dp(22), dp(24))
         }
         val title = TextView(this).apply {
             text = tr("Google Drive backup", "Резервная копия Google Диска")
             textSize = 24f
+            setTextColor(palette.text)
         }
         status = TextView(this).apply {
             val prefs = getSharedPreferences("inkwave_cloud_backup", MODE_PRIVATE)
@@ -70,6 +75,7 @@ class DriveBackupActivity : ComponentActivity() {
             text = automatic + lastLine + "\\n\\n" +
                 tr("Backups are stored in InkWave's private Drive app folder, which is hidden from the normal Drive file list.", "Копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов Диска.")
             textSize = 15f
+            setTextColor(palette.subtle)
             setPadding(0, dp(14), 0, dp(18))
         }
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
@@ -108,6 +114,8 @@ class DriveBackupActivity : ComponentActivity() {
         Button(this).apply {
             text = label
             isAllCaps = false
+            setTextColor(palette.onPrimary)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary)
             setOnClickListener { click() }
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
         }
