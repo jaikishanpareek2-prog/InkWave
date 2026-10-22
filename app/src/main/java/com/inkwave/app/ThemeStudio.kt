@@ -34,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 // Look & feel (Theme Studio): theme cards, palettes, shapes, motion. Everything changes live.
@@ -310,6 +312,30 @@ private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, onCl
 }
 
 @Composable
+private fun FontChoice(id: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = Ink.colors
+    val shape = Ink.shapes.medium
+    val fam = InkFonts.family(id)
+    val fg = if (selected) c.onPrimaryContainer else c.text
+    Column(
+        modifier
+            .clip(shape)
+            .background(if (selected) c.primaryContainer else c.surface2)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outline, shape)
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = label
+            }
+            .padding(14.dp)
+    ) {
+        Text("Aa Яя", fontFamily = fam, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 14.sp, color = fg, maxLines = 1)
+    }
+}
+
+@Composable
 private fun StudioHeader() {
     val c = Ink.colors
     Box(
@@ -465,6 +491,20 @@ fun StudioScreen(
                             for (i in heroKinds.indices) {
                                 HeroShapeChoice(heroShapeOf(heroKinds[i], autoHero), heroNames[i], cfg.heroShape == heroKinds[i]) {
                                     onChange(cfg.copy(heroShape = heroKinds[i]))
+                                }
+                            }
+                        }
+                    }
+
+                    InkSection(tr("Font", "Шрифт"), IconKind.SPARK) {
+                        val fontIds = InkFonts.ids
+                        val fontNames = listOf(tr("System", "Системный"), "Nunito", "Manrope", "Comfortaa")
+                        fontIds.indices.chunked(2).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { i ->
+                                    FontChoice(fontIds[i], fontNames[i], cfg.font == fontIds[i], Modifier.weight(1f)) {
+                                        onChange(cfg.copy(font = fontIds[i]))
+                                    }
                                 }
                             }
                         }

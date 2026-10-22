@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -150,8 +151,45 @@ fun InkText(
         lineHeight = (size * 1.3f).sp,
         fontWeight = weight,
         textAlign = align,
+        fontFamily = InkFonts.family(Ink.cfg.font),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis
+    )
+}
+
+// The InkWave name: two colors, bold, with a small wave under "Wave".
+@Composable
+fun InkWordmark(size: Int, modifier: Modifier = Modifier) {
+    val c = Ink.colors
+    val wave = c.primary
+    androidx.compose.material3.Text(
+        text = androidx.compose.ui.text.buildAnnotatedString {
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.text))
+            append("Ink")
+            pop()
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.primary))
+            append("Wave")
+            pop()
+        },
+        modifier = modifier.drawBehind {
+            val w = this.size.width * 0.46f
+            val x0 = this.size.width - w
+            val y0 = this.size.height - 2.dp.toPx()
+            val p = Path()
+            p.moveTo(x0, y0)
+            var x = 0f
+            while (x <= w) {
+                p.lineTo(x0 + x, y0 + 2.2.dp.toPx() * sin(x / w * 5f * PI.toFloat()))
+                x += 3f
+            }
+            drawPath(p, wave.copy(alpha = 0.7f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        },
+        fontSize = size.sp,
+        lineHeight = (size * 1.3f).sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp,
+        fontFamily = InkFonts.family(Ink.cfg.font),
+        maxLines = 1
     )
 }
 
@@ -672,7 +710,7 @@ fun MiniHome(modifier: Modifier = Modifier) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    InkText("InkWave", size = 22, weight = FontWeight.Medium)
+                    InkWordmark(22)
                     InkText(tr("Good morning", "Доброе утро"), size = 12, color = c.subtle)
                 }
                 Box(Modifier.size(34.dp).background(c.surface3, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {

@@ -388,7 +388,7 @@ private fun HomeHeader(a: HomeActions) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            InkText("InkWave", size = 34, weight = FontWeight.Medium)
+            InkWordmark(34)
             InkText(greeting(), size = 15, color = c.subtle)
         }
         RoundAction(IconKind.SLIDERS, tr("Settings", "Настройки"), c.surface3, c.text, a.settings)

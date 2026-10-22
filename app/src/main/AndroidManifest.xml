@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
-  <application android:label="InkWave" android:icon="@drawable/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:extractNativeLibs="true">
+  <application android:label="InkWave" android:icon="@mipmap/ic_inkwave" android:roundIcon="@mipmap/ic_inkwave" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:extractNativeLibs="true">
     <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
