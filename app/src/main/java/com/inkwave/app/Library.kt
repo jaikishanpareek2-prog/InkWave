@@ -11,7 +11,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.print.PrintManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
