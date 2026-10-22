@@ -164,7 +164,7 @@ class BackupRestoreActivity : Activity() {
             text = title
             textSize = 22f
             setTextColor(palette.text)
-            setTypeface(typeface, android.graphics.Typeface.MEDIUM)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         })
         addView(TextView(this@BackupRestoreActivity).apply {
             text = description
