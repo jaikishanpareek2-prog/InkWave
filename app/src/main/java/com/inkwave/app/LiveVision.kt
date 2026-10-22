@@ -297,6 +297,8 @@ class DocOverlay(ctx: Context) : View(ctx) {
     private var shown: FloatArray? = null
     private var vis = 0f
     @Volatile
+    var accent: Int = Color.rgb(255, 200, 87)
+    @Volatile
     var labels: Array<String> = arrayOf("Searching", "Document found", "Ready")
     @Volatile
     var issueLabels: Array<String> = arrayOf("", "Hold steady", "Too dark", "Glare, tilt a little")
@@ -373,7 +375,7 @@ class DocOverlay(ctx: Context) : View(ctx) {
         val s2 = shown
         if (s2 != null && vis > 0f) {
             val flashing = System.currentTimeMillis() < flashUntil
-            val col = if (flashing) Color.WHITE else if (st == 2) Color.rgb(74, 222, 128) else Color.rgb(255, 200, 87)
+            val col = if (flashing) Color.WHITE else if (st == 2) Color.rgb(74, 222, 128) else accent
             path.reset()
             path.moveTo(s2[0] * w, s2[1] * h)
             path.lineTo(s2[2] * w, s2[3] * h)
@@ -402,7 +404,7 @@ class DocOverlay(ctx: Context) : View(ctx) {
         cv.drawRoundRect(box, ph / 2f, ph / 2f, pillP)
         dotP.color = when (st) {
             2 -> Color.rgb(74, 222, 128)
-            1 -> Color.rgb(255, 200, 87)
+            1 -> accent
             else -> Color.rgb(180, 180, 180)
         }
         cv.drawCircle(box.left + 16f * dn, cy, 5f * dn, dotP)

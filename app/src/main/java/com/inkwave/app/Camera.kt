@@ -67,6 +67,10 @@ class CameraActivity : Activity() {
     private var autoOn = true
     private var accent = SAFFRON
     private var onAccent = INDIGO
+    private var surf = Color.rgb(30, 30, 40)
+    private var tcol = Color.WHITE
+    private var bgc = Color.BLACK
+    private var face: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val chips = ArrayList<TextView>()
     private val dens get() = resources.displayMetrics.density
 
@@ -86,6 +90,16 @@ class CameraActivity : Activity() {
             val tc = buildInkColors(tcfg.copy(mode = ThemeMode.DARK), true, false, this)
             accent = tc.primary.toArgb()
             onAccent = tc.onPrimary.toArgb()
+            surf = tc.surface.toArgb()
+            tcol = tc.text.toArgb()
+            bgc = tc.bg.toArgb()
+            val fres = when (tcfg.font) {
+                "nunito" -> R.font.font_nunito
+                "manrope" -> R.font.font_manrope
+                "comfortaa" -> R.font.font_comfortaa
+                else -> 0
+            }
+            if (fres != 0) face = resources.getFont(fres)
         } catch (e: Throwable) {
         }
         window.statusBarColor = Color.BLACK
@@ -98,6 +112,7 @@ class CameraActivity : Activity() {
         val ov = DocOverlay(this)
         ov.labels = arrayOf(tr("Searching...", "Поиск..."), tr("Document found", "Документ найден"), tr("Ready", "Готово"))
         overlay = ov
+        ov.accent = accent
         ov.issueLabels = arrayOf("", tr("Hold steady", "Держите ровно"), tr("Too dark, add light", "Слишком темно, добавьте свет"), tr("Glare, tilt a little", "Блик, слегка наклоните"))
         holder.addView(ov, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
         root.addView(holder, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -118,11 +133,19 @@ class CameraActivity : Activity() {
         val close = pill("✕") { finish() }
         top.addView(close, LinearLayout.LayoutParams(d(44), d(44)))
         val hv = TextView(this)
-        hv.setTextColor(Color.WHITE)
+        hv.setTextColor(tcol)
         hv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        hv.typeface = face
         hv.gravity = Gravity.CENTER
+        hv.setPadding(d(14), d(8), d(14), d(8))
+        val hbg = GradientDrawable()
+        hbg.setColor(Color.argb(150, Color.red(surf), Color.green(surf), Color.blue(surf)))
+        hbg.cornerRadius = d(18).toFloat()
+        hv.background = hbg
         hint = hv
-        top.addView(hv, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val hlp = LinearLayout.LayoutParams(0, WRAP, 1f)
+        hlp.setMargins(d(10), 0, d(4), 0)
+        top.addView(hv, hlp)
         autoOn = getSharedPreferences("inkwave_cam", Context.MODE_PRIVATE).getBoolean("auto", true)
         val ab = pill(autoLabel()) { toggleAuto() }
         autoBtn = ab
@@ -137,45 +160,77 @@ class CameraActivity : Activity() {
 
         val bottom = LinearLayout(this)
         bottom.orientation = LinearLayout.VERTICAL
-        bottom.setPadding(d(14), d(10), d(14), d(22))
-        bottom.setBackgroundColor(Color.argb(140, 0, 0, 0))
+        bottom.setPadding(d(14), d(30), d(14), d(22))
+        val bbg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(235, Color.red(bgc), Color.green(bgc), Color.blue(bgc))))
+        bottom.background = bbg
         val modeRow = LinearLayout(this)
         modeRow.orientation = LinearLayout.HORIZONTAL
         modeRow.gravity = Gravity.CENTER
+        modeRow.setPadding(d(4), d(4), d(4), d(4))
+        val mbg = GradientDrawable()
+        mbg.setColor(Color.argb(190, Color.red(surf), Color.green(surf), Color.blue(surf)))
+        mbg.cornerRadius = d(22).toFloat()
+        modeRow.background = mbg
         val names = arrayOf(tr("Single", "Один"), tr("Batch", "Серия"), tr("ID card", "Документ ID"))
         for (i in 0 until 3) {
             val c = TextView(this)
             c.text = names[i]
             c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            c.typeface = face
             c.gravity = Gravity.CENTER
-            c.setPadding(d(14), d(6), d(14), d(6))
+            c.setPadding(d(16), d(8), d(16), d(8))
             c.setOnClickListener {
                 mode = i
                 updateUi()
             }
             chips.add(c)
             val lp = LinearLayout.LayoutParams(WRAP, WRAP)
-            lp.setMargins(d(4), 0, d(4), 0)
+            lp.setMargins(d(2), 0, d(2), 0)
             modeRow.addView(c, lp)
         }
-        bottom.addView(modeRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        val mrp = LinearLayout.LayoutParams(WRAP, WRAP)
+        mrp.gravity = Gravity.CENTER_HORIZONTAL
+        bottom.addView(modeRow, mrp)
 
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         val imp = pill(tr("Photos", "Фото")) { importPhotos() }
-        row.addView(imp, LinearLayout.LayoutParams(0, d(48), 1f))
+        val ilp = LinearLayout.LayoutParams(0, d(48), 1f)
+        ilp.rightMargin = d(14)
+        row.addView(imp, ilp)
         val shutter = View(this)
-        val sg = GradientDrawable()
-        sg.shape = GradientDrawable.OVAL
-        sg.setColor(Color.WHITE)
-        sg.setStroke(d(5), accent)
+        val ring = GradientDrawable()
+        ring.shape = GradientDrawable.OVAL
+        ring.setColor(Color.argb(0, 0, 0, 0))
+        ring.setStroke(d(5), accent)
+        val core = GradientDrawable()
+        core.shape = GradientDrawable.OVAL
+        core.setColor(Color.WHITE)
+        val sg = android.graphics.drawable.LayerDrawable(arrayOf(ring, core))
+        sg.setLayerInset(1, d(9), d(9), d(9), d(9))
         shutter.background = sg
+        shutter.contentDescription = tr("Take photo", "Сделать снимок")
+        shutter.setOnTouchListener { v, e ->
+            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
+            } else if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+            }
+            false
+        }
         shutter.setOnClickListener { shoot() }
         row.addView(shutter, LinearLayout.LayoutParams(d(76), d(76)))
         val dn = pill("✓") { goEdit() }
+        dn.setTextColor(onAccent)
+        val dg = GradientDrawable()
+        dg.setColor(accent)
+        dg.cornerRadius = d(24).toFloat()
+        dn.background = dg
         doneBtn = dn
-        row.addView(dn, LinearLayout.LayoutParams(0, d(48), 1f))
+        val dlp = LinearLayout.LayoutParams(0, d(48), 1f)
+        dlp.leftMargin = d(14)
+        row.addView(dn, dlp)
         val rp = LinearLayout.LayoutParams(MATCH, WRAP)
         rp.topMargin = d(14)
         bottom.addView(row, rp)
@@ -190,12 +245,12 @@ class CameraActivity : Activity() {
     private fun pill(text: String, f: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.setTextColor(Color.WHITE)
+        t.setTextColor(tcol)
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         t.gravity = Gravity.CENTER
-        t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        t.typeface = face
         val g = GradientDrawable()
-        g.setColor(Color.argb(90, 255, 255, 255))
+        g.setColor(Color.argb(170, Color.red(surf), Color.green(surf), Color.blue(surf)))
         g.cornerRadius = d(24).toFloat()
         t.background = g
         t.setOnClickListener { f() }
@@ -210,8 +265,8 @@ class CameraActivity : Activity() {
                 g.setColor(accent)
                 chips[i].setTextColor(onAccent)
             } else {
-                g.setColor(Color.argb(70, 255, 255, 255))
-                chips[i].setTextColor(Color.WHITE)
+                g.setColor(Color.argb(0, 0, 0, 0))
+                chips[i].setTextColor(tcol)
             }
             chips[i].background = g
         }
