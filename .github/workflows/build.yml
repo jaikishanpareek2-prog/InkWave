@@ -20,14 +20,23 @@ jobs:
       - name: Prepare signing key
         env:
           KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+          KS_ALIAS: ${{ secrets.KS_ALIAS }}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/my.keystore"
-            echo "KS_PATH=$RUNNER_TEMP/my.keystore" >> "$GITHUB_ENV"
-            echo "KS_PASS=${{ secrets.KS_PASS }}" >> "$GITHUB_ENV"
-            echo "KS_ALIAS=${{ secrets.KS_ALIAS }}" >> "$GITHUB_ENV"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; then
+            if echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/my.keystore" &&
+               keytool -list -keystore "$RUNNER_TEMP/my.keystore" -storepass "$KS_PASS" >/dev/null 2>&1 &&
+               keytool -list -keystore "$RUNNER_TEMP/my.keystore" -storepass "$KS_PASS" -alias "$KS_ALIAS" >/dev/null 2>&1; then
+              echo "KS_PATH=$RUNNER_TEMP/my.keystore" >> "$GITHUB_ENV"
+              echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+              echo "KS_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+              echo "Valid signing key configured"
+            else
+              rm -f "$RUNNER_TEMP/my.keystore"
+              echo "::warning::Signing key or credentials are invalid; building with the debug signing key."
+            fi
           else
-            echo "No key secret, using the debug key"
+            echo "Signing secrets incomplete; building with the debug signing key"
           fi
       - name: Build
         run: gradle :app:assembleRelease --stacktrace
