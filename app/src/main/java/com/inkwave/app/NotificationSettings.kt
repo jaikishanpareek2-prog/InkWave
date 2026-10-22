@@ -86,7 +86,7 @@ class NotificationSettingsActivity : ComponentActivity() {
 
 @Composable private fun NotificationHeader(onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-        InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(30.dp).inkClick(onBack))
+        InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(30.dp).inkClick(onClick = onBack))
         Spacer(Modifier.size(10.dp))
         InkText(tr("Notifications", "Уведомления"), size = 30)
     }
@@ -94,5 +94,5 @@ class NotificationSettingsActivity : ComponentActivity() {
 
 @Composable private fun ToggleCard(title: String, sub: String, checked: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.inkClick(onClick), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { androidx.compose.material3.Switch(checked = checked, onCheckedChange = { onClick() }) })
+    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { androidx.compose.material3.Switch(checked = checked, onCheckedChange = { onClick() }) })
 }
