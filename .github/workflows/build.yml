@@ -24,8 +24,8 @@ jobs:
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/my.keystore"
             echo "KS_PATH=$RUNNER_TEMP/my.keystore" >> "$GITHUB_ENV"
-            echo "KS_PASS=bubu123" >> "$GITHUB_ENV"
-            echo "KS_ALIAS=bubu" >> "$GITHUB_ENV"
+            echo "KS_PASS=${{ secrets.KS_PASS }}" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=${{ secrets.KS_ALIAS }}" >> "$GITHUB_ENV"
           else
             echo "No key secret, using the debug key"
           fi
@@ -38,4 +38,4 @@ jobs:
       - name: Publish APK as a private release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "b${{ github.run_number }}" out/inkwave.apk --title "InkWave build ${{ github.run_number }}" --notes "Automatic build" --latest
+        run: gh release create "b${{ github.run_number }}-${{ github.run_id }}" out/inkwave.apk --title "InkWave build ${{ github.run_number }}" --notes "Automatic build" --target "$GITHUB_SHA" --latest
