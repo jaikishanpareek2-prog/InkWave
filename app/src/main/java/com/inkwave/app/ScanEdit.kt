@@ -39,8 +39,7 @@ class ScanEditActivity : Activity() {
     private var editLayer: LinearLayout? = null
     private var cropLayer: LinearLayout? = null
     private var cropView: CropView? = null
-    private val thumbViews = ArrayList<ImageView>()
-    private val thumbFrames = ArrayList<FrameLayout>()
+    private val filterChips = ArrayList<TextView>()
     private var busy: AlertDialog? = null
     private var scanName = ""
     private var lastBmp: Bitmap? = null
@@ -152,28 +151,16 @@ class ScanEditActivity : Activity() {
         fr.setPadding(d(10), d(4), d(10), d(4))
         val fn = if (tr("a", "b") == "a") FILTERS_EN else FILTERS_RU
         for (i in 0 until fn.size) {
-            val col = LinearLayout(this)
-            col.orientation = LinearLayout.VERTICAL
-            col.gravity = Gravity.CENTER_HORIZONTAL
-            val frame = FrameLayout(this)
-            frame.setPadding(d(3), d(3), d(3), d(3))
-            val tv = ImageView(this)
-            tv.scaleType = ImageView.ScaleType.CENTER_CROP
-            tv.setBackgroundColor(Color.rgb(34, 30, 92))
-            frame.addView(tv, FrameLayout.LayoutParams(d(62), d(80)))
-            frame.setOnClickListener { pickFilter(i) }
-            thumbViews.add(tv)
-            thumbFrames.add(frame)
-            col.addView(frame)
-            val lb = TextView(this)
-            lb.text = fn[i]
-            lb.setTextColor(Color.argb(220, 255, 255, 255))
-            lb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            lb.gravity = Gravity.CENTER
-            col.addView(lb, LinearLayout.LayoutParams(d(68), WRAP))
+            val chip = TextView(this)
+            chip.text = fn[i]
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            chip.gravity = Gravity.CENTER
+            chip.setPadding(d(16), d(9), d(16), d(9))
+            chip.setOnClickListener { pickFilter(i) }
+            filterChips.add(chip)
             val lp = LinearLayout.LayoutParams(WRAP, WRAP)
-            lp.rightMargin = d(6)
-            fr.addView(col, lp)
+            lp.rightMargin = d(8)
+            fr.addView(chip, lp)
         }
         hs.addView(fr)
         el.addView(hs, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -282,11 +269,20 @@ class ScanEditActivity : Activity() {
 
     private fun updateSelection() {
         val f = page().filter
-        for (i in 0 until thumbFrames.size) {
+        val fn = if (tr("a", "b") == "a") FILTERS_EN else FILTERS_RU
+        for (i in 0 until filterChips.size) {
             val g = GradientDrawable()
-            g.cornerRadius = d(10).toFloat()
-            if (i == f) g.setStroke(d(3), AQUA)
-            thumbFrames[i].background = g
+            g.cornerRadius = d(18).toFloat()
+            if (i == f) {
+                g.setColor(AQUA)
+                filterChips[i].setTextColor(INDIGO)
+                filterChips[i].text = "\u2713 " + fn[i]
+            } else {
+                g.setColor(Color.argb(60, 255, 255, 255))
+                filterChips[i].setTextColor(Color.WHITE)
+                filterChips[i].text = fn[i]
+            }
+            filterChips[i].background = g
         }
     }
 
@@ -322,17 +318,6 @@ class ScanEditActivity : Activity() {
                 if (small != null) snap.corners = ScanImg.autoCorners(small)
             }
             val bmp = ScanImg.process(snap, 1500, true)
-            var thumbs: Array<Bitmap>? = null
-            if (withThumbs) {
-                val base = ScanImg.process(snap, 170, false)
-                if (base != null) {
-                    try {
-                        thumbs = Array(9) { ScanImg.applyFilter(base, it) }
-                    } catch (e: Throwable) {
-                        thumbs = null
-                    }
-                }
-            }
             ui.post {
                 if (my == token) {
                     if (needAuto && snap.corners != null && pg.corners == null) {
@@ -342,10 +327,6 @@ class ScanEditActivity : Activity() {
                     if (bmp != null) {
                         lastBmp = bmp
                         if (!pressing) img?.setImageBitmap(bmp)
-                    }
-                    val th = thumbs
-                    if (th != null) {
-                        for (i in 0 until 9) thumbViews[i].setImageBitmap(th[i])
                     }
                     updateSelection()
                 }

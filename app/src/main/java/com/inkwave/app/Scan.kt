@@ -178,42 +178,11 @@ object ScanImg {
 
     fun applyFilter(src: Bitmap, f: Int): Bitmap {
         when (f) {
-            1 -> return colorOnly(src, ColorMatrix(floatArrayOf(
-                1.12f, 0f, 0f, 0f, 28f,
-                0f, 1.12f, 0f, 0f, 28f,
-                0f, 0f, 1.12f, 0f, 28f,
-                0f, 0f, 0f, 1f, 0f)))
-            2 -> {
-                val s = 1.35f
-                val t = (1f - s) * 128f + 8f
-                val cm = ColorMatrix(floatArrayOf(
-                    s, 0f, 0f, 0f, t,
-                    0f, s, 0f, 0f, t,
-                    0f, 0f, s, 0f, t,
-                    0f, 0f, 0f, 1f, 0f))
-                val sat = ColorMatrix()
-                sat.setSaturation(1.15f)
-                cm.postConcat(sat)
-                return colorOnly(src, cm)
-            }
+            1 -> return normalize(src, 11)
+            2 -> return normalize(src, 12)
             3, 4, 5, 6 -> return normalize(src, f)
-            7 -> {
-                val cm = ColorMatrix()
-                cm.setSaturation(0f)
-                val s = 1.15f
-                val t = (1f - s) * 128f
-                cm.postConcat(ColorMatrix(floatArrayOf(
-                    s, 0f, 0f, 0f, t,
-                    0f, s, 0f, 0f, t,
-                    0f, 0f, s, 0f, t,
-                    0f, 0f, 0f, 1f, 0f)))
-                return colorOnly(src, cm)
-            }
-            8 -> return colorOnly(src, ColorMatrix(floatArrayOf(
-                -1f, 0f, 0f, 0f, 255f,
-                0f, -1f, 0f, 0f, 255f,
-                0f, 0f, -1f, 0f, 255f,
-                0f, 0f, 0f, 1f, 0f)))
+            7 -> return normalize(src, 13)
+            8 -> return normalize(src, 14)
             else -> return src
         }
     }
@@ -313,8 +282,8 @@ object ScanImg {
         val lut = IntArray(256)
         for (i in 0 until 256) {
             val v = i / 255f
-            val n = if (mode == 3) min(1f, max(0f, (v - 0.08f) / 0.88f)) else v
-            val e = if (mode == 3) 1.35 else 1.15
+            val n = if (mode == 3) min(1f, max(0f, (v - 0.08f) / 0.88f)) else if (mode == 12) min(1f, max(0f, (v - 0.04f) / 0.94f)) else v
+            val e = if (mode == 3) 1.35 else if (mode == 12) 1.25 else if (mode == 13 || mode == 14) 1.35 else if (mode == 11) 1.05 else 1.15
             lut[i] = (Math.pow(n.toDouble(), e) * 255.0).toInt().coerceIn(0, 255)
         }
         for (y in 0 until h) {
@@ -337,15 +306,21 @@ object ScanImg {
                 var ir: Int
                 var ig: Int
                 var ib: Int
-                if (mode == 3 || mode == 4) {
+                if (mode == 3 || mode == 4 || mode == 11 || mode == 12) {
                     ir = lut[(min(1f, rr) * 255f).toInt()]
                     ig = lut[(min(1f, gg) * 255f).toInt()]
                     ib = lut[(min(1f, bb) * 255f).toInt()]
-                    if (mode == 3) {
+                    if (mode == 3 || mode == 12) {
+                        val sf = if (mode == 12) 1.3f else 1.15f
                         val gray = (ir * 3 + ig * 6 + ib) / 10
-                        ir = (gray + (ir - gray) * 1.15f).toInt().coerceIn(0, 255)
-                        ig = (gray + (ig - gray) * 1.15f).toInt().coerceIn(0, 255)
-                        ib = (gray + (ib - gray) * 1.15f).toInt().coerceIn(0, 255)
+                        ir = (gray + (ir - gray) * sf).toInt().coerceIn(0, 255)
+                        ig = (gray + (ig - gray) * sf).toInt().coerceIn(0, 255)
+                        ib = (gray + (ib - gray) * sf).toInt().coerceIn(0, 255)
+                    }
+                    if (mode == 11) {
+                        ir = (ir * 80 + ((c shr 16) and 255) * 20) / 100
+                        ig = (ig * 80 + ((c shr 8) and 255) * 20) / 100
+                        ib = (ib * 80 + (c and 255) * 20) / 100
                     }
                 } else {
                     val lum = rr * 0.3f + gg * 0.59f + bb * 0.11f
@@ -358,9 +333,13 @@ object ScanImg {
                             val n = min(1f, max(0f, (lum - 0.58f) / 0.20f))
                             v = (n * n * (3f - 2f * n) * 255f).toInt()
                         }
+                    } else if (mode == 13 || mode == 14) {
+                        val n = min(1f, max(0f, lum * 1.05f))
+                        val gv = lut[(n * 255f).toInt()]
+                        v = if (mode == 14) 255 - gv else gv
                     } else {
-                        val n = min(1f, max(0f, lum))
-                        v = (255f - (255f - n * 255f) * 0.5f).toInt()
+                        val n = min(1f, max(0f, lum * 1.05f))
+                        v = (255f - (255f - n * 255f) * 0.6f).toInt()
                     }
                     ir = v
                     ig = v
@@ -369,7 +348,7 @@ object ScanImg {
                 px[y * w + x] = (255 shl 24) or (ir shl 16) or (ig shl 8) or ib
             }
         }
-        if (mode == 3) sharpen(px, w, h)
+        if (mode == 3 || mode == 12 || mode == 13) sharpen(px, w, h)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         out.setPixels(px, 0, w, 0, 0, w, h)
         return out
