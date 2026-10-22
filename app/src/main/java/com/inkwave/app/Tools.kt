@@ -659,6 +659,17 @@ class ToolActivity : Activity() {
             askWatermark()
         } else if (tool == 8) {
             askNumbers()
+        } else if (tool == 13) {
+            val doc = docs.firstOrNull()
+            if (doc != null) {
+                InkWavePrinter.printPdf(
+                    this,
+                    doc.uri,
+                    tr("InkWave document", "Документ InkWave")
+                )
+            } else {
+                toast(tr("Choose a PDF to print", "Выберите PDF для печати"))
+            }
         }
     }
 
