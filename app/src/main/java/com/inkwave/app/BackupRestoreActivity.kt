@@ -19,8 +19,9 @@ import java.util.zip.ZipOutputStream
 class BackupRestoreActivity : Activity() {
     private val createRequest = 7101
     private val restoreRequest = 7102
-    private val bg = Color.rgb(42, 27, 110)
-    private val accent = Color.rgb(255, 224, 176)
+    private val palette by lazy { nativeInkPalette(this) }
+    private val bg get() = palette.bg
+    private val accent get() = palette.primary
 
     private fun toast2(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
@@ -35,12 +36,12 @@ class BackupRestoreActivity : Activity() {
         }
         root.addView(TextView(this).apply {
             text = tr("Backup and Restore", "Резервное копирование и восстановление")
-            setTextColor(Color.WHITE); textSize = 25f
+            setTextColor(palette.text); textSize = 25f
             setPadding(0, 0, 0, 18)
         })
         root.addView(TextView(this).apply {
             text = tr("Create a ZIP backup of saved scans, PDFs, thumbnails, folders and favorites. Choose where to save it. Restore imports a backup and keeps other scans.", "Создайте ZIP-копию сканов, PDF, миниатюр, папок и избранного. Выберите место сохранения. Восстановление добавляет документы из копии и сохраняет остальные сканы.")
-            setTextColor(Color.LTGRAY); textSize = 15f
+            setTextColor(palette.subtle); textSize = 15f
             setPadding(0, 0, 0, 24)
         })
         root.addView(actionButton(tr("Create backup", "Создать резервную копию")) {
@@ -78,9 +79,9 @@ class BackupRestoreActivity : Activity() {
     private fun actionButton(label: String, click: () -> Unit): TextView {
         return TextView(this).apply {
             text = label; textSize = 17f; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); setPadding(16, 18, 16, 18)
+            setTextColor(palette.text); setPadding(16, 18, 16, 18)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(61, 50, 137)); cornerRadius = 22f; setStroke(2, accent)
+                setColor(palette.surface2); cornerRadius = 22f; setStroke(2, accent)
             }
             setOnClickListener { click() }
         }
