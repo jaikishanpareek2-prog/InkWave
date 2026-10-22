@@ -21,5 +21,14 @@
     <activity android:name=".DriveBackupActivity" android:exported="false" android:screenOrientation="portrait"/>
     <activity android:name=".BackupRestoreActivity" android:exported="false" android:screenOrientation="portrait"/>
     <activity android:name=".MlScanActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
-    </application>
+        <activity android:name=".OfficeActivity" android:exported="true" android:configChanges="uiMode|orientation|screenSize|keyboardHidden">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:scheme="content"/>
+        <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
+        <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+      </intent-filter>
+    </activity>
+  </application>
 </manifest>

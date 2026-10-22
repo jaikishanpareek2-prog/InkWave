@@ -93,7 +93,8 @@ val TOOLS = listOf(
     Tool(10, "Unlock", "Разблокировать", "Remove a password", "Сними пароль", AQUA, CORAL, true),
     Tool(11, "Sign", "Подписать", "Add your signature", "Добавь подпись", CORAL, SKY, true),
     Tool(12, "Markup", "Пометки", "Draw, type, highlight", "Рисуй и пиши", AQUA, ORCHID, true),
-    Tool(13, "Print PDF", "Печать PDF", "Print a PDF document", "Распечатать PDF документ", SKY, AQUA, true)
+    Tool(13, "Print PDF", "Печать PDF", "Print a PDF document", "Распечатать PDF документ", SKY, AQUA, true),
+    Tool(14, "Word & Excel", "Word и Excel", "Open files, save as PDF", "Открой файлы, сохрани в PDF", AQUA, SAFFRON, true)
 )
 
 val SECTIONS = listOf(
@@ -634,7 +635,15 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(this, MlScanActivity::class.java))
     }
 
+    private val officePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) OfficeKit.open(this, u)
+    }
+
     private fun openTool(t: Tool) {
+        if (t.id == 14) {
+            officePicker.launch(OfficeKit.MIMES)
+            return
+        }
         if (t.id == 13) {
             val pi = Intent(Intent.ACTION_OPEN_DOCUMENT)
             pi.addCategory(Intent.CATEGORY_OPENABLE)
