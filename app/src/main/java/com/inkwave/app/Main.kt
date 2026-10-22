@@ -92,14 +92,16 @@ val TOOLS = listOf(
     Tool(9, "Protect", "Защитить", "Add a password", "Закрой паролем", SAFFRON, ORCHID, true),
     Tool(10, "Unlock", "Разблокировать", "Remove a password", "Сними пароль", AQUA, CORAL, true),
     Tool(11, "Sign", "Подписать", "Add your signature", "Добавь подпись", CORAL, SKY, true),
-    Tool(12, "Markup", "Пометки", "Draw, type, highlight", "Рисуй и пиши", AQUA, ORCHID, true)
+    Tool(12, "Markup", "Пометки", "Draw, type, highlight", "Рисуй и пиши", AQUA, ORCHID, true),
+    Tool(13, "Print PDF", "Печать PDF", "Print a PDF document", "Распечатать PDF документ", SKY, AQUA, true)
 )
 
 val SECTIONS = listOf(
     Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3)),
     Triple("Convert", "Конвертировать", listOf(4, 5)),
     Triple("Edit", "Редактировать", listOf(6, 7, 8, 12)),
-    Triple("Protect", "Защита", listOf(9, 10, 11))
+    Triple("Protect", "Защита", listOf(9, 10, 11)),
+    Triple("Print", "Печать", listOf(13))
 )
 
 class SeaView(context: Context) : View(context) {
@@ -626,6 +628,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openTool(t: Tool) {
+        if (t.id == 13) {
+            val pi = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            pi.addCategory(Intent.CATEGORY_OPENABLE)
+            pi.type = "application/pdf"
+            startActivityForResult(pi, 4)
+            return
+        }
         if (t.id == 6 || t.id == 9 || t.id == 10) {
             pwTool = t.id
             val pi = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -669,6 +678,15 @@ class MainActivity : ComponentActivity() {
             val u = data.data
             if (u != null) {
                 if (pwTool == 6) askLevel(u) else askPassword(u)
+            }
+        } else if (req == 4) {
+            val u = data.data
+            if (u != null) {
+                try {
+                    InkWavePrinter.printPdf(this, u, "InkWave")
+                } catch (_: Exception) {
+                    Toast.makeText(this, tr("Could not start printing", "Не удалось запустить печать"), Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
