@@ -81,7 +81,7 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
 
 @Composable private fun HubTile(icon: IconKind, title: String, sub: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
-    Column(modifier.heightIn(min = 140.dp).clip(RoundedCornerShape(32.dp)).background(bg).inkClick(onClick).padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.heightIn(min = 140.dp).clip(RoundedCornerShape(32.dp)).background(bg).inkClick(onClick = onClick).padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Box(Modifier.size(48.dp).background(c.bg.copy(alpha = 0.35f), PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) { InkIcon(icon, fg, Modifier.size(26.dp)) }
         Spacer(Modifier.height(14.dp)); Column { InkText(title, size = 20, weight = FontWeight.Medium, color = fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = fg.copy(alpha = 0.8f)) }
     }
@@ -89,14 +89,14 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
 @Composable private fun PageHeader(title: String, onBack: () -> Unit) {
     val c = Ink.colors
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).inkClick(onBack).semantics { contentDescription = tr("Back", "Назад") }, contentAlignment = Alignment.Center) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+        Box(Modifier.size(48.dp).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") }, contentAlignment = Alignment.Center) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
         Spacer(Modifier.width(6.dp)); InkText(title, size = 30, weight = FontWeight.Medium)
     }
 }
 @Composable private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) { val c = Ink.colors; InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }) }
 @Composable private fun ChoiceRow(pos: RowPos, icon: IconKind, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary) } })
+    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary) } })
 }
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors; var engine by remember { mutableStateOf(ScannerPrefs.engine(ctx)) }
