@@ -92,12 +92,13 @@ val TOOLS = listOf(
     Tool(9, "Protect", "Защитить", "Add a password", "Закрой паролем", SAFFRON, ORCHID, true),
     Tool(10, "Unlock", "Разблокировать", "Remove a password", "Сними пароль", AQUA, CORAL, true),
     Tool(11, "Sign", "Подписать", "Add your signature", "Добавь подпись", CORAL, SKY, true),
-    Tool(12, "Markup", "Пометки", "Draw, type, highlight", "Рисуй и пиши", AQUA, ORCHID, true)
+    Tool(12, "Markup", "Пометки", "Draw, type, highlight", "Рисуй и пиши", AQUA, ORCHID, true),
+    Tool(13, "Word and Excel", "Word и Excel", "Open and save as PDF", "Открыть и в PDF", SKY, CORAL, true)
 )
 
 val SECTIONS = listOf(
     Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3)),
-    Triple("Convert", "Конвертировать", listOf(4, 5)),
+    Triple("Convert", "Конвертировать", listOf(4, 5, 13)),
     Triple("Edit", "Редактировать", listOf(6, 7, 8, 12)),
     Triple("Protect", "Защита", listOf(9, 10, 11))
 )
@@ -626,6 +627,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openTool(t: Tool) {
+        if (t.id == 13) {
+            officePicker.launch(OfficeKit.MIMES)
+            return
+        }
         if (t.id == 6 || t.id == 9 || t.id == 10) {
             pwTool = t.id
             val pi = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -785,6 +790,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pwTool = 0
+
+    private val officePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) OfficeKit.open(this, u)
+    }
 
     private fun askPassword(src: Uri) {
         val protect = pwTool == 9
