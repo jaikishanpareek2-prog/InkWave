@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -25,11 +26,20 @@ class BackupRestoreActivity : Activity() {
         window.statusBarColor = palette.bg
         window.navigationBarColor = palette.bg
 
+        // Keep the whole hub reachable on short screens and with large font settings.
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setBackgroundColor(palette.bg)
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(28), dp(24), dp(24))
             setBackgroundColor(palette.bg)
         }
+        scroll.addView(root, ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ))
         root.addView(TextView(this).apply {
             text = tr("Backup and Restore", "Резервное копирование и восстановление")
             setTextColor(palette.text)
@@ -74,7 +84,7 @@ class BackupRestoreActivity : Activity() {
             startActivity(Intent(this, DriveBackupActivity::class.java))
         }, buttonParams())
         root.addView(actionButton(tr("Back", "Назад")) { finish() }, buttonParams())
-        setContentView(root)
+        setContentView(scroll)
     }
 
     private fun buttonParams() = LinearLayout.LayoutParams(
@@ -85,8 +95,11 @@ class BackupRestoreActivity : Activity() {
         text = label
         textSize = 17f
         gravity = Gravity.CENTER
+        textAlignment = TextView.TEXT_ALIGNMENT_CENTER
+        minHeight = dp(56)
+        maxLines = 4
         setTextColor(palette.text)
-        setPadding(dp(16), dp(18), dp(16), dp(18))
+        setPadding(dp(16), dp(16), dp(16), dp(16))
         background = GradientDrawable().apply {
             setColor(palette.surface2)
             cornerRadius = dp(22).toFloat()
