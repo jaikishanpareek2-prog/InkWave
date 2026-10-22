@@ -137,8 +137,13 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
                             }
                             Entrance(4) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    HubTile(IconKind.FOLDER, tr("Backup and Restore", "Резервное копирование"), tr("Local and Google Drive backups", "Локальные копии и Google Диск"), c.tertiaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) }
+                                    HubTile(IconKind.FOLDER, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), c.tertiaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) }
                                     HubTile(IconKind.INFO, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), c.secondaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
+                                }
+                            }
+                            Entrance(5) {
+                                HubTile(IconKind.SPARK, tr("Google Drive", "Google Диск"), tr("Cloud backup, restore and automatic backup settings", "Облачная копия, восстановление и настройки автокопирования"), c.primaryContainer, c.onPrimaryContainer, Modifier.fillMaxWidth()) {
+                                    ctx.startActivity(Intent(ctx, DriveBackupActivity::class.java))
                                 }
                             }
                         }
