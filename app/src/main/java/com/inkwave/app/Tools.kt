@@ -149,6 +149,7 @@ class ToolActivity : Activity() {
     private var dragIdx = -1
     private var dragMoved = false
     private val dens get() = resources.displayMetrics.density
+    private val palette by lazy { nativeInkPalette(this) }
 
     private fun d(v: Int): Int = (v * dens).toInt()
 
@@ -190,37 +191,37 @@ class ToolActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         tool = intent.getIntExtra("tool", 0)
-        window.statusBarColor = Color.rgb(42, 27, 110)
-        window.navigationBarColor = INDIGO
+        window.statusBarColor = palette.bg
+        window.navigationBarColor = palette.bg
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(INDIGO)
+        root.setBackgroundColor(palette.bg)
 
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
         top.setPadding(d(14), d(12), d(14), d(10))
-        top.setBackgroundColor(Color.rgb(42, 27, 110))
+        top.setBackgroundColor(palette.surface)
         val back = TextView(this)
         back.text = "‹"
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        back.setTextColor(Color.WHITE)
+        back.setTextColor(palette.text)
         back.gravity = Gravity.CENTER
         val bbg = GradientDrawable()
         bbg.shape = GradientDrawable.OVAL
-        bbg.setColor(Color.argb(40, 255, 255, 255))
+        bbg.setColor(palette.surface2)
         back.background = bbg
         back.setOnClickListener { finish() }
         top.addView(back, LinearLayout.LayoutParams(d(42), d(42)))
         val tt = TextView(this)
         tt.text = title()
-        tt.setTextColor(Color.WHITE)
+        tt.setTextColor(palette.text)
         tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
         tt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         tt.setPadding(d(12), 0, 0, 0)
         top.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
         val ct = TextView(this)
-        ct.setTextColor(Color.argb(190, 255, 255, 255))
+        ct.setTextColor(palette.subtle)
         ct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         countTv = ct
         top.addView(ct)
@@ -234,14 +235,14 @@ class ToolActivity : Activity() {
     private fun chip(text: String, f: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.setTextColor(Color.WHITE)
+        t.setTextColor(palette.text)
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         t.gravity = Gravity.CENTER
         t.setPadding(d(16), 0, d(16), 0)
         val bg = GradientDrawable()
-        bg.setColor(Color.rgb(48, 43, 118))
+        bg.setColor(palette.surface2)
         bg.cornerRadius = d(14).toFloat()
-        bg.setStroke(d(1), Color.argb(50, 255, 255, 255))
+        bg.setStroke(d(1), palette.outline)
         t.background = bg
         t.setOnClickListener { f() }
         return t
@@ -250,11 +251,12 @@ class ToolActivity : Activity() {
     private fun bigButton(text: String, f: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.setTextColor(INDIGO)
+        t.setTextColor(palette.onPrimary)
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         t.gravity = Gravity.CENTER
-        val bg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(CORAL, SAFFRON))
+        val bg = GradientDrawable()
+        bg.setColor(palette.primary)
         bg.cornerRadius = d(16).toFloat()
         t.background = bg
         t.setOnClickListener { f() }
@@ -343,7 +345,7 @@ class ToolActivity : Activity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.VERTICAL
         bar.setPadding(d(12), d(8), d(12), d(12))
-        bar.setBackgroundColor(Color.rgb(28, 25, 76))
+        bar.setBackgroundColor(palette.surface)
         val hs = HorizontalScrollView(this)
         hs.isHorizontalScrollBarEnabled = false
         val row = LinearLayout(this)
@@ -391,7 +393,7 @@ class ToolActivity : Activity() {
         box.setPadding(d(30), d(30), d(30), d(30))
         val tv = TextView(this)
         tv.text = tr("Choose a PDF to start.", "Выбери PDF, чтобы начать.")
-        tv.setTextColor(Color.WHITE)
+        tv.setTextColor(palette.text)
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         tv.gravity = Gravity.CENTER
         box.addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))

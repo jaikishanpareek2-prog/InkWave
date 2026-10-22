@@ -97,8 +97,9 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
 
 class AppLockActivity : FragmentActivity() {
     private lateinit var pinInput: EditText
-    private val bg = Color.rgb(42, 27, 110)
-    private val accent = Color.rgb(255, 224, 176)
+    private val palette by lazy { nativeInkPalette(this) }
+    private val bg get() = palette.bg
+    private val accent get() = palette.primary
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,7 +113,7 @@ class AppLockActivity : FragmentActivity() {
             setBackgroundColor(bg)
         }
         root.addView(TextView(this).apply {
-            text = "InkWave"; textSize = 34f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            text = "InkWave"; textSize = 34f; setTextColor(palette.text); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -2))
         root.addView(TextView(this).apply {
             text = tr("Your documents are protected", "Ваши документы защищены")
@@ -123,7 +124,7 @@ class AppLockActivity : FragmentActivity() {
             hint = tr("Enter your 4–6 digit PIN", "Введите PIN из 4–6 цифр")
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             filters = arrayOf(InputFilter.LengthFilter(6))
-            setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); gravity = Gravity.CENTER
+            setSingleLine(true); setTextColor(palette.text); setHintTextColor(palette.subtle); gravity = Gravity.CENTER
         }
         root.addView(pinInput, LinearLayout.LayoutParams(-1, dp(56)))
         root.addView(actionButton(tr("Unlock with PIN", "Разблокировать по PIN")) { checkPin() }, buttonParams())
@@ -132,13 +133,13 @@ class AppLockActivity : FragmentActivity() {
         }
         root.addView(TextView(this).apply {
             text = tr("Only your PIN or an enrolled device biometric can unlock InkWave.", "Разблокировать InkWave можно только PIN-кодом или зарегистрированной биометрией устройства.")
-            textSize = 13f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, dp(20), 0, 0)
+            textSize = 13f; setTextColor(palette.subtle); gravity = Gravity.CENTER; setPadding(0, dp(20), 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
     }
 
     private fun buttonParams() = LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) }
-    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setOnClickListener { action() } }
+    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setTextColor(palette.onPrimary); backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary); setOnClickListener { action() } }
 
     private fun checkPin() {
         val pin = pinInput.text?.toString().orEmpty()
@@ -182,8 +183,9 @@ class AppLockActivity : FragmentActivity() {
 }
 
 class AppLockSettingsActivity : Activity() {
-    private val bg = Color.rgb(42, 27, 110)
-    private val accent = Color.rgb(255, 224, 176)
+    private val palette by lazy { nativeInkPalette(this) }
+    private val bg get() = palette.bg
+    private val accent get() = palette.primary
     private lateinit var root: LinearLayout
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -199,13 +201,13 @@ class AppLockSettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(24)); setBackgroundColor(bg)
         }
         root.addView(TextView(this).apply {
-            text = tr("App Lock", "Блокировка приложения"); textSize = 27f; setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(14))
+            text = tr("App Lock", "Блокировка приложения"); textSize = 27f; setTextColor(palette.text); setPadding(0, 0, 0, dp(14))
         })
         root.addView(TextView(this).apply {
             text = if (AppLockPrefs.enabled(this@AppLockSettingsActivity))
                 tr("App Lock is enabled. InkWave locks again when you leave the app.", "Блокировка включена. InkWave снова блокируется после выхода из приложения.")
             else tr("Protect all InkWave screens with a 4–6 digit PIN. Fingerprint or other supported biometrics can also be used.", "Защитите все экраны InkWave PIN-кодом из 4–6 цифр. Также можно использовать отпечаток или другую поддерживаемую биометрию.")
-            textSize = 15f; setTextColor(Color.LTGRAY); setPadding(0, 0, 0, dp(22))
+            textSize = 15f; setTextColor(palette.subtle); setPadding(0, 0, 0, dp(22))
         })
         if (AppLockPrefs.enabled(this)) {
             root.addView(actionButton(tr("Change PIN", "Изменить PIN")) { verifyCurrent { showSetPin() } }, buttonParams())
@@ -231,7 +233,7 @@ class AppLockSettingsActivity : Activity() {
     }
 
     private fun buttonParams() = LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) }
-    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setOnClickListener { action() } }
+    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setTextColor(palette.onPrimary); backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary); setOnClickListener { action() } }
     private fun pinField(hintText: String) = EditText(this).apply {
         hint = hintText
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
