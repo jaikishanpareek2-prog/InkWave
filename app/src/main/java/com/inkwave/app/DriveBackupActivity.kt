@@ -49,16 +49,22 @@ class DriveBackupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = palette.bg
         window.navigationBarColor = palette.bg
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(palette.bg)
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.bg)
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(24), dp(22), dp(24))
+            setPadding(dp(20), dp(18), dp(20), dp(28))
         }
+        scroll.addView(root)
         val title = TextView(this).apply {
             text = tr("Google Drive backup", "Резервная копия Google Диска")
-            textSize = 24f
+            textSize = 28f
             setTextColor(palette.text)
+            setPadding(0, dp(8), 0, dp(4))
         }
         status = TextView(this).apply {
             val prefs = getSharedPreferences("inkwave_cloud_backup", MODE_PRIVATE)
@@ -76,7 +82,11 @@ class DriveBackupActivity : ComponentActivity() {
                 tr("Backups are stored in InkWave's private Drive app folder, which is hidden from the normal Drive file list.", "Копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов Диска.")
             textSize = 15f
             setTextColor(palette.subtle)
-            setPadding(0, dp(14), 0, dp(18))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(palette.surface2)
+                cornerRadius = dp(26).toFloat()
+            }
         }
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -107,17 +117,44 @@ class DriveBackupActivity : ComponentActivity() {
             }
         })
         root.addView(actionButton(tr("Back", "Назад")) { finish() })
-        setContentView(root)
+        setContentView(scroll)
     }
 
-    private fun actionButton(label: String, click: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            isAllCaps = false
-            setTextColor(palette.onPrimary)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary)
+    private fun actionButton(label: String, click: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(palette.primary)
+                cornerRadius = dp(30).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            val detail = when {
+                label.contains("Back up", true) || label.contains("Сохранить", true) ->
+                    tr("Create and upload a ZIP backup to InkWave's private Drive folder.", "Создайте ZIP-копию и загрузите её в закрытую папку InkWave на Диске.")
+                label.contains("Restore", true) || label.contains("Восстановить", true) ->
+                    tr("Restore the latest cloud copy. New items are added and existing documents are kept.", "Восстановите последнюю облачную копию. Новые элементы добавляются, существующие документы сохраняются.")
+                label.contains("automatic", true) || label.contains("Автомат", true) || label.contains("Disable", true) || label.contains("Отключить", true) ->
+                    tr("Choose whether InkWave should back up about once a day on an unmetered network.", "Выберите, нужно ли InkWave создавать копию примерно раз в день в сети без тарификации.")
+                else -> tr("Return to Backup & Restore.", "Вернуться к резервному копированию.")
+            }
+            addView(TextView(this@DriveBackupActivity).apply {
+                text = label
+                textSize = 19f
+                setTextColor(palette.text)
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            })
+            addView(TextView(this@DriveBackupActivity).apply {
+                text = detail
+                textSize = 14f
+                setTextColor(palette.text)
+                alpha = 0.88f
+                setPadding(0, dp(5), 0, 0)
+            })
             setOnClickListener { click() }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
         }
 
     private fun authorize(action: Action) {
