@@ -622,7 +622,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startScan() {
         ScanSession.reset()
-        startActivity(Intent(this, CameraActivity::class.java))
+        startActivity(Intent(this, MlScanActivity::class.java))
     }
 
     private fun openTool(t: Tool) {

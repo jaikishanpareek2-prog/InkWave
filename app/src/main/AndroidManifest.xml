@@ -18,5 +18,6 @@
     <activity android:name=".MarkupActivity" android:exported="false" android:screenOrientation="portrait"/>
       <activity android:name=".ThemeStudioActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode|orientation|screenSize|keyboardHidden"/>
       <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode|orientation|screenSize|keyboardHidden"/>
+    <activity android:name=".MlScanActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
   </application>
 </manifest>
