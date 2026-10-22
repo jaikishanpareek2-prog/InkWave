@@ -183,8 +183,9 @@ class AppLockActivity : FragmentActivity() {
 }
 
 class AppLockSettingsActivity : Activity() {
-    private val bg = Color.rgb(42, 27, 110)
-    private val accent = Color.rgb(255, 224, 176)
+    private val palette by lazy { nativeInkPalette(this) }
+    private val bg get() = palette.bg
+    private val accent get() = palette.primary
     private lateinit var root: LinearLayout
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -232,7 +233,7 @@ class AppLockSettingsActivity : Activity() {
     }
 
     private fun buttonParams() = LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) }
-    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setOnClickListener { action() } }
+    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setTextColor(palette.onPrimary); backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary); setOnClickListener { action() } }
     private fun pinField(hintText: String) = EditText(this).apply {
         hint = hintText
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
