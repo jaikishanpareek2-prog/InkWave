@@ -176,7 +176,7 @@ class BackupRestoreActivity : Activity() {
                 val destinationLibrary = File(filesDir, "library.txt")
                 val merged = ((if (destinationLibrary.isFile) destinationLibrary.readLines() else emptyList()) +
                     sourceLibrary.readLines()).filter { it.isNotBlank() }.distinct()
-                destinationLibrary.writeText(if (merged.isEmpty()) "" else merged.joinToString("\\n", postfix = "\\n"))
+                destinationLibrary.writeText(if (merged.isEmpty()) "" else merged.joinToString("\n", postfix = "\n"))
             }
             return BackupArchive.RestoreResult(imported, skipped, 0)
         } finally {
