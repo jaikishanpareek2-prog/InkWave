@@ -198,16 +198,18 @@ class AppLockSettingsActivity : Activity() {
 
     private fun render() {
         root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(24)); setBackgroundColor(bg)
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(28))
+            setBackgroundColor(bg)
         }
         root.addView(TextView(this).apply {
-            text = tr("App Lock", "Блокировка приложения"); textSize = 27f; setTextColor(palette.text); setPadding(0, 0, 0, dp(14))
+            text = tr("App Lock", "Блокировка приложения"); textSize = 30f; setTextColor(palette.text); setPadding(0, 0, 0, dp(16))
         })
         root.addView(TextView(this).apply {
             text = if (AppLockPrefs.enabled(this@AppLockSettingsActivity))
                 tr("App Lock is enabled. InkWave locks again when you leave the app.", "Блокировка включена. InkWave снова блокируется после выхода из приложения.")
             else tr("Protect all InkWave screens with a 4–6 digit PIN. Fingerprint or other supported biometrics can also be used.", "Защитите все экраны InkWave PIN-кодом из 4–6 цифр. Также можно использовать отпечаток или другую поддерживаемую биометрию.")
-            textSize = 15f; setTextColor(palette.subtle); setPadding(0, 0, 0, dp(22))
+            textSize = 15f; setTextColor(palette.subtle); setPadding(dp(16), dp(16), dp(16), dp(16)); background = android.graphics.drawable.GradientDrawable().apply { setColor(palette.surface2); cornerRadius = dp(24).toFloat() }; setLineSpacing(dp(3).toFloat(), 1f)
         })
         if (AppLockPrefs.enabled(this)) {
             root.addView(actionButton(tr("Change PIN", "Изменить PIN")) { verifyCurrent { showSetPin() } }, buttonParams())
@@ -229,11 +231,48 @@ class AppLockSettingsActivity : Activity() {
             root.addView(actionButton(tr("Set PIN and enable App Lock", "Задать PIN и включить блокировку")) { showSetPin() }, buttonParams())
         }
         root.addView(actionButton(tr("Back", "Назад")) { finish() }, buttonParams())
-        setContentView(root)
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(bg)
+            addView(root, android.widget.ScrollView.LayoutParams(-1, -2))
+        }
+        setContentView(scroll)
     }
 
-    private fun buttonParams() = LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) }
-    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setTextColor(palette.onPrimary); backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary); setOnClickListener { action() } }
+    private fun buttonParams() = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+    private fun actionButton(label: String, action: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(palette.primary)
+            cornerRadius = dp(28).toFloat()
+        }
+        isClickable = true
+        isFocusable = true
+        val detail = when {
+            label.contains("PIN", true) || label.contains("PIN-код", true) ->
+                tr("Set a private 4–6 digit code. InkWave stores a salted PIN hash, not the PIN itself.", "Задайте личный PIN-код из 4–6 цифр. InkWave хранит хеш с солью, а не сам PIN.")
+            label.contains("Change", true) || label.contains("Изменить", true) ->
+                tr("Verify your current PIN before choosing a replacement.", "Перед заменой подтвердите текущий PIN-код.")
+            label.contains("Disable", true) || label.contains("Отключить", true) ->
+                tr("Turn off the lock after confirming your current PIN.", "Отключите блокировку после подтверждения текущего PIN-кода.")
+            else -> tr("Return to Settings.", "Вернуться в настройки.")
+        }
+        addView(TextView(this@AppLockSettingsActivity).apply {
+            text = label
+            textSize = 18f
+            setTextColor(palette.text)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        })
+        addView(TextView(this@AppLockSettingsActivity).apply {
+            text = detail
+            textSize = 14f
+            setTextColor(palette.text)
+            alpha = 0.86f
+            setPadding(0, dp(5), 0, 0)
+        })
+        setOnClickListener { action() }
+    }
     private fun pinField(hintText: String) = EditText(this).apply {
         hint = hintText
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
