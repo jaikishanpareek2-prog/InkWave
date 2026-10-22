@@ -317,21 +317,14 @@ private fun StudioHeader() {
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(c.primaryContainer, c.bg)))
     ) {
-        InkWaveBackdrop(Modifier.fillMaxWidth().height(200.dp))
-        Box(
-            Modifier
-                .size(220.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 70.dp, y = (-30).dp)
-                .background(c.primary.copy(alpha = 0.14f), PolarShape(Ink.cfg.iconShape))
-        )
+        InkWaveBackdrop(Modifier.fillMaxWidth().height(200.dp), single = true)
         Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 22.dp)) {
             Box(
                 Modifier.size(60.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
                 contentAlignment = Alignment.Center
             ) { InkIcon(IconKind.DROP, c.onPrimaryContainer, Modifier.size(30.dp)) }
             Spacer(Modifier.height(16.dp))
-            InkText(tr("Look & feel", "Внешний вид"), size = 36, weight = FontWeight.Medium, color = c.onPrimaryContainer)
+            InkText(tr("Make it yours", "Сделайте своим"), size = 36, weight = FontWeight.Medium, color = c.onPrimaryContainer)
             InkText(
                 tr("Theme, shapes, motion and density", "Тема, формы, анимации и плотность"),
                 size = 15, color = c.onPrimaryContainer.copy(alpha = 0.8f)
@@ -400,9 +393,9 @@ fun StudioScreen(
                     Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(28.dp)
                 ) {
-                    InkSection(tr("Preview", "Просмотр")) { MiniHome() }
+                    InkSection(tr("Preview", "Просмотр"), IconKind.HOME) { MiniHome() }
 
-                    InkSection(tr("Theme", "Тема")) {
+                    InkSection(tr("Theme", "Тема"), IconKind.CONTRAST) {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -413,7 +406,7 @@ fun StudioScreen(
                         }
                     }
 
-                    InkSection(tr("Palette", "Палитра")) {
+                    InkSection(tr("Palette", "Палитра"), IconKind.DROP) {
                         PaletteRow(standard, cfg.accent) { pick(it) }
                         PaletteRow(premium, cfg.accent) { pick(it) }
                         PaletteRow(special, cfg.accent) { pick(it) }
@@ -424,7 +417,7 @@ fun StudioScreen(
                         enter = if (m.animated) fadeIn() + expandVertically() else EnterTransition.None,
                         exit = if (m.animated) fadeOut() + shrinkVertically() else ExitTransition.None
                     ) {
-                        InkSection(tr("My color", "Мой цвет")) {
+                        InkSection(tr("My color", "Мой цвет"), IconKind.SPARK) {
                             InkSlider(tr("Main color", "Основной цвет"), cfg.cHue, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue = it)) }
                             InkSlider(tr("Second color", "Второй цвет"), cfg.cHue2, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue2 = it)) }
                             InkSlider(tr("Third color", "Третий цвет"), cfg.cHue3, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue3 = it)) }
@@ -439,13 +432,13 @@ fun StudioScreen(
                         }
                     }
 
-                    InkSection(tr("Shapes", "Формы")) {
+                    InkSection(tr("Shapes", "Формы"), IconKind.SHAPES) {
                         InkText(tr("Corner style", "Скругления"), size = 13, color = c.subtle)
                         val styleNames = listOf(
                             tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
                             tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
                         )
-                        styleNames.indices.chunked(3).forEach { row ->
+                        styleNames.indices.chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { i ->
                                     InkChip(styleNames[i], cfg.shape.ordinal == i, { onChange(cfg.copy(shape = ShapeStyle.values()[i])) }, Modifier.weight(1f))
@@ -477,7 +470,7 @@ fun StudioScreen(
                         }
                     }
 
-                    InkSection(tr("Motion and feel", "Анимации и отклик")) {
+                    InkSection(tr("Motion and feel", "Анимации и отклик"), IconKind.WAVE) {
                         InkSegmented(
                             listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
                             cfg.motion.ordinal
@@ -506,7 +499,7 @@ fun StudioScreen(
                         }
                     }
 
-                    InkSection(tr("Performance", "Производительность")) {
+                    InkSection(tr("Performance", "Производительность"), IconKind.COMPACT) {
                         val perfNames = listOf(
                             tr("Quality", "Качество"), tr("Balanced", "Баланс"),
                             tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
@@ -520,7 +513,7 @@ fun StudioScreen(
                         }
                     }
 
-                    InkSection(tr("Home screen", "Главный экран")) {
+                    InkSection(tr("Home screen", "Главный экран"), IconKind.HOME) {
                         InkGroup {
                             InkToggleRow(
                                 RowPos.ONLY, tr("Classic home screen", "Классический главный экран"),

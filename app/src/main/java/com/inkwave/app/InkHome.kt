@@ -469,28 +469,20 @@ private fun Hero(onScan: () -> Unit) {
             .clip(sh.hero)
             .background(c.primaryContainer)
     ) {
-        InkWaveBackdrop(Modifier.matchParentSize())
-        Box(
-            Modifier
-                .size(170.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 56.dp, y = (-36).dp)
-                .background(c.primary.copy(alpha = 0.20f), PolarShape(Ink.cfg.iconShape))
-        )
-        Box(
-            Modifier
-                .size(84.dp)
-                .align(Alignment.BottomEnd)
-                .offset(x = (-26).dp, y = (-22).dp)
-                .background(c.secondary.copy(alpha = 0.30f), PolarShape(Ink.cfg.iconShape)),
-            contentAlignment = Alignment.Center
-        ) {
-            InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(38.dp))
-        }
+        InkWaveBackdrop(Modifier.matchParentSize(), single = true)
         Column(Modifier.padding(22.dp)) {
-            InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 28, weight = FontWeight.Medium, color = c.onPrimaryContainer)
-            Spacer(Modifier.height(4.dp))
-            InkText(tr("Point, hold steady, done.", "Наведите, держите ровно, готово."), size = 14, color = c.onPrimaryContainer.copy(alpha = 0.85f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 26, weight = FontWeight.Medium, color = c.onPrimaryContainer)
+                    Spacer(Modifier.height(4.dp))
+                    InkText(tr("Point, hold steady, done.", "Наведите, держите ровно, готово."), size = 14, color = c.onPrimaryContainer.copy(alpha = 0.85f))
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.size(76.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
+                    contentAlignment = Alignment.Center
+                ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(36.dp)) }
+            }
             Spacer(Modifier.height(20.dp))
             Row(
                 Modifier

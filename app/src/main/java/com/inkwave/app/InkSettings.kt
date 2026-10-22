@@ -227,7 +227,6 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
     BackHandler(enabled = page != 0) { page = 0 }
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        InkWaveBackdrop(Modifier.fillMaxWidth().height(220.dp))
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 val title = when (p) {
@@ -252,7 +251,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                             Entrance(0) {
                                 HubTile(
                                     IconKind.DROP,
-                                    tr("Look & feel", "Внешний вид"),
+                                    tr("Make it yours", "Сделайте своим"),
                                     tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"),
                                     c.primaryContainer, c.onPrimaryContainer,
                                     Modifier.fillMaxWidth()
@@ -261,7 +260,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                             Entrance(1) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     HubTile(
-                                        IconKind.FOLDER, tr("Documents", "Документы"), usage,
+                                        IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "),
                                         c.secondaryContainer, c.text, Modifier.weight(1f)
                                     ) { page = 1 }
                                     HubTile(

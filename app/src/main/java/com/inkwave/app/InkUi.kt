@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -222,7 +223,7 @@ fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
             .heightIn(min = 44.dp)
             .clip(Ink.shapes.chip)
             .background(bg)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -313,9 +314,19 @@ fun InkSwitchRow(title: String, sub: String, checked: Boolean, onChange: (Boolea
 }
 
 @Composable
-fun InkSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        InkText(title, size = 14, weight = FontWeight.Medium, color = Ink.colors.primary)
+fun InkSection(title: String, icon: IconKind? = null, content: @Composable ColumnScope.() -> Unit) {
+    val c = Ink.colors
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Box(
+                    Modifier.size(36.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
+                    contentAlignment = Alignment.Center
+                ) { InkIcon(icon, c.onPrimaryContainer, Modifier.size(20.dp)) }
+                Spacer(Modifier.width(12.dp))
+            }
+            InkText(title, size = 20, weight = FontWeight.Medium)
+        }
         content()
     }
 }
@@ -390,10 +401,20 @@ fun InkSlider(
 
 // Slow flowing ink waves. Cheap to draw and switched off automatically in performance mode.
 @Composable
-fun InkWaveBackdrop(modifier: Modifier = Modifier) {
+fun InkWaveBackdrop(modifier: Modifier = Modifier, single: Boolean = false) {
     val c = Ink.colors
     val m = Ink.motion
-    if (m.bgFx) {
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var visible by remember { mutableStateOf(true) }
+    DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) visible = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) visible = false
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    if (m.bgFx && visible) {
         val t = rememberInfiniteTransition(label = "waves")
         val ph by t.animateFloat(
             initialValue = 0f,
@@ -401,18 +422,18 @@ fun InkWaveBackdrop(modifier: Modifier = Modifier) {
             animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
             label = "ph"
         )
-        WavesCanvas(modifier, c.primary, c.tertiary) { ph }
+        WavesCanvas(modifier, c.primary, c.tertiary, single) { ph }
     } else {
-        WavesCanvas(modifier, c.primary, c.tertiary) { 0f }
+        WavesCanvas(modifier, c.primary, c.tertiary, single) { 0f }
     }
 }
 
 @Composable
-private fun WavesCanvas(modifier: Modifier, a: Color, b: Color, phase: () -> Float) {
+private fun WavesCanvas(modifier: Modifier, a: Color, b: Color, single: Boolean, phase: () -> Float) {
     Canvas(modifier) {
         val p = phase()
         drawWave(0.55f, 0.07f, 1.0f, p, a.copy(alpha = 0.16f))
-        drawWave(0.70f, 0.06f, 1.6f, 1f - p * 1.3f, b.copy(alpha = 0.12f))
+        if (!single) drawWave(0.70f, 0.06f, 1.6f, 1f - p * 1.3f, b.copy(alpha = 0.12f))
     }
 }
 
@@ -425,7 +446,7 @@ private fun DrawScope.drawWave(baseFrac: Float, ampFrac: Float, freq: Float, pha
     while (x <= w) {
         val y = h * baseFrac + h * ampFrac * sin((x / w) * 2f * PI.toFloat() * freq + phase)
         path.lineTo(x, y)
-        x += 12f
+        x += 24f
     }
     path.lineTo(w, h)
     path.close()
@@ -671,11 +692,12 @@ fun MiniHome(modifier: Modifier = Modifier) {
             ) {
                 Box(
                     Modifier
-                        .size(96.dp)
+                        .size(52.dp)
                         .align(Alignment.CenterEnd)
-                        .offset(x = 22.dp)
-                        .background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape))
-                )
+                        .padding(end = 12.dp)
+                        .background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
+                    contentAlignment = Alignment.Center
+                ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(24.dp)) }
                 Column(Modifier.padding(16.dp)) {
                     InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 18, weight = FontWeight.Medium, color = c.onPrimaryContainer)
                     Spacer(Modifier.height(10.dp))
