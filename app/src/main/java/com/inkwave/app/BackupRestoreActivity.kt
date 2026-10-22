@@ -51,6 +51,9 @@ class BackupRestoreActivity : Activity() {
             }
             startActivityForResult(i, createRequest)
         }, buttonParams())
+        root.addView(actionButton(tr("Google Drive backup and restore", "Резервная копия и восстановление Google Диска")) {
+            startActivity(Intent(this, DriveBackupActivity::class.java))
+        }, buttonParams())
         root.addView(actionButton(tr("Restore from backup", "Восстановить из копии")) {
             AlertDialog.Builder(this)
                 .setTitle(tr("Restore backup?", "Восстановить копию?"))
