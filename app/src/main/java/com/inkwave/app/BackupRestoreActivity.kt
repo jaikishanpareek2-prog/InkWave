@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -37,8 +38,8 @@ class BackupRestoreActivity : Activity() {
             setPadding(dp(24), dp(28), dp(24), dp(24))
             setBackgroundColor(palette.bg)
         }
-        scroll.addView(root, ScrollView.LayoutParams(
-            ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        scroll.addView(root, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ))
         root.addView(TextView(this).apply {
             text = tr("Backup and Restore", "Резервное копирование и восстановление")
