@@ -1,7 +1,7 @@
 name: Build InkWave
 on:
   push:
-    branches: [main]
+    branches: [main, feature/cloud-backup-v1]
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,7 +28,6 @@ jobs:
             echo "KS_ALIAS=bubu" >> "$GITHUB_ENV"
           else
             echo "No key secret, using the debug key"
-          fi
       - name: Build
         run: gradle :app:assembleRelease --stacktrace
       - name: Collect APK
