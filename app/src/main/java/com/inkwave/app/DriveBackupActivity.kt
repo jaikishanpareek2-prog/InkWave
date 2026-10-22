@@ -74,11 +74,11 @@ class DriveBackupActivity : ComponentActivity() {
             val last = prefs.getString("last_status", null)
             val lastMessage = prefs.getString("last_message", null)
             val lastAt = prefs.getLong("last_at", 0L)
-            val lastLine = if (last == null) "" else "\\n" + tr("Last automatic backup: ", "Последняя автоматическая копия: ") +
+            val lastLine = if (last == null) "" else "\n" + tr("Last automatic backup: ", "Последняя автоматическая копия: ") +
                 (if (last == "success") tr("success", "успешно") else tr("failed", "ошибка")) +
                 (if (lastMessage.isNullOrBlank()) "" else " ($lastMessage)") +
-                (if (lastAt > 0L) "\\n" + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastAt)) else "")
-            text = automatic + lastLine + "\\n\\n" +
+                (if (lastAt > 0L) "\n" + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastAt)) else "")
+            text = automatic + lastLine + "\n\n" +
                 tr("Backups are stored in InkWave's private Drive app folder, which is hidden from the normal Drive file list.", "Копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов Диска.")
             textSize = 15f
             setTextColor(palette.subtle)
