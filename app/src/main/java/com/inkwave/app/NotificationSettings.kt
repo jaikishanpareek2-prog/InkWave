@@ -71,7 +71,10 @@ class NotificationSettingsActivity : ComponentActivity() {
                 BackHandler { finish() }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     NotificationHeader { finish() }
-                    ToggleCard(tr("Allow notifications", "Разрешить уведомления"), tr("Master switch for all InkWave notifications", "Главный переключатель уведомлений InkWave"), master) { master = !master; NotificationPrefs.setMaster(ctx, master) }
+                    InkGroup {
+                        InfoRow(RowPos.FIRST, IconKind.INFO, tr("Your notification controls", "Управление уведомлениями"), tr("Choose which InkWave updates you receive. These switches control app categories; Android system settings control permission, sound and lock-screen presentation.", "Выберите, какие уведомления InkWave получать. Эти переключатели управляют категориями приложения; разрешения, звук и отображение на экране блокировки задаются в настройках Android."))
+                    }
+                    ToggleCard(tr("Allow notifications", "Разрешить уведомления"), tr("Master switch for all InkWave notifications. Turn this off to silence every category below.", "Главный переключатель всех уведомлений InkWave. Отключите его, чтобы выключить все категории ниже."), master) { master = !master; NotificationPrefs.setMaster(ctx, master) }
                     ToggleCard(tr("Scan completed", "Сканирование завершено"), tr("Notify when a scan is ready", "Уведомлять, когда скан готов"), scan) { scan = !scan; NotificationPrefs.set(ctx, "scan", scan) }
                     ToggleCard(tr("PDF export", "Экспорт PDF"), tr("Notify when a PDF finishes exporting", "Уведомлять после завершения экспорта PDF"), pdf) { pdf = !pdf; NotificationPrefs.set(ctx, "pdf", pdf) }
                     ToggleCard(tr("OCR completed", "OCR завершён"), tr("Notify when text recognition finishes", "Уведомлять после завершения распознавания текста"), ocr) { ocr = !ocr; NotificationPrefs.set(ctx, "ocr", ocr) }
