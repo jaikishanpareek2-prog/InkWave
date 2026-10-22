@@ -110,6 +110,23 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
 @Composable private fun PrivacyPage() { InkGroup { InfoRow(RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"), tr("You never sign in. InkWave collects nothing about you.", "Входить не нужно. InkWave ничего не собирает о вас.")); InfoRow(RowPos.MIDDLE, IconKind.LOCK, tr("Internet only for enabled cloud features", "Интернет только для включённых облачных функций"), tr("InkWave uses internet only when a feature such as cloud backup needs it. Your local scans stay on this phone unless you choose a cloud feature.", "InkWave использует интернет только когда он нужен, например для облачного резервного копирования. Локальные сканы остаются на телефоне, если вы не используете облачную функцию.")); InfoRow(RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"), tr("It is used for scanning and is not kept active in the background.", "Она используется для сканирования и не работает в фоне.")) } }
 @Composable private fun AboutPage(version: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")); InfoRow(RowPos.LAST, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, Bouncy Castle") } }
 
+@Composable private fun PrinterPage() {
+    val ctx = LocalContext.current
+    val c = Ink.colors
+    InkGroup {
+        InfoRow(RowPos.FIRST, IconKind.INFO, tr("Print PDFs", "Печать PDF"), tr("Send a saved PDF to a compatible printer or save it through an installed print service.", "Отправляйте сохранённые PDF на совместимый принтер или сохраняйте их через установленную службу печати."))
+        InfoRow(RowPos.MIDDLE, IconKind.FOLDER, tr("Printer and paper options", "Принтер и параметры бумаги"), tr("Available paper sizes, color, orientation, copies and duplex options depend on Android and your selected print service.", "Доступные размеры бумаги, цвет, ориентация, копии и двусторонняя печать зависят от Android и выбранной службы печати."))
+        InfoRow(RowPos.LAST, IconKind.LOCK, tr("Your document stays yours", "Ваш документ остаётся под вашим контролем"), tr("InkWave opens Android's system print preview when you choose Print. The selected printer or service handles the print job.", "При выборе «Печать» InkWave открывает системный просмотр Android. Выбранный принтер или служба обрабатывает задание печати."))
+    }
+    Spacer(Modifier.height(8.dp))
+    InkGroup {
+        InkRow(RowPos.FIRST, tr("Open system print settings", "Открыть настройки печати Android"), tr("Manage installed print services and printer preferences", "Управление службами печати и параметрами принтера"), modifier = Modifier.inkClick {
+            try { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }
+            catch (_: Exception) { android.widget.Toast.makeText(ctx, tr("Print settings are not available on this device.", "Настройки печати недоступны на этом устройстве."), android.widget.Toast.LENGTH_LONG).show() }
+        }, icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) })
+    }
+}
+
 @Composable fun SettingsScreen(onBack: () -> Unit) {
     val c = Ink.colors; val ctx = LocalContext.current; var page by rememberSaveable { mutableStateOf(0) }
     val usage by produceState("...") { value = withContext(Dispatchers.IO) { try { val dir = ScanImg.scansDir(ctx); val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }; n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir)) } catch (_: Exception) { "-" } } }
@@ -118,7 +135,7 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); else -> tr("Settings", "Настройки") }
+                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); else -> tr("Settings", "Настройки") }
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
@@ -126,6 +143,7 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
                         2 -> PrivacyPage()
                         3 -> AboutPage(version)
                         4 -> ScannerPage()
+                        5 -> PrinterPage()
                         else -> {
                             Entrance(0) { HubTile(IconKind.DROP, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), c.primaryContainer, c.onPrimaryContainer, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), c.secondaryContainer, c.text, Modifier.weight(1f)) { page = 4 }; HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), c.tertiaryContainer, c.text, Modifier.weight(1f)) { page = 1 } } }
@@ -140,6 +158,9 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
                                     HubTile(IconKind.FOLDER, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), c.tertiaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) }
                                     HubTile(IconKind.INFO, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), c.secondaryContainer, c.text, Modifier.weight(1f)) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
                                 }
+                            }
+                            Entrance(5) {
+                                HubTile(IconKind.INFO, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), c.primaryContainer, c.onPrimaryContainer, Modifier.fillMaxWidth()) { page = 5 }
                             }
                         }
                     }
