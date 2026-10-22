@@ -62,6 +62,13 @@ object BackupArchive {
     }
 
     fun restore(context: Context, source: Uri): RestoreResult {
+        // Older local ZIPs used scans/... plus library.txt without a manifest.
+        // Keep them restorable while all newly created local and Drive backups use V1.
+        val firstEntry = openBackupInput(context, source).use { raw ->
+            ZipInputStream(raw).use { zip -> zip.nextEntry?.name }
+        }
+        require(firstEntry != null) { "The selected backup is empty." }
+        if (firstEntry != MANIFEST) return restoreLegacy(context, source)
         val stage = File(context.cacheDir, "inkwave-restore-stage")
         stage.deleteRecursively()
         check(stage.mkdirs()) { "Cannot prepare restore." }
@@ -135,6 +142,74 @@ object BackupArchive {
             if (library.isFile) mergeLibrary(library, File(context.filesDir, "library.txt"))
             return RestoreResult(imported, skipped, sigs)
         } finally { stage.deleteRecursively() }
+    }
+
+    private fun openBackupInput(context: Context, source: Uri): java.io.InputStream =
+        if (source.scheme == "file") {
+            FileInputStream(File(source.path ?: error("Invalid backup file.")))
+        } else context.contentResolver.openInputStream(source) ?: error("Cannot read backup.")
+
+    /** Safely imports the previous local ZIP format for backwards compatibility. */
+    private fun restoreLegacy(context: Context, source: Uri): RestoreResult {
+        val stage = File(context.cacheDir, "inkwave-restore-legacy")
+        stage.deleteRecursively()
+        check(stage.mkdirs()) { "Cannot prepare restore." }
+        try {
+            var count = 0
+            var total = 0L
+            var sawScanFile = false
+            ZipInputStream(openBackupInput(context, source)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    count++
+                    require(count <= MAX_ENTRIES) { "Backup contains too many entries." }
+                    val rawName = entry.name
+                    require(!rawName.contains('\\') && !rawName.startsWith("/")) { "Invalid backup path." }
+                    val name = if (entry.isDirectory) rawName.trimEnd('/') else rawName
+                    require(name == "scans" || name == "library.txt" ||
+                        (name.startsWith("scans/") && name.split('/').all { it.isNotBlank() && it != "." && it != ".." })) {
+                        "This is not a supported InkWave backup."
+                    }
+                    require(name.split('/').none { it == ".." || it == "." }) { "Invalid backup path." }
+                    val out = File(stage, name).canonicalFile
+                    require(out.path.startsWith(stage.canonicalPath + File.separator) || out == stage.canonicalFile) {
+                        "Invalid backup path."
+                    }
+                    if (entry.isDirectory) {
+                        out.mkdirs()
+                    } else {
+                        out.parentFile?.mkdirs()
+                        FileOutputStream(out).use { sink ->
+                            val buffer = ByteArray(32768)
+                            while (true) {
+                                val n = zip.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                require(total <= MAX_BYTES) { "Backup is too large." }
+                                sink.write(buffer, 0, n)
+                            }
+                        }
+                        if (name.startsWith("scans/")) sawScanFile = true
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val incomingScans = File(stage, "scans")
+            require(sawScanFile && incomingScans.isDirectory) { "Not a valid InkWave backup." }
+            val destination = File(context.filesDir, "scans")
+            destination.mkdirs()
+            var imported = 0
+            var skipped = 0
+            incomingScans.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
+                val target = File(destination, doc.name)
+                if (target.exists()) skipped++ else { copyTree(doc, target); imported++ }
+            }
+            val incomingLibrary = File(stage, "library.txt")
+            if (incomingLibrary.isFile) mergeLibrary(incomingLibrary, File(context.filesDir, "library.txt"))
+            return RestoreResult(imported, skipped, 0)
+        } finally {
+            stage.deleteRecursively()
+        }
     }
 
     private fun readBounded(input: java.io.InputStream, max: Long): ByteArray {
