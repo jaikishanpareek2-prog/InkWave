@@ -33,6 +33,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.ui.graphics.toArgb
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -64,6 +65,8 @@ class CameraActivity : Activity() {
     private var flashBtn: TextView? = null
     private var autoBtn: TextView? = null
     private var autoOn = true
+    private var accent = SAFFRON
+    private var onAccent = INDIGO
     private val chips = ArrayList<TextView>()
     private val dens get() = resources.displayMetrics.density
 
@@ -78,6 +81,13 @@ class CameraActivity : Activity() {
         replaceIndex = intent.getIntExtra("replace", -1)
         fromEdit = intent.getBooleanExtra("fromEdit", false)
         mode = intent.getIntExtra("mode", 0)
+        try {
+            val tcfg = ThemeStore.load(this)
+            val tc = buildInkColors(tcfg.copy(mode = ThemeMode.DARK), true, false, this)
+            accent = tc.primary.toArgb()
+            onAccent = tc.onPrimary.toArgb()
+        } catch (e: Throwable) {
+        }
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         val root = FrameLayout(this)
@@ -159,7 +169,7 @@ class CameraActivity : Activity() {
         val sg = GradientDrawable()
         sg.shape = GradientDrawable.OVAL
         sg.setColor(Color.WHITE)
-        sg.setStroke(d(5), Color.argb(130, 255, 255, 255))
+        sg.setStroke(d(5), accent)
         shutter.background = sg
         shutter.setOnClickListener { shoot() }
         row.addView(shutter, LinearLayout.LayoutParams(d(76), d(76)))
@@ -197,8 +207,8 @@ class CameraActivity : Activity() {
             val g = GradientDrawable()
             g.cornerRadius = d(16).toFloat()
             if (i == mode) {
-                g.setColor(SAFFRON)
-                chips[i].setTextColor(INDIGO)
+                g.setColor(accent)
+                chips[i].setTextColor(onAccent)
             } else {
                 g.setColor(Color.argb(70, 255, 255, 255))
                 chips[i].setTextColor(Color.WHITE)

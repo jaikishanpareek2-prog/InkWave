@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -73,6 +75,17 @@ class SettingsActivity : ComponentActivity() {
                 SettingsScreen(onBack = { finish() })
             }
         }
+    }
+}
+
+// Which scanner the Scan button opens: "google" (Google's smart scanner) or "inkwave" (InkWave's own camera).
+object ScannerPrefs {
+    private const val F = "inkwave_scanner"
+    fun engine(c: Context): String =
+        c.getSharedPreferences(F, Context.MODE_PRIVATE).getString("engine", "google") ?: "google"
+
+    fun set(c: Context, v: String) {
+        c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putString("engine", v).apply()
     }
 }
 
@@ -159,6 +172,58 @@ private fun ActionRow(pos: RowPos, icon: IconKind, title: String, sub: String, o
 }
 
 @Composable
+private fun ChoiceRow(pos: RowPos, icon: IconKind, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Ink.colors
+    InkRow(
+        pos, title, sub,
+        modifier = Modifier.inkClick(onClick = onClick),
+        icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) },
+        trailing = {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .background(if (selected) c.primary else c.surface3, CircleShape)
+                    .border(2.dp, if (selected) c.primary else c.outline, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun ScannerPage() {
+    val ctx = LocalContext.current
+    val c = Ink.colors
+    var engine by remember { mutableStateOf(ScannerPrefs.engine(ctx)) }
+    InkGroup {
+        ChoiceRow(
+            RowPos.FIRST, IconKind.SCAN,
+            tr("Smart scanner (Google)", "Умный сканер (Google)"),
+            tr("Automatic capture, edges and shadow cleaning. Uses Google Play services on this phone.", "Автоснимок, края и очистка теней. Работает через сервисы Google Play на этом телефоне."),
+            engine == "google"
+        ) {
+            engine = "google"
+            ScannerPrefs.set(ctx, "google")
+        }
+        ChoiceRow(
+            RowPos.LAST, IconKind.SPARK,
+            tr("InkWave camera", "Камера InkWave"),
+            tr("Live outline and auto capture in your theme. Works without Google.", "Живая рамка и автоснимок в вашей теме. Работает без Google."),
+            engine == "inkwave"
+        ) {
+            engine = "inkwave"
+            ScannerPrefs.set(ctx, "inkwave")
+        }
+    }
+    InkText(
+        tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."),
+        size = 13, color = c.subtle
+    )
+}
+
+@Composable
 private fun DocumentsPage(usage: String) {
     InkGroup {
         InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage)
@@ -233,6 +298,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     1 -> tr("Documents", "Документы")
                     2 -> tr("Privacy", "Конфиденциальность")
                     3 -> tr("About", "О приложении")
+                    4 -> tr("Scanner", "Сканер")
                     else -> tr("Settings", "Настройки")
                 }
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
@@ -247,6 +313,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         1 -> DocumentsPage(usage)
                         2 -> PrivacyPage()
                         3 -> AboutPage(version)
+                        4 -> ScannerPage()
                         else -> {
                             Entrance(0) {
                                 HubTile(
@@ -260,21 +327,28 @@ fun SettingsScreen(onBack: () -> Unit) {
                             Entrance(1) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     HubTile(
-                                        IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "),
+                                        IconKind.SCAN, tr("Scanner", "Сканер"),
+                                        if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"),
                                         c.secondaryContainer, c.text, Modifier.weight(1f)
-                                    ) { page = 1 }
+                                    ) { page = 4 }
                                     HubTile(
-                                        IconKind.LOCK, tr("Privacy", "Конфиденциальность"), tr("Stays on your phone", "Остаётся на телефоне"),
+                                        IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "),
                                         c.tertiaryContainer, c.text, Modifier.weight(1f)
-                                    ) { page = 2 }
+                                    ) { page = 1 }
                                 }
                             }
                             Entrance(2) {
-                                HubTile(
-                                    IconKind.INFO, tr("About", "О приложении"),
-                                    "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
-                                    c.surface2, c.text, Modifier.fillMaxWidth()
-                                ) { page = 3 }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    HubTile(
+                                        IconKind.LOCK, tr("Privacy", "Конфиденциальность"), tr("Stays on your phone", "Остаётся на телефоне"),
+                                        c.surface3, c.text, Modifier.weight(1f)
+                                    ) { page = 2 }
+                                    HubTile(
+                                        IconKind.INFO, tr("About", "О приложении"),
+                                        "InkWave" + (if (version.isNotEmpty()) "  " + version else ""),
+                                        c.surface2, c.text, Modifier.weight(1f)
+                                    ) { page = 3 }
+                                }
                             }
                         }
                     }

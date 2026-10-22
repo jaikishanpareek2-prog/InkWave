@@ -37,6 +37,11 @@ class MlScanActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        if (ScannerPrefs.engine(this) == "inkwave") {
+            startActivity(Intent(this, CameraActivity::class.java))
+            finish()
+            return
+        }
         try {
             val opts = GmsDocumentScannerOptions.Builder()
                 .setGalleryImportAllowed(true)
