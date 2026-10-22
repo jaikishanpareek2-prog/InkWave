@@ -107,7 +107,7 @@ class BackupRestoreActivity : Activity() {
                     ZipInputStream(input).use { zip ->
                         var entry = zip.nextEntry
                         while (entry != null) {
-                            val name = entry.name.replace('\\\\', '/')
+                            val name = entry.name.replace('\\', '/')
                             val allowed = name == "library.txt" || name.startsWith("scans/")
                             if (allowed && !name.startsWith("/") && name.split('/').none { it == ".." }) {
                                 val out = File(temp, name)
@@ -133,7 +133,7 @@ class BackupRestoreActivity : Activity() {
                     val existing = if (oldLib.isFile) oldLib.readLines() else emptyList()
                     val incoming = newLib.readLines()
                     val combined = (existing + incoming).distinct()
-                    oldLib.writeText(if (combined.isEmpty()) "" else combined.joinToString("\\n", postfix = "\\n"))
+                    oldLib.writeText(if (combined.isEmpty()) "" else combined.joinToString("\n", postfix = "\n"))
                 }
                 tr("Restore completed. Reopen My scans to refresh the list.", "Восстановление завершено. Откройте «Мои сканы» заново, чтобы обновить список.")
             } finally { temp.deleteRecursively() }
