@@ -995,6 +995,13 @@ class ToolActivity : Activity() {
                                 toast(tr("No PDF viewer found", "Нет приложения для PDF"))
                             }
                         }
+                        .setNeutralButton(tr("Print", "Печать")) { _, _ ->
+                            try {
+                                InkWavePrinter.printPdf(this, u, "InkWave")
+                            } catch (e: Exception) {
+                                toast(tr("Could not start printing", "Не удалось запустить печать"))
+                            }
+                        }
                         .setNegativeButton(tr("Close", "Закрыть"), null)
                         .show()
                 }
