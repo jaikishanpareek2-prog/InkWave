@@ -136,19 +136,24 @@ class BackupRestoreActivity : Activity() {
                 ZipInputStream(input).use { zip ->
                     while (true) {
                         val entry = zip.nextEntry ?: break
-                        val name = entry.name.replace('\\\\', '/')
+                        val name = entry.name.replace('\\', '/')
                         val allowed = name == "library.txt" || name.startsWith("scans/")
-                        require(allowed && !entry.isDirectory && !name.startsWith("/") &&
-                            name.split('/').none { it.isBlank() || it == "." || it == ".." }) {
+                        require(allowed && !name.startsWith("/") &&
+                            name.split('/').filter { it.isNotEmpty() }.none { it == "." || it == ".." }) {
                             "This backup is not a supported InkWave archive."
                         }
                         val out = File(temp, name)
-                        require(out.canonicalPath.startsWith(temp.canonicalPath + File.separator)) {
+                        require(out.canonicalPath == temp.canonicalPath ||
+                            out.canonicalPath.startsWith(temp.canonicalPath + File.separator)) {
                             "Unsafe backup path."
                         }
-                        out.parentFile?.mkdirs()
-                        FileOutputStream(out).use { target -> zip.copyTo(target) }
-                        if (name.startsWith("scans/")) sawScanFile = true
+                        if (entry.isDirectory) {
+                            out.mkdirs()
+                        } else {
+                            out.parentFile?.mkdirs()
+                            FileOutputStream(out).use { target -> zip.copyTo(target) }
+                            if (name.startsWith("scans/")) sawScanFile = true
+                        }
                         zip.closeEntry()
                     }
                 }
