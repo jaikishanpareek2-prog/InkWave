@@ -234,7 +234,7 @@ class AppLockSettingsActivity : Activity() {
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(bg)
-            addView(root, android.widget.ScrollView.LayoutParams(-1, -2))
+            addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
         }
         setContentView(scroll)
     }
