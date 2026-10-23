@@ -153,13 +153,14 @@ class ToolActivity : Activity() {
 
     private fun d(v: Int): Int = (v * dens).toInt()
 
-    private fun isEditor(): Boolean = tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 11 || tool == 12
+    private fun isEditor(): Boolean = tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 11 || tool == 12 || tool == 15
 
     private fun title(): String = when (tool) {
         0 -> tr("Merge PDFs", "Объединить PDF")
         1 -> tr("Split a PDF", "Разделить PDF")
         2 -> tr("Rotate pages", "Повернуть страницы")
         3 -> tr("Reorder pages", "Порядок страниц")
+        15 -> tr("Delete pages", "Удалить страницы")
         11 -> tr("Sign a PDF", "Подписать PDF")
         12 -> tr("Markup a PDF", "Пометки в PDF")
         5 -> tr("PDF to images", "PDF в фото")
@@ -354,12 +355,16 @@ class ToolActivity : Activity() {
         val acts = ArrayList<() -> Unit>()
         names.add(tr("All", "Все"))
         acts.add { toggleAll() }
-        names.add(tr("Rotate", "Повернуть"))
-        acts.add { rotateSel() }
+        if (tool != 15) {
+            names.add(tr("Rotate", "Повернуть"))
+            acts.add { rotateSel() }
+        }
         names.add(tr("Delete", "Удалить"))
         acts.add { deleteSel() }
-        names.add(tr("Duplicate", "Копия"))
-        acts.add { duplicateSel() }
+        if (tool != 15) {
+            names.add(tr("Duplicate", "Копия"))
+            acts.add { duplicateSel() }
+        }
         names.add(tr("Undo", "Отменить"))
         acts.add { undo() }
         if (tool == 0 || tool == 3) {
@@ -434,6 +439,19 @@ class ToolActivity : Activity() {
             toast(tr("Tap the pages you want to delete first", "Сначала нажми на страницы, которые хочешь удалить"))
             return
         }
+        if (tool == 15) {
+            AlertDialog.Builder(this)
+                .setTitle(tr("Delete pages", "Удалить страницы"))
+                .setMessage(tr("Delete " + s.size + " selected page(s)? You can undo this.", "Удалить выбранные страницы: " + s.size + "? Это можно отменить."))
+                .setPositiveButton(tr("Delete", "Удалить")) { _, _ -> doDelete(s) }
+                .setNegativeButton(tr("Cancel", "Отмена"), null)
+                .show()
+        } else {
+            doDelete(s)
+        }
+    }
+
+    private fun doDelete(s: List<PageRef>) {
         pushUndo()
         pages.removeAll(s.toSet())
         refresh()
@@ -863,7 +881,7 @@ class ToolActivity : Activity() {
         val snap = refs.map { PageRef(it.doc, it.idx, it.rot, false) }
         exec.execute {
             var ok = false
-            if (overlay == null && (tool == 0 || tool == 1 || tool == 2 || tool == 3)) {
+            if (overlay == null && (tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 15)) {
                 ok = try {
                     buildPdfKeep(snap, out) { n ->
                         runOnUiThread { busy?.setMessage(tr("Page ", "Страница ") + n + " / " + snap.size) }
