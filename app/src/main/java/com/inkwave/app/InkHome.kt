@@ -85,6 +85,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import java.io.File
 import java.util.Calendar
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -185,7 +188,7 @@ fun ComponentActivity.setInkHome(a: HomeActions) {
 
 // ---------- icons ----------
 
-enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES }
+enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE }
 
 @Composable
 fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
@@ -287,6 +290,70 @@ fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
                 drawCircle(tint, radius = s * 0.18f, center = Offset(s * 0.34f, s * 0.34f), style = st)
                 drawRoundRect(tint, topLeft = Offset(s * 0.46f, s * 0.46f), size = Size(s * 0.38f, s * 0.38f), cornerRadius = CornerRadius(s * 0.06f), style = st)
             }
+            IconKind.GEAR -> {
+                for (i in 0 until 8) {
+                    val a = (i * 45.0) * PI / 180.0
+                    val ca = cos(a).toFloat()
+                    val sa = sin(a).toFloat()
+                    drawLine(tint, Offset(s * (0.5f + 0.31f * ca), s * (0.5f + 0.31f * sa)), Offset(s * (0.5f + 0.41f * ca), s * (0.5f + 0.41f * sa)), strokeWidth = sw * 1.6f, cap = StrokeCap.Round)
+                }
+                drawCircle(tint, radius = s * 0.29f, center = Offset(s * 0.5f, s * 0.5f), style = st)
+                drawCircle(tint, radius = s * 0.11f, center = Offset(s * 0.5f, s * 0.5f), style = st)
+            }
+            IconKind.PRINTER -> {
+                drawRoundRect(tint, topLeft = Offset(s * 0.30f, s * 0.16f), size = Size(s * 0.40f, s * 0.22f), cornerRadius = CornerRadius(s * 0.04f), style = st)
+                drawRoundRect(tint, topLeft = Offset(s * 0.16f, s * 0.38f), size = Size(s * 0.68f, s * 0.28f), cornerRadius = CornerRadius(s * 0.06f), style = st)
+                drawRoundRect(tint, topLeft = Offset(s * 0.30f, s * 0.58f), size = Size(s * 0.40f, s * 0.26f), cornerRadius = CornerRadius(s * 0.04f), style = st)
+            }
+            IconKind.BELL -> {
+                val p = Path()
+                p.moveTo(s * 0.24f, s * 0.70f)
+                p.cubicTo(s * 0.32f, s * 0.62f, s * 0.32f, s * 0.46f, s * 0.34f, s * 0.38f)
+                p.cubicTo(s * 0.38f, s * 0.20f, s * 0.62f, s * 0.20f, s * 0.66f, s * 0.38f)
+                p.cubicTo(s * 0.68f, s * 0.46f, s * 0.68f, s * 0.62f, s * 0.76f, s * 0.70f)
+                p.close()
+                drawPath(p, tint, style = st)
+                drawArc(tint, 20f, 140f, false, topLeft = Offset(s * 0.40f, s * 0.70f), size = Size(s * 0.20f, s * 0.20f), style = st)
+            }
+            IconKind.CLOUD -> {
+                val p = Path()
+                p.moveTo(s * 0.28f, s * 0.74f)
+                p.cubicTo(s * 0.08f, s * 0.74f, s * 0.08f, s * 0.46f, s * 0.30f, s * 0.48f)
+                p.cubicTo(s * 0.32f, s * 0.24f, s * 0.68f, s * 0.22f, s * 0.70f, s * 0.46f)
+                p.cubicTo(s * 0.94f, s * 0.44f, s * 0.94f, s * 0.74f, s * 0.72f, s * 0.74f)
+                p.close()
+                drawPath(p, tint, style = st)
+            }
+            IconKind.SHIELD -> {
+                val p = Path()
+                p.moveTo(s * 0.5f, s * 0.14f)
+                p.lineTo(s * 0.80f, s * 0.26f)
+                p.lineTo(s * 0.80f, s * 0.50f)
+                p.cubicTo(s * 0.80f, s * 0.70f, s * 0.66f, s * 0.82f, s * 0.5f, s * 0.88f)
+                p.cubicTo(s * 0.34f, s * 0.82f, s * 0.20f, s * 0.70f, s * 0.20f, s * 0.50f)
+                p.lineTo(s * 0.20f, s * 0.26f)
+                p.close()
+                drawPath(p, tint, style = st)
+                val ck = Path()
+                ck.moveTo(s * 0.38f, s * 0.50f); ck.lineTo(s * 0.47f, s * 0.60f); ck.lineTo(s * 0.64f, s * 0.40f)
+                drawPath(ck, tint, style = st)
+            }
+            IconKind.LIBRARY -> {
+                val back = Path()
+                back.moveTo(s * 0.32f, s * 0.28f); back.lineTo(s * 0.32f, s * 0.16f); back.lineTo(s * 0.78f, s * 0.16f)
+                back.lineTo(s * 0.78f, s * 0.64f); back.lineTo(s * 0.64f, s * 0.64f)
+                drawPath(back, tint, style = st)
+                drawRoundRect(tint, topLeft = Offset(s * 0.18f, s * 0.28f), size = Size(s * 0.46f, s * 0.58f), cornerRadius = CornerRadius(s * 0.05f), style = st)
+                drawLine(tint, Offset(s * 0.28f, s * 0.48f), Offset(s * 0.54f, s * 0.48f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.28f, s * 0.62f), Offset(s * 0.54f, s * 0.62f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.PALETTE -> {
+                drawCircle(tint, radius = s * 0.34f, center = Offset(s * 0.5f, s * 0.5f), style = st)
+                drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.38f, s * 0.42f))
+                drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.56f, s * 0.34f))
+                drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.66f, s * 0.50f))
+                drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.42f, s * 0.64f))
+            }
             IconKind.FOLDER -> {
                 val p = Path()
                 p.moveTo(s * 0.16f, s * 0.30f); p.lineTo(s * 0.40f, s * 0.30f); p.lineTo(s * 0.48f, s * 0.40f)
@@ -381,6 +448,16 @@ private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, onCl
 }
 
 @Composable
+private fun LabeledAction(kind: IconKind, label: String, bg: Color, fg: Color, onClick: () -> Unit) {
+    val c = Ink.colors
+    Column(Modifier.width(68.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        RoundAction(kind, label, bg, fg, onClick)
+        Spacer(Modifier.height(4.dp))
+        InkText(label, size = 11, color = c.subtle, maxLines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
 private fun HomeHeader(a: HomeActions) {
     val c = Ink.colors
     Row(
@@ -391,18 +468,9 @@ private fun HomeHeader(a: HomeActions) {
             InkWordmark(34)
             InkText(greeting(), size = 15, color = c.subtle)
         }
-        RoundAction(IconKind.SLIDERS, tr("Settings", "Настройки"), c.surface3, c.text, a.settings)
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .size(52.dp)
-                .inkClick(onClick = a.library)
-                .semantics { contentDescription = tr("My scans", "Мои сканы") }
-                .background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
-            contentAlignment = Alignment.Center
-        ) {
-            ToolGlyph(1, c.onPrimaryContainer, 30.dp)
-        }
+        LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.surface3, c.text, a.settings)
+        Spacer(Modifier.width(8.dp))
+        LabeledAction(IconKind.LIBRARY, tr("My scans", "Мои сканы"), c.primaryContainer, c.onPrimaryContainer, a.library)
     }
 }
 
