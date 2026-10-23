@@ -2,28 +2,64 @@ package com.inkwave.app
 
 import android.app.Activity
 import android.app.Application
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
-import android.text.InputFilter
-import android.text.InputType
-import android.view.Gravity
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.util.Base64
 import android.widget.Toast
+import androidx.activity.BackHandler
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
-import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object AppLockPrefs {
     private const val FILE = "inkwave_app_lock"
@@ -38,6 +74,8 @@ object AppLockPrefs {
             .putString("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
             .putString("hash", Base64.encodeToString(hash, Base64.NO_WRAP))
             .putBoolean("enabled", true)
+            .remove("fails")
+            .remove("until")
             .apply()
     }
 
@@ -54,6 +92,26 @@ object AppLockPrefs {
     }
 
     fun disable(c: Context) { prefs(c).edit().clear().apply() }
+
+    // Wrong PIN protection: after 5 wrong tries wait 30 seconds, after 7 two minutes, after 9 ten minutes.
+    fun lockedMs(c: Context): Long {
+        val until = prefs(c).getLong("until", 0L)
+        return (until - System.currentTimeMillis()).coerceAtLeast(0L)
+    }
+
+    fun registerFail(c: Context) {
+        val f = prefs(c).getInt("fails", 0) + 1
+        val wait = when {
+            f >= 9 -> 600000L
+            f >= 7 -> 120000L
+            f >= 5 -> 30000L
+            else -> 0L
+        }
+        val until = if (wait > 0L) System.currentTimeMillis() + wait else 0L
+        prefs(c).edit().putInt("fails", f).putLong("until", until).apply()
+    }
+
+    fun clearFails(c: Context) { prefs(c).edit().remove("fails").remove("until").apply() }
 
     private fun derive(pin: String, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
@@ -95,70 +153,35 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     override fun onActivityDestroyed(activity: Activity) {}
 }
 
-class AppLockActivity : FragmentActivity() {
-    private lateinit var pinInput: EditText
-    private val palette by lazy { nativeInkPalette(this) }
-    private val bg get() = palette.bg
-    private val accent get() = palette.primary
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+// ---------- unlock screen ----------
 
+class AppLockActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(28), dp(42), dp(28), dp(28))
-            setBackgroundColor(bg)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        val canBio = BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+        setContent {
+            val ctx = LocalContext.current
+            val cfg = remember { ThemeStore.load(ctx) }
+            InkWaveTheme(cfg) {
+                InkSystemBars()
+                AlLockScreen(canBio, { unlocked() }, { showBiometric() })
+            }
         }
-        root.addView(TextView(this).apply {
-            text = "InkWave"; textSize = 34f; setTextColor(palette.text); gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, -2))
-        root.addView(TextView(this).apply {
-            text = tr("Your documents are protected", "Ваши документы защищены")
-            textSize = 17f; setTextColor(accent); gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(24))
-        }, LinearLayout.LayoutParams(-1, -2))
-        pinInput = EditText(this).apply {
-            hint = tr("Enter your 4–6 digit PIN", "Введите PIN из 4–6 цифр")
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(6))
-            setSingleLine(true); setTextColor(palette.text); setHintTextColor(palette.subtle); gravity = Gravity.CENTER
-        }
-        root.addView(pinInput, LinearLayout.LayoutParams(-1, dp(56)))
-        root.addView(actionButton(tr("Unlock with PIN", "Разблокировать по PIN")) { checkPin() }, buttonParams())
-        if (BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS) {
-            root.addView(actionButton(tr("Use fingerprint / biometrics", "Использовать отпечаток / биометрию")) { showBiometric() }, buttonParams())
-        }
-        root.addView(TextView(this).apply {
-            text = tr("Only your PIN or an enrolled device biometric can unlock InkWave.", "Разблокировать InkWave можно только PIN-кодом или зарегистрированной биометрией устройства.")
-            textSize = 13f; setTextColor(palette.subtle); gravity = Gravity.CENTER; setPadding(0, dp(20), 0, 0)
-        }, LinearLayout.LayoutParams(-1, -2))
-        setContentView(root)
     }
 
-    private fun buttonParams() = LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) }
-    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply { text = label; isAllCaps = false; setTextColor(palette.onPrimary); backgroundTintList = android.content.res.ColorStateList.valueOf(palette.primary); setOnClickListener { action() } }
-
-    private fun checkPin() {
-        val pin = pinInput.text?.toString().orEmpty()
-        if (pin.length !in 4..6) { pinInput.error = tr("Enter 4 to 6 digits", "Введите от 4 до 6 цифр"); return }
-        if (AppLockPrefs.verify(this, pin)) {
-            (application as InkWaveApplication).unlockSession()
-            finish()
-        } else {
-            pinInput.setText("")
-            Toast.makeText(this, tr("Incorrect PIN", "Неверный PIN"), Toast.LENGTH_SHORT).show()
-        }
+    private fun unlocked() {
+        (application as InkWaveApplication).unlockSession()
+        finish()
     }
 
     private fun showBiometric() {
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
-                (application as InkWaveApplication).unlockSession()
-                finish()
+                unlocked()
             }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
@@ -182,139 +205,351 @@ class AppLockActivity : FragmentActivity() {
     override fun onBackPressed() {}
 }
 
-class AppLockSettingsActivity : Activity() {
-    private val palette by lazy { nativeInkPalette(this) }
-    private val bg get() = palette.bg
-    private val accent get() = palette.primary
-    private lateinit var root: LinearLayout
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+@Composable
+private fun AlLockScreen(canBio: Boolean, onUnlocked: () -> Unit, onBio: () -> Unit) {
+    val c = Ink.colors
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pin by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var wait by remember { mutableStateOf(AppLockPrefs.lockedMs(ctx)) }
+    LaunchedEffect(wait > 0L) {
+        while (wait > 0L) {
+            delay(1000)
+            wait = AppLockPrefs.lockedMs(ctx)
+        }
+    }
+    fun submit() {
+        if (busy || wait > 0L || pin.length !in 4..6) return
+        busy = true
+        val attempt = pin
+        scope.launch {
+            val ok = withContext(Dispatchers.Default) { AppLockPrefs.verify(ctx, attempt) }
+            if (ok) {
+                AppLockPrefs.clearFails(ctx)
+                onUnlocked()
+            } else {
+                AppLockPrefs.registerFail(ctx)
+                wait = AppLockPrefs.lockedMs(ctx)
+                pin = ""
+                msg = tr("Incorrect PIN", "Неверный PIN")
+                busy = false
+            }
+        }
+    }
+    fun add(d: String) {
+        if (busy || wait > 0L || pin.length >= 6) return
+        pin += d
+        msg = ""
+        if (pin.length == 6) submit()
+    }
+    val status = if (wait > 0L) {
+        val s = ((wait + 999L) / 1000L).toInt()
+        tr("Too many tries. Try again in ", "Слишком много попыток. Повторите через ") + String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
+    } else msg
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        AlEntry(
+            modifier = Modifier.fillMaxSize().systemBarsPadding(),
+            subtitle = tr("Your documents are protected", "Ваши документы защищены"),
+            pin = pin,
+            msg = status,
+            onDigit = { add(it) },
+            onDelete = { if (!busy && pin.isNotEmpty()) { pin = pin.dropLast(1); msg = "" } },
+            onOk = { submit() },
+            header = {
+                Entrance(0) {
+                    InkText("InkWave", size = 36, weight = FontWeight.Medium, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            footer = {
+                if (canBio) InkButton(tr("Use fingerprint or biometrics", "Использовать отпечаток или биометрию"), onBio, filled = false)
+            }
+        )
+    }
+}
 
+// ---------- settings screen ----------
+
+class AppLockSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-        render()
-    }
-
-    private fun render() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(28))
-            setBackgroundColor(bg)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        setContent {
+            val ctx = LocalContext.current
+            val cfg = remember { ThemeStore.load(ctx) }
+            InkWaveTheme(cfg) {
+                InkSystemBars()
+                AlSettingsScreen { finish() }
+            }
         }
-        root.addView(TextView(this).apply {
-            text = tr("App Lock", "Блокировка приложения"); textSize = 30f; setTextColor(palette.text); setPadding(0, 0, 0, dp(16))
-        })
-        root.addView(TextView(this).apply {
-            text = if (AppLockPrefs.enabled(this@AppLockSettingsActivity))
-                tr("App Lock is enabled. InkWave locks again when you leave the app.", "Блокировка включена. InkWave снова блокируется после выхода из приложения.")
-            else tr("Protect all InkWave screens with a 4–6 digit PIN. Fingerprint or other supported biometrics can also be used.", "Защитите все экраны InkWave PIN-кодом из 4–6 цифр. Также можно использовать отпечаток или другую поддерживаемую биометрию.")
-            textSize = 15f; setTextColor(palette.subtle); setPadding(dp(16), dp(16), dp(16), dp(16)); background = android.graphics.drawable.GradientDrawable().apply { setColor(palette.surface2); cornerRadius = dp(24).toFloat() }; setLineSpacing(dp(3).toFloat(), 1f)
-        })
-        if (AppLockPrefs.enabled(this)) {
-            root.addView(actionButton(tr("Change PIN", "Изменить PIN")) { verifyCurrent { showSetPin() } }, buttonParams())
-            root.addView(actionButton(tr("Disable App Lock", "Отключить блокировку")) {
-                verifyCurrent {
-                    AlertDialog.Builder(this)
-                        .setTitle(tr("Disable App Lock?", "Отключить блокировку?"))
-                        .setMessage(tr("InkWave will no longer ask for your PIN when opened.", "InkWave больше не будет запрашивать PIN при открытии."))
-                        .setNegativeButton(tr("Cancel", "Отмена"), null)
-                        .setPositiveButton(tr("Disable", "Отключить")) { _, _ ->
-                            AppLockPrefs.disable(this)
-                            (application as InkWaveApplication).unlockSession()
-                            Toast.makeText(this, tr("App Lock disabled", "Блокировка отключена"), Toast.LENGTH_SHORT).show()
-                            render()
-                        }.show()
+    }
+}
+
+@Composable
+private fun AlSettingsScreen(onBack: () -> Unit) {
+    val c = Ink.colors
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf(AppLockPrefs.enabled(ctx)) }
+    // step: 0 home, 1 confirm current PIN to change, 2 confirm current PIN to disable, 3 new PIN, 4 repeat new PIN
+    var step by remember { mutableStateOf(0) }
+    var pin by remember { mutableStateOf("") }
+    var first by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    fun reset() {
+        step = 0
+        pin = ""
+        first = ""
+        msg = ""
+        busy = false
+    }
+    fun say(text: String) { Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show() }
+    fun session() { (ctx.applicationContext as InkWaveApplication).unlockSession() }
+    fun submit() {
+        if (busy) return
+        if (AppLockPrefs.lockedMs(ctx) > 0L) {
+            pin = ""
+            msg = tr("Too many tries. Please wait a little.", "Слишком много попыток. Подождите немного.")
+            return
+        }
+        if (pin.length !in 4..6) {
+            msg = tr("Use 4 to 6 digits", "Используйте от 4 до 6 цифр")
+            return
+        }
+        val attempt = pin
+        if (step == 1 || step == 2) {
+            busy = true
+            scope.launch {
+                val ok = withContext(Dispatchers.Default) { AppLockPrefs.verify(ctx, attempt) }
+                busy = false
+                pin = ""
+                if (ok) {
+                    AppLockPrefs.clearFails(ctx)
+                    msg = ""
+                    if (step == 1) {
+                        step = 3
+                    } else {
+                        AppLockPrefs.disable(ctx)
+                        session()
+                        enabled = false
+                        reset()
+                        say(tr("App Lock disabled", "Блокировка отключена"))
+                    }
+                } else {
+                    AppLockPrefs.registerFail(ctx)
+                    msg = tr("Incorrect PIN", "Неверный PIN")
                 }
-            }, buttonParams())
-        } else {
-            root.addView(actionButton(tr("Set PIN and enable App Lock", "Задать PIN и включить блокировку")) { showSetPin() }, buttonParams())
+            }
+        } else if (step == 3) {
+            first = attempt
+            pin = ""
+            msg = ""
+            step = 4
+        } else if (step == 4) {
+            if (attempt == first) {
+                busy = true
+                scope.launch {
+                    withContext(Dispatchers.Default) { AppLockPrefs.setPin(ctx, attempt) }
+                    session()
+                    enabled = true
+                    reset()
+                    say(tr("App Lock enabled", "Блокировка включена"))
+                }
+            } else {
+                pin = ""
+                first = ""
+                msg = tr("PINs do not match. Try again.", "PIN-коды не совпадают. Попробуйте снова.")
+                step = 3
+            }
         }
-        root.addView(actionButton(tr("Back", "Назад")) { finish() }, buttonParams())
-        val scroll = android.widget.ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(bg)
-            addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
-        }
-        setContentView(scroll)
     }
+    fun add(d: String) {
+        if (busy || pin.length >= 6) return
+        pin += d
+        msg = ""
+        if (pin.length == 6 && (step == 1 || step == 2)) submit()
+    }
+    BackHandler(enabled = step != 0) { reset() }
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            val title = when (step) {
+                1, 2 -> tr("Confirm it's you", "Подтвердите, что это вы")
+                3 -> tr("New PIN", "Новый PIN")
+                4 -> tr("Confirm PIN", "Повторите PIN")
+                else -> tr("App Lock", "Блокировка приложения")
+            }
+            AlHeader(title) { if (step == 0) onBack() else reset() }
+            if (step == 0) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Entrance(0) {
+                        InkGroup {
+                            InkRow(
+                                RowPos.FIRST,
+                                if (enabled) tr("App Lock is on", "Блокировка включена") else tr("App Lock is off", "Блокировка выключена"),
+                                if (enabled) tr("InkWave locks again when you leave the app.", "InkWave снова блокируется после выхода из приложения.")
+                                else tr("Protect all InkWave screens with a 4 to 6 digit PIN. Fingerprint can also be used.", "Защитите все экраны InkWave PIN-кодом из 4–6 цифр. Можно также использовать отпечаток."),
+                                icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                            )
+                        }
+                    }
+                    Entrance(1) {
+                        InkGroup {
+                            if (enabled) {
+                                InkRow(
+                                    RowPos.FIRST,
+                                    tr("Change PIN", "Изменить PIN"),
+                                    tr("Confirm your current PIN, then choose a new one.", "Подтвердите текущий PIN, затем задайте новый."),
+                                    modifier = Modifier.inkClick { pin = ""; msg = ""; step = 1 },
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                )
+                                InkRow(
+                                    RowPos.LAST,
+                                    tr("Disable App Lock", "Отключить блокировку"),
+                                    tr("Turn off the lock after confirming your current PIN.", "Отключите блокировку после подтверждения текущего PIN."),
+                                    modifier = Modifier.inkClick { pin = ""; msg = ""; step = 2 },
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                )
+                            } else {
+                                InkRow(
+                                    RowPos.FIRST,
+                                    tr("Set PIN and enable App Lock", "Задать PIN и включить блокировку"),
+                                    tr("Choose a private 4 to 6 digit code. InkWave keeps a salted hash, never the PIN itself.", "Задайте личный PIN из 4–6 цифр. InkWave хранит хеш с солью, а не сам PIN."),
+                                    modifier = Modifier.inkClick { pin = ""; msg = ""; step = 3 },
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            } else {
+                val sub = when (step) {
+                    1, 2 -> tr("Enter your current PIN", "Введите текущий PIN")
+                    3 -> tr("Choose a new PIN, 4 to 6 digits", "Выберите новый PIN из 4–6 цифр")
+                    else -> tr("Enter the same PIN again", "Введите тот же PIN ещё раз")
+                }
+                AlEntry(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    subtitle = sub,
+                    pin = pin,
+                    msg = msg,
+                    onDigit = { add(it) },
+                    onDelete = { if (!busy && pin.isNotEmpty()) { pin = pin.dropLast(1); msg = "" } },
+                    onOk = { submit() },
+                    header = {},
+                    footer = {}
+                )
+            }
+        }
+    }
+}
 
-    private fun buttonParams() = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
-    private fun actionButton(label: String, action: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(18), dp(18), dp(18))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(palette.primary)
-            cornerRadius = dp(28).toFloat()
-        }
-        isClickable = true
-        isFocusable = true
-        val detail = when {
-            label.contains("PIN", true) || label.contains("PIN-код", true) ->
-                tr("Set a private 4–6 digit code. InkWave stores a salted PIN hash, not the PIN itself.", "Задайте личный PIN-код из 4–6 цифр. InkWave хранит хеш с солью, а не сам PIN.")
-            label.contains("Change", true) || label.contains("Изменить", true) ->
-                tr("Verify your current PIN before choosing a replacement.", "Перед заменой подтвердите текущий PIN-код.")
-            label.contains("Disable", true) || label.contains("Отключить", true) ->
-                tr("Turn off the lock after confirming your current PIN.", "Отключите блокировку после подтверждения текущего PIN-кода.")
-            else -> tr("Return to Settings.", "Вернуться в настройки.")
-        }
-        addView(TextView(this@AppLockSettingsActivity).apply {
-            text = label
-            textSize = 18f
-            setTextColor(palette.text)
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        })
-        addView(TextView(this@AppLockSettingsActivity).apply {
-            text = detail
-            textSize = 14f
-            setTextColor(palette.text)
-            alpha = 0.86f
-            setPadding(0, dp(5), 0, 0)
-        })
-        setOnClickListener { action() }
-    }
-    private fun pinField(hintText: String) = EditText(this).apply {
-        hint = hintText
-        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-        filters = arrayOf(InputFilter.LengthFilter(6))
-        setSingleLine(true)
-    }
+// ---------- shared pieces ----------
 
-    private fun showSetPin() {
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
-        val first = pinField(tr("New 4–6 digit PIN", "Новый PIN из 4–6 цифр"))
-        val second = pinField(tr("Confirm PIN", "Повторите PIN"))
-        layout.addView(first, LinearLayout.LayoutParams(-1, dp(54)))
-        layout.addView(second, LinearLayout.LayoutParams(-1, dp(54)))
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(tr("Set App Lock PIN", "Задать PIN блокировки"))
-            .setView(layout).setNegativeButton(tr("Cancel", "Отмена"), null)
-            .setPositiveButton(tr("Enable", "Включить"), null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val a = first.text?.toString().orEmpty()
-                val b = second.text?.toString().orEmpty()
-                if (a.length !in 4..6 || a.any { !it.isDigit() }) first.error = tr("Use 4 to 6 digits", "Используйте от 4 до 6 цифр")
-                else if (a != b) second.error = tr("PINs do not match", "PIN-коды не совпадают")
-                else {
-                    AppLockPrefs.setPin(this, a)
-                    (application as InkWaveApplication).unlockSession()
-                    dialog.dismiss()
-                    Toast.makeText(this, tr("App Lock enabled", "Блокировка включена"), Toast.LENGTH_SHORT).show()
-                    render()
+@Composable
+private fun AlHeader(title: String, onBack: () -> Unit) {
+    val c = Ink.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(48.dp).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") },
+            contentAlignment = Alignment.Center
+        ) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+        Spacer(Modifier.width(6.dp))
+        InkText(title, size = 30, weight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun AlEntry(
+    modifier: Modifier,
+    subtitle: String,
+    pin: String,
+    msg: String,
+    onDigit: (String) -> Unit,
+    onDelete: () -> Unit,
+    onOk: () -> Unit,
+    header: @Composable () -> Unit,
+    footer: @Composable () -> Unit
+) {
+    val c = Ink.colors
+    Column(modifier.padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.weight(1f))
+        header()
+        if (subtitle.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            InkText(subtitle, size = 16, color = c.primary, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(26.dp))
+        AlDots(pin.length)
+        Spacer(Modifier.height(14.dp))
+        InkText(msg, size = 14, color = c.subtle, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().height(40.dp))
+        Spacer(Modifier.weight(1f))
+        AlPad(onDigit, onDelete, onOk)
+        Spacer(Modifier.height(14.dp))
+        footer()
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun AlDots(count: Int) {
+    val c = Ink.colors
+    Row(
+        Modifier.height(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (i in 0 until 6) {
+            val on = i < count
+            val sz by animateDpAsState(if (on) 18.dp else 12.dp, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "pinDot")
+            val col by animateColorAsState(if (on) c.primary else c.surface3, label = "pinDotColor")
+            Box(Modifier.size(sz).background(col, CircleShape))
+        }
+    }
+}
+
+@Composable
+private fun AlPad(onDigit: (String) -> Unit, onDelete: () -> Unit, onOk: () -> Unit) {
+    val c = Ink.colors
+    val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (r in rows) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (d in r) {
+                    AlKey(Modifier.weight(1f), { onDigit(d) }, 0) {
+                        InkText(d, size = 26, weight = FontWeight.Medium)
+                    }
                 }
             }
         }
-        dialog.show()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AlKey(Modifier.weight(1f), onDelete, 1) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+            AlKey(Modifier.weight(1f), { onDigit("0") }, 0) { InkText("0", size = 26, weight = FontWeight.Medium) }
+            AlKey(Modifier.weight(1f), onOk, 2) { InkText("✓", size = 26, weight = FontWeight.Bold, color = c.onPrimary) }
+        }
     }
+}
 
-    private fun verifyCurrent(action: () -> Unit) {
-        val input = pinField(tr("Current PIN", "Текущий PIN"))
-        AlertDialog.Builder(this).setTitle(tr("Confirm it's you", "Подтвердите, что это вы"))
-            .setView(input).setNegativeButton(tr("Cancel", "Отмена"), null)
-            .setPositiveButton(tr("Continue", "Продолжить")) { _, _ ->
-                if (AppLockPrefs.verify(this, input.text?.toString().orEmpty())) action()
-                else Toast.makeText(this, tr("Incorrect PIN", "Неверный PIN"), Toast.LENGTH_SHORT).show()
-            }.show()
+@Composable
+private fun AlKey(modifier: Modifier, onClick: () -> Unit, tone: Int, content: @Composable () -> Unit) {
+    val c = Ink.colors
+    val fill = when (tone) {
+        1 -> c.surface3
+        2 -> c.primary
+        else -> c.surface2
     }
+    Box(
+        modifier.height(62.dp).clip(RoundedCornerShape(30.dp)).background(fill).inkClick(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
 }
