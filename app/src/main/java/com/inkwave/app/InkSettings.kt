@@ -47,6 +47,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.Dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -82,11 +90,55 @@ object ScannerPrefs {
 private fun dirSize(f: File): Long { if (f.isFile) return f.length(); var t = 0L; for (k in f.listFiles() ?: emptyArray()) t += dirSize(k); return t }
 private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else String.format(java.util.Locale.US, "%d KB", b / 1024) }
 
-@Composable private fun HubTile(icon: IconKind, title: String, sub: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
+private class TabTint(val tile: Color, val blob: Color, val fg: Color, val badge: Color)
+private fun tabTint(h: Float, dark: Boolean): TabTint =
+    if (dark) TabTint(hsl(h, 0.28f, 0.20f), hsl(h, 0.30f, 0.27f), hsl(h, 0.75f, 0.88f), hsl(h, 0.30f, 0.31f))
+    else TabTint(hsl(h, 0.62f, 0.90f), hsl(h, 0.55f, 0.82f), hsl(h, 0.60f, 0.24f), hsl(h, 0.55f, 0.80f))
+
+private val BLOBS = arrayOf(
+    floatArrayOf(0.05f, 0.60f, 0.20f, 0.18f, 0.55f, 0.02f, 0.88f, 0.22f, 1.02f, 0.62f, 0.80f, 0.98f, 0.35f, 1.02f),
+    floatArrayOf(0.00f, 0.45f, 0.30f, 0.08f, 0.70f, 0.05f, 1.00f, 0.35f, 0.92f, 0.80f, 0.55f, 1.00f, 0.15f, 0.85f),
+    floatArrayOf(0.10f, 0.70f, 0.12f, 0.30f, 0.45f, 0.10f, 0.80f, 0.12f, 1.00f, 0.50f, 0.85f, 0.95f, 0.40f, 0.98f),
+    floatArrayOf(0.00f, 0.65f, 0.25f, 0.25f, 0.50f, 0.20f, 0.75f, 0.00f, 1.00f, 0.30f, 0.95f, 0.85f, 0.45f, 1.00f)
+)
+
+// Own soft blob drawn in the lower right corner of a tile. Drawn once, no endless animation.
+private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
+    val pts = BLOBS[v % BLOBS.size]
+    val bx = size.width * 0.38f
+    val by = size.height * 0.22f
+    val bw = size.width * 0.80f
+    val bh = size.height * 0.90f
+    val n = pts.size / 2
+    val p = Path()
+    var first = true
+    for (i in 0 until n) {
+        val a = Offset(bx + pts[i * 2] * bw, by + pts[i * 2 + 1] * bh)
+        val j = (i + 1) % n
+        val b = Offset(bx + pts[j * 2] * bw, by + pts[j * 2 + 1] * bh)
+        if (first) {
+            val l = (i + n - 1) % n
+            val z = Offset(bx + pts[l * 2] * bw, by + pts[l * 2 + 1] * bh)
+            p.moveTo((z.x + a.x) / 2f, (z.y + a.y) / 2f)
+            first = false
+        }
+        p.quadraticBezierTo(a.x, a.y, (a.x + b.x) / 2f, (a.y + b.y) / 2f)
+    }
+    p.close()
+    scale(k, k, Offset(size.width, size.height)) { drawPath(p, color) }
+}
+
+@Composable private fun HubTile(icon: IconKind, title: String, sub: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 140.dp, onClick: () -> Unit) {
     val c = Ink.colors
-    Column(modifier.heightIn(min = 140.dp).clip(RoundedCornerShape(32.dp)).background(bg).inkClick(onClick = onClick).padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Box(Modifier.size(48.dp).background(c.bg.copy(alpha = 0.35f), PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) { InkIcon(icon, fg, Modifier.size(26.dp)) }
-        Spacer(Modifier.height(14.dp)); Column { InkText(title, size = 20, weight = FontWeight.Medium, color = fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = fg.copy(alpha = 0.8f)) }
+    val m = Ink.motion
+    val t = tabTint(hue, c.dark)
+    var shown by remember { mutableStateOf(!m.animated) }
+    LaunchedEffect(Unit) { shown = true }
+    val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "blob")
+    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawBlob(variant, t.blob, k) }.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.size(48.dp).background(t.badge, CookieShape(7 + variant % 3, 0.07f)), contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
+        Spacer(Modifier.height(14.dp))
+        Column { InkText(title, size = 20, weight = FontWeight.Medium, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
     }
 }
 @Composable private fun HubRow(content: @Composable RowScope.() -> Unit) {
@@ -151,29 +203,27 @@ private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >=
                         4 -> ScannerPage()
                         5 -> PrinterPage()
                         else -> {
-                            Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), c.primaryContainer, c.onPrimaryContainer, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
+                            Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
                                 HubRow {
-                                    HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), c.secondaryContainer, c.text, Modifier.weight(1f).fillMaxHeight()) { page = 4 }
-                                    HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), c.tertiaryContainer, c.text, Modifier.weight(1f).fillMaxHeight()) { page = 1 }
+                                    HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), 195f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 4 }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 2, Modifier.fillMaxWidth(), 110.dp) { page = 1 }
+                                        HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 3, Modifier.fillMaxWidth(), 110.dp) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
+                                    }
                                 }
                             }
-                            Entrance(2) {
-                                HubRow {
-                                    HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), c.surface3, c.text, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
-                                    HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), c.tertiaryContainer, c.text, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) }
-                                }
-                            }
+                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 0, Modifier.fillMaxWidth(), 120.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
                             Entrance(3) {
                                 HubRow {
-                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), c.secondaryContainer, c.text, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
-                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), c.primaryContainer, c.onPrimaryContainer, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
+                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 1, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
+                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), 15f, 2, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
                                 }
                             }
                             Entrance(4) {
                                 HubRow {
-                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), c.surface3, c.text, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
-                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", c.surface2, c.text, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
+                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 3, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
+                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 0, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
                                 }
                             }
                         }
