@@ -96,7 +96,8 @@ class OfficeActivity : ComponentActivity() {
     }
 
     private fun saveTo(u: Uri) {
-        val src = pdfFile ?: return
+        val sv = File(cacheDir, "office_save.pdf")
+        val src = if (sv.exists()) sv else (pdfFile ?: return)
         Thread {
             var ok = true
             try {

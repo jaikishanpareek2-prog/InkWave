@@ -65,7 +65,7 @@ class OfPara(
     val pageBreak: Boolean
 ) : OfBlock()
 
-class OfCell(val paras: List<OfPara>, val span: Int)
+class OfCell(val paras: List<OfPara>, val span: Int, val fill: Int = 0)
 
 class OfTable(val rows: List<List<OfCell>>, val widths: List<Float>) : OfBlock()
 
@@ -209,6 +209,8 @@ private fun pullAttr(p: XmlPullParser, name: String): String? {
 
 // ---------- Word (.docx) ----------
 
+private fun ofLum(c: Int): Float = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+
 private class OfStyle(val name: String, val bold: Boolean, val italic: Boolean, val size: Float)
 
 private class DocxCtx(
@@ -335,7 +337,27 @@ private class DocxCtx(
                 val ps = ArrayList<OfPara>()
                 val dummy = ArrayList<OfImage>()
                 for (p in tc.kids("p")) ps.add(para(p, dummy))
-                cells.add(OfCell(ps, max(1, span)))
+                var fill = 0
+                val fv = tc.kid("tcPr")?.kid("shd")?.at("fill")
+                if (fv != null && fv.length == 6 && fv != "auto") {
+                    try {
+                        fill = Color.parseColor("#" + fv)
+                    } catch (e: Exception) {
+                        fill = 0
+                    }
+                }
+                if (fill == 0) {
+                    var any = false
+                    var allLight = true
+                    for (pp in ps) for (rn in pp.runs) {
+                        if (rn.text.isNotBlank()) {
+                            any = true
+                            if (rn.color == 0 || ofLum(rn.color) < 0.8f) allLight = false
+                        }
+                    }
+                    if (any && allLight) fill = Color.rgb(60, 72, 96)
+                }
+                cells.add(OfCell(ps, max(1, span), fill))
             }
             if (cells.isNotEmpty()) rows.add(cells)
         }
@@ -844,7 +866,9 @@ object OfPdf {
             if (i > 0) sb.append("\n")
             sb.append(buildSpan(p, 10f))
         }
-        return layoutOf(sb, newPaint(10f), width, 0)
+        val tp = newPaint(10f)
+        if (cell.fill != 0 && ofLum(cell.fill) < 0.5f) tp.color = Color.WHITE
+        return layoutOf(sb, tp, width, 0)
     }
 
     private fun drawTable(pg: OfPager, t: OfTable, cw: Float) {
@@ -879,10 +903,12 @@ object OfPdf {
         line.style = Paint.Style.STROKE
         line.strokeWidth = 0.6f
         line.color = Color.rgb(120, 120, 120)
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (r in t.rows) {
             val lays = ArrayList<StaticLayout>()
             val xs = ArrayList<Float>()
             val ws = ArrayList<Float>()
+            val fills = ArrayList<Int>()
             var ci = 0
             var x = 0f
             var rowH = 16f
@@ -892,6 +918,7 @@ object OfPdf {
                 ci += cell.span
                 val lay = cellLayout(cell, (w - 2f * pad).toInt().coerceAtLeast(20))
                 lays.add(lay)
+                fills.add(cell.fill)
                 xs.add(x)
                 ws.add(w)
                 rowH = max(rowH, lay.height + 2f * pad)
@@ -904,6 +931,10 @@ object OfPdf {
             val c = pg.cv ?: return
             for (i in lays.indices) {
                 val l0 = pg.mx + xs[i]
+                if (fills[i] != 0) {
+                    fillPaint.color = fills[i]
+                    c.drawRect(l0, pg.y, l0 + ws[i], pg.y + rowH, fillPaint)
+                }
                 c.drawRect(l0, pg.y, l0 + ws[i], pg.y + rowH, line)
                 c.save()
                 c.clipRect(l0 + pad, pg.y + pad, l0 + ws[i] - pad, pg.y + rowH - pad)
@@ -916,11 +947,14 @@ object OfPdf {
         pg.y += 8f
     }
 
-    fun docToPdf(doc: OfDoc, out: File): Boolean {
+    fun docToPdf(doc: OfDoc, out: File, phone: Boolean = false): Boolean {
         val pdf = PdfDocument()
         try {
-            val pg = OfPager(pdf, 595, 842, 56f, 56f)
-            val cw = 595f - 112f
+            val pw = if (phone) 340 else 595
+            val ph = if (phone) 600 else 842
+            val mg = if (phone) 14f else 56f
+            val pg = OfPager(pdf, pw, ph, mg, mg)
+            val cw = pw - 2f * mg
             for (b in doc.blocks) {
                 if (b is OfPara) {
                     drawPara(pg, b, cw)
@@ -1037,7 +1071,7 @@ object OfPdf {
 object OfficeKit {
     const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    val MIMES = arrayOf(DOCX, XLSX, "application/octet-stream")
+    val MIMES = arrayOf("*/*")
 
     fun open(ctx: Context, uri: Uri) {
         val i = Intent(ctx, OfficeActivity::class.java)
@@ -1072,12 +1106,15 @@ object OfficeKit {
             }
             if (files.containsKey("word/document.xml")) {
                 val doc = OfDocx.parse(files)
-                if (!OfPdf.docToPdf(doc, outPdf)) return OfResult(false, 1, "broken")
+                if (!OfPdf.docToPdf(doc, outPdf, true)) return OfResult(false, 1, "broken")
+                val saveF = File(ctx.cacheDir, "office_save.pdf")
+                if (!OfPdf.docToPdf(doc, saveF, false)) outPdf.copyTo(saveF, true)
                 return OfResult(true, 1, "")
             }
             if (files.containsKey("xl/workbook.xml")) {
                 val book = OfXlsx.parse(files)
                 if (!OfPdf.bookToPdf(book, outPdf)) return OfResult(false, 2, "broken")
+                outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
                 return OfResult(true, 2, "")
             }
             return OfResult(false, 0, "unsupported")
