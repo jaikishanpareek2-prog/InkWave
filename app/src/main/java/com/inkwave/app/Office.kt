@@ -1094,6 +1094,12 @@ object OfficeKit {
                 if (n >= 4 && (h[0].toInt() and 255) == 0xD0 && (h[1].toInt() and 255) == 0xCF && (h[2].toInt() and 255) == 0x11 && (h[3].toInt() and 255) == 0xE0) {
                     return OfResult(false, 0, "legacy")
                 }
+                // office_pdf_open: a PDF is shown as it is
+                if (n >= 4 && h[0] == '%'.code.toByte() && h[1] == 'P'.code.toByte() && h[2] == 'D'.code.toByte() && h[3] == 'F'.code.toByte()) {
+                    FileOutputStream(outPdf).use { bis.copyTo(it) }
+                    outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
+                    return OfResult(true, 3, "")
+                }
                 if (n < 4 || h[0] != 'P'.code.toByte() || h[1] != 'K'.code.toByte()) {
                     return OfResult(false, 0, "unsupported")
                 }
