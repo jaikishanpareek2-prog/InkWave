@@ -60,7 +60,7 @@ import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Opens a Word (.docx) or Excel (.xlsx) file inside InkWave, shows it as pages, and can save it as a PDF.
+// Opens a Word (.doc, .docx) or Excel (.xls, .xlsx) file inside InkWave, shows it as pages, and can save it as a PDF.
 // It is a simple view: complex layouts will look simpler than in Word or Excel.
 
 class OfficeActivity : ComponentActivity() {
@@ -125,11 +125,14 @@ private sealed class OfState {
 }
 
 private fun ofMsg(code: String): String = when (code) {
-    "legacy" -> tr(
-        "This looks like an old .doc or .xls file, or it is password protected. Save it as .docx or .xlsx without a password, then open it again.",
-        "Похоже, это старый файл .doc или .xls, либо он защищён паролем. Сохраните его как .docx или .xlsx без пароля и откройте снова."
+    "locked", "legacy" -> tr(
+        "This file is password protected. InkWave cannot open protected files. Remove the password in Word or Excel, then open it again.",
+        "Файл защищён паролем. InkWave не открывает защищённые файлы. Снимите пароль в Word или Excel и откройте снова."
     )
-    "unsupported" -> tr("InkWave opens Word (.docx) and Excel (.xlsx) files.", "InkWave открывает файлы Word (.docx) и Excel (.xlsx).")
+    "unsupported" -> tr(
+        "InkWave opens Word (.doc, .docx) and Excel (.xls, .xlsx) files.",
+        "InkWave открывает файлы Word (.doc, .docx) и Excel (.xls, .xlsx)."
+    )
     "toobig" -> tr("This file is too big to open safely on this phone.", "Этот файл слишком большой, чтобы безопасно открыть его на этом телефоне.")
     else -> tr("Could not read this file. It may be damaged.", "Не удалось прочитать файл. Возможно, он повреждён.")
 }
@@ -283,7 +286,10 @@ private fun PagesView(st: OfState.Ready, modifier: Modifier, onSave: () -> Unit)
             ) {
                 item {
                     InkText(
-                        tr(
+                        if (st.kind == 4 || st.kind == 5) tr(
+                            "Old format file. InkWave shows text, tables and cell colours. Pictures and special layout are not shown.",
+                            "Файл старого формата. InkWave показывает текст, таблицы и цвета ячеек. Картинки и особое оформление не показываются."
+                        ) else tr(
                             "Simple view. Complex layouts may look different from the original.",
                             "Упрощённый вид. Сложное оформление может отличаться от оригинала."
                         ),

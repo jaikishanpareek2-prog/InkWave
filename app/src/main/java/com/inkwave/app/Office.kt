@@ -39,7 +39,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-// InkWave Office: our own small reader for Word (.docx) and Excel (.xlsx) and a page maker that turns them into a PDF.
+// InkWave Office: our own small reader for Word (.docx, .doc) and Excel (.xlsx, .xls) and a page maker that turns them into a PDF.
 // Plain Kotlin, no outside library. It handles everyday documents; very complex layouts will look simpler than in Word.
 
 // ---------- model ----------
@@ -73,7 +73,21 @@ class OfImage(val bytes: ByteArray, val w: Float, val h: Float) : OfBlock()
 
 class OfDoc(val blocks: List<OfBlock>)
 
-class OfSheet(val name: String, val rows: List<List<String>>)
+// A cell of an Excel sheet, with the look it has in Excel.
+class OfXCell(
+    val text: String,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val color: Int = 0,
+    val fill: Int = 0,
+    val align: Int = 0,
+    val size: Float = 0f,
+    val num: Boolean = false
+)
+
+val OF_EMPTY_CELL = OfXCell("")
+
+class OfSheet(val name: String, val rows: List<List<OfXCell>>, val colW: Map<Int, Float>, val merges: List<IntArray>)
 
 class OfBook(val sheets: List<OfSheet>)
 
@@ -209,7 +223,7 @@ private fun pullAttr(p: XmlPullParser, name: String): String? {
 
 // ---------- Word (.docx) ----------
 
-private fun ofLum(c: Int): Float = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+internal fun ofLum(c: Int): Float = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
 
 private class OfStyle(val name: String, val bold: Boolean, val italic: Boolean, val size: Float)
 
@@ -467,6 +481,22 @@ object OfDocx {
 
 // ---------- Excel (.xlsx) ----------
 
+// One cell style of an Excel file: font, fill colour, alignment and number format.
+class OfXs(
+    val bold: Boolean,
+    val italic: Boolean,
+    val color: Int,
+    val fill: Int,
+    val align: Int,
+    val size: Float,
+    val code: String?,
+    val fmtId: Int
+)
+
+private class OfXFont(val bold: Boolean, val italic: Boolean, val size: Float, val color: Int)
+
+private class OfXSheetData(val rows: List<List<OfXCell>>, val colW: Map<Int, Float>, val merges: List<IntArray>)
+
 object OfXlsx {
     private fun colIndex(ref: String): Int {
         var n = 0
@@ -474,6 +504,12 @@ object OfXlsx {
             if (ch in 'A'..'Z') n = n * 26 + (ch - 'A' + 1) else if (ch in 'a'..'z') n = n * 26 + (ch - 'a' + 1) else break
         }
         return n - 1
+    }
+
+    private fun rowIndex(ref: String): Int {
+        val sb = StringBuilder()
+        for (ch in ref) if (ch in '0'..'9') sb.append(ch)
+        return (sb.toString().toIntOrNull() ?: 1) - 1
     }
 
     private fun sharedStrings(bytes: ByteArray?): List<String> {
@@ -513,84 +549,134 @@ object OfXlsx {
         return out
     }
 
-    private fun isDateCode(code: String): Boolean {
-        val c = code.lowercase().replace(Regex("\"[^\"]*\"|\\[[^\\]]*\\]"), "")
-        return c.contains("d") || c.contains("y") || (c.contains("m") && !c.contains("0")) || c.contains("h")
+    private fun hexColor(s: String): Int {
+        return try {
+            ofRgb(s.substring(0, 2).toInt(16), s.substring(2, 4).toInt(16), s.substring(4, 6).toInt(16))
+        } catch (e: Exception) {
+            0
+        }
     }
 
-    private fun dateStyles(bytes: ByteArray?): BooleanArray {
-        if (bytes == null) return BooleanArray(0)
-        val custom = HashMap<Int, String>()
-        val xfs = ArrayList<Int>()
+    private fun themeColors(bytes: ByteArray?): IntArray {
+        val out = intArrayOf(
+            ofRgb(255, 255, 255), ofRgb(0, 0, 0), ofRgb(231, 230, 230), ofRgb(68, 84, 106),
+            ofRgb(68, 114, 196), ofRgb(237, 125, 49), ofRgb(165, 165, 165), ofRgb(255, 192, 0),
+            ofRgb(91, 155, 213), ofRgb(112, 173, 71), ofRgb(5, 99, 193), ofRgb(149, 79, 114)
+        )
+        if (bytes == null) return out
         try {
-            val p = pullOf(bytes)
-            var inXfs = false
-            var ev = p.eventType
-            while (ev != XmlPullParser.END_DOCUMENT) {
-                if (ev == XmlPullParser.START_TAG) {
-                    val n = pullName(p)
-                    if (n == "numFmt") {
-                        val id = pullAttr(p, "numFmtId")?.toIntOrNull()
-                        val code = pullAttr(p, "formatCode")
-                        if (id != null && code != null) custom[id] = code
-                    } else if (n == "cellXfs") {
-                        inXfs = true
-                    } else if (n == "xf" && inXfs) {
-                        xfs.add(pullAttr(p, "numFmtId")?.toIntOrNull() ?: 0)
-                    }
-                } else if (ev == XmlPullParser.END_TAG) {
-                    if (pullName(p) == "cellXfs") inXfs = false
+            val root = domOf(bytes)
+            val cs = root.deep("clrScheme") ?: return out
+            val names = arrayOf("lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink")
+            for (e in cs.allKids()) {
+                var idx = -1
+                for (k in names.indices) if (names[k] == e.local()) idx = k
+                if (idx < 0) continue
+                val c = e.allKids().firstOrNull() ?: continue
+                val hex = c.at("lastClr") ?: c.at("val") ?: continue
+                if (hex.length == 6) {
+                    val v = hexColor(hex)
+                    if (v != 0) out[idx] = v
                 }
-                ev = p.next()
             }
         } catch (e: Exception) {
-        }
-        val out = BooleanArray(xfs.size)
-        for (i in xfs.indices) {
-            val id = xfs[i]
-            out[i] = if (id in 14..22 || id in 45..47) true else if (custom.containsKey(id)) isDateCode(custom[id] ?: "") else false
         }
         return out
     }
 
-    private fun numberText(v: String): String {
-        val d = v.toDoubleOrNull() ?: return v
-        if (d == floor(d) && abs(d) < 1e15) return d.toLong().toString()
-        return try {
-            java.math.BigDecimal(d).round(java.math.MathContext(12)).stripTrailingZeros().toPlainString()
-        } catch (e: Exception) {
-            v
-        }
-    }
-
-    private fun dateText(v: String): String {
-        val d = v.toDoubleOrNull() ?: return v
-        return try {
-            val cal = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"))
-            cal.clear()
-            cal.set(1899, 11, 30)
-            val days = floor(d).toInt()
-            cal.add(java.util.Calendar.DAY_OF_MONTH, days)
-            val frac = d - floor(d)
-            val y = cal.get(java.util.Calendar.YEAR)
-            val m = cal.get(java.util.Calendar.MONTH) + 1
-            val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
-            var s = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, day)
-            if (frac > 0.0001) {
-                val secs = Math.round(frac * 86400.0).toInt()
-                s += String.format(java.util.Locale.US, " %02d:%02d", (secs / 3600) % 24, (secs / 60) % 60)
+    private fun colorOf(e: Element?, theme: IntArray): Int {
+        if (e == null) return 0
+        var c = 0
+        val rgb = e.at("rgb")
+        if (rgb != null && rgb.length >= 6) {
+            c = hexColor(rgb.substring(rgb.length - 6))
+        } else {
+            val th = e.at("theme")?.toIntOrNull()
+            if (th != null && th >= 0 && th < theme.size) {
+                c = theme[th]
+            } else {
+                val ix = e.at("indexed")?.toIntOrNull()
+                if (ix != null) c = OfOldXls.defaultColor(ix)
             }
-            s
-        } catch (e: Exception) {
-            v
         }
+        if (c == 0) return 0
+        val tint = e.at("tint")?.toFloatOrNull() ?: 0f
+        if (tint != 0f) {
+            var r = (c shr 16) and 255
+            var g = (c shr 8) and 255
+            var b = c and 255
+            if (tint > 0f) {
+                r = (r + (255 - r) * tint).toInt()
+                g = (g + (255 - g) * tint).toInt()
+                b = (b + (255 - b) * tint).toInt()
+            } else {
+                r = (r * (1f + tint)).toInt()
+                g = (g * (1f + tint)).toInt()
+                b = (b * (1f + tint)).toInt()
+            }
+            c = ofRgb(r, g, b)
+        }
+        return c
     }
 
-    private fun parseSheet(bytes: ByteArray, shared: List<String>, dates: BooleanArray): List<List<String>> {
-        val rows = ArrayList<ArrayList<String>>()
+    private fun xFlag(e: Element, name: String): Boolean {
+        val k = e.kid(name) ?: return false
+        val v = k.at("val")
+        return v == null || (v != "0" && v != "false")
+    }
+
+    private fun readStyles(bytes: ByteArray?, themeBytes: ByteArray?): List<OfXs> {
+        val out = ArrayList<OfXs>()
+        if (bytes == null) return out
+        try {
+            val root = domOf(bytes)
+            val theme = themeColors(themeBytes)
+            val codes = HashMap<Int, String>()
+            val nfs = root.kid("numFmts")?.kids("numFmt") ?: emptyList()
+            for (nf in nfs) {
+                val id = nf.at("numFmtId")?.toIntOrNull() ?: continue
+                val cd = nf.at("formatCode") ?: continue
+                codes[id] = cd
+            }
+            val fonts = ArrayList<OfXFont>()
+            val fl = root.kid("fonts")?.kids("font") ?: emptyList()
+            for (f in fl) {
+                fonts.add(
+                    OfXFont(
+                        xFlag(f, "b"), xFlag(f, "i"),
+                        f.kid("sz")?.at("val")?.toFloatOrNull() ?: 0f,
+                        colorOf(f.kid("color"), theme)
+                    )
+                )
+            }
+            val fills = ArrayList<Int>()
+            val fil = root.kid("fills")?.kids("fill") ?: emptyList()
+            for (f in fil) {
+                val pf = f.kid("patternFill")
+                if (pf != null && pf.at("patternType") == "solid") fills.add(colorOf(pf.kid("fgColor"), theme)) else fills.add(0)
+            }
+            val xl = root.kid("cellXfs")?.kids("xf") ?: emptyList()
+            for (x in xl) {
+                val nid = x.at("numFmtId")?.toIntOrNull() ?: 0
+                val fid = x.at("fontId")?.toIntOrNull() ?: 0
+                val fiid = x.at("fillId")?.toIntOrNull() ?: 0
+                val h = x.kid("alignment")?.at("horizontal") ?: ""
+                val al = if (h == "left") 1 else if (h == "center" || h == "centerContinuous") 2 else if (h == "right") 3 else 0
+                val ft = if (fid >= 0 && fid < fonts.size) fonts[fid] else null
+                val fc = if (fiid >= 0 && fiid < fills.size) fills[fiid] else 0
+                out.add(OfXs(ft?.bold ?: false, ft?.italic ?: false, ft?.color ?: 0, fc, al, ft?.size ?: 0f, codes[nid], nid))
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    private fun parseSheet(bytes: ByteArray, shared: List<String>, styles: List<OfXs>, date1904: Boolean): OfXSheetData {
+        val rows = ArrayList<ArrayList<OfXCell>>()
+        val colW = HashMap<Int, Float>()
+        val merges = ArrayList<IntArray>()
         val p = pullOf(bytes)
-        var rowList: ArrayList<String>? = null
-        var rowIndex = 0
+        var rowList: ArrayList<OfXCell>? = null
         var colNext = 0
         var cType = ""
         var cStyle = 0
@@ -614,7 +700,6 @@ object OfXlsx {
                         }
                     }
                     rowList = ArrayList()
-                    rowIndex = rows.size
                     colNext = 0
                 } else if (n == "c") {
                     val ref = pullAttr(p, "r")
@@ -630,6 +715,21 @@ object OfXlsx {
                     inIs = true
                 } else if (n == "t" && inIs) {
                     inT = true
+                } else if (n == "col") {
+                    val mn = pullAttr(p, "min")?.toIntOrNull()
+                    val mx = pullAttr(p, "max")?.toIntOrNull()
+                    val w = pullAttr(p, "width")?.toFloatOrNull()
+                    if (mn != null && mx != null && w != null && mn >= 1) {
+                        for (k in mn..min(mx, mn + 300)) colW[k - 1] = w
+                    }
+                } else if (n == "mergeCell") {
+                    val ref = pullAttr(p, "ref")
+                    if (ref != null) {
+                        val parts = ref.split(':')
+                        if (parts.size == 2) {
+                            merges.add(intArrayOf(rowIndex(parts[0]), rowIndex(parts[1]), colIndex(parts[0]), colIndex(parts[1])))
+                        }
+                    }
                 }
             } else if (ev == XmlPullParser.TEXT) {
                 if (inV || inT) text.append(p.text)
@@ -645,6 +745,8 @@ object OfXlsx {
                     val rl = rowList
                     if (rl != null && cCol < 200) {
                         val raw = text.toString()
+                        val st = if (cStyle >= 0 && cStyle < styles.size) styles[cStyle] else null
+                        var isNum = false
                         val value = when (cType) {
                             "s" -> {
                                 val ix = raw.trim().toIntOrNull()
@@ -653,11 +755,28 @@ object OfXlsx {
                             "b" -> if (raw.trim() == "1") "TRUE" else "FALSE"
                             "str", "inlineStr", "e" -> raw
                             else -> {
-                                if (raw.isEmpty()) "" else if (cStyle >= 0 && cStyle < dates.size && dates[cStyle]) dateText(raw.trim()) else numberText(raw.trim())
+                                if (raw.isEmpty()) {
+                                    ""
+                                } else {
+                                    val dv = raw.trim().toDoubleOrNull()
+                                    if (dv == null) {
+                                        raw
+                                    } else {
+                                        isNum = true
+                                        OfFmt.text(dv, st?.code, st?.fmtId ?: 0, date1904)
+                                    }
+                                }
                             }
                         }
-                        while (rl.size < cCol) rl.add("")
-                        if (rl.size == cCol) rl.add(value) else rl[cCol] = value
+                        val cell: OfXCell = if (st == null) {
+                            if (value.isEmpty()) OF_EMPTY_CELL else OfXCell(value, num = isNum)
+                        } else if (value.isEmpty() && st.fill == 0) {
+                            OF_EMPTY_CELL
+                        } else {
+                            OfXCell(value, st.bold, st.italic, st.color, st.fill, st.align, st.size, isNum)
+                        }
+                        while (rl.size < cCol) rl.add(OF_EMPTY_CELL)
+                        if (rl.size == cCol) rl.add(cell) else rl[cCol] = cell
                     }
                 } else if (n == "row") {
                     val rl = rowList
@@ -673,10 +792,12 @@ object OfXlsx {
         var last = rows.size
         while (last > 0) {
             var empty = true
-            for (c in rows[last - 1]) if (c.isNotEmpty()) empty = false
+            for (c in rows[last - 1]) if (c.text.isNotEmpty() || c.fill != 0) empty = false
             if (empty) last-- else break
         }
-        return rows.subList(0, last)
+        val out = ArrayList<List<OfXCell>>()
+        for (i in 0 until last) out.add(rows[i])
+        return OfXSheetData(out, colW, merges)
     }
 
     fun parse(files: Map<String, ByteArray>): OfBook {
@@ -692,9 +813,11 @@ object OfXlsx {
             }
         }
         val shared = sharedStrings(files["xl/sharedStrings.xml"])
-        val dates = dateStyles(files["xl/styles.xml"])
+        val styles = readStyles(files["xl/styles.xml"], files["xl/theme/theme1.xml"])
         val sheets = ArrayList<OfSheet>()
         val root = domOf(wb)
+        val d1904 = root.kid("workbookPr")?.at("date1904")
+        val date1904 = d1904 == "1" || d1904 == "true"
         val list = root.kid("sheets")?.kids("sheet") ?: emptyList()
         for (s in list) {
             if (sheets.size >= 30) break
@@ -705,7 +828,8 @@ object OfXlsx {
             val target = rels[rid] ?: continue
             val key = if (target.startsWith("/")) target.substring(1) else "xl/" + target
             val data = files[key] ?: continue
-            sheets.add(OfSheet(name, parseSheet(data, shared, dates)))
+            val sd = parseSheet(data, shared, styles, date1904)
+            sheets.add(OfSheet(name, sd.rows, sd.colW, sd.merges))
         }
         return OfBook(sheets)
     }
@@ -749,7 +873,7 @@ object OfPdf {
         else -> 12f
     }
 
-    private fun buildSpan(p: OfPara, base: Float): SpannableStringBuilder {
+    private fun buildSpan(p: OfPara, base: Float, scale: Float = 1f): SpannableStringBuilder {
         val sb = SpannableStringBuilder()
         if (p.bullet != null) {
             sb.append(p.bullet)
@@ -761,8 +885,8 @@ object OfPdf {
             val a = sb.length
             sb.append(s)
             val b = sb.length
-            val size = if (r.size > 0f) r.size else base
-            sb.setSpan(AbsoluteSizeSpan(Math.round(size), false), a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val size = (if (r.size > 0f) r.size else base) * scale
+            sb.setSpan(AbsoluteSizeSpan(max(5, Math.round(size)), false), a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             val bold = r.bold || p.head > 0
             val style = if (bold && r.italic) Typeface.BOLD_ITALIC else if (bold) Typeface.BOLD else if (r.italic) Typeface.ITALIC else Typeface.NORMAL
             if (style != Typeface.NORMAL) sb.setSpan(StyleSpan(style), a, b, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -860,15 +984,50 @@ object OfPdf {
         bmp.recycle()
     }
 
-    private fun cellLayout(cell: OfCell, width: Int): StaticLayout {
+    private fun cellLayout(cell: OfCell, width: Int, scale: Float): StaticLayout {
         val sb = SpannableStringBuilder()
         for ((i, p) in cell.paras.withIndex()) {
             if (i > 0) sb.append("\n")
-            sb.append(buildSpan(p, 10f))
+            sb.append(buildSpan(p, 10f, scale))
         }
-        val tp = newPaint(10f)
+        val tp = newPaint(10f * scale)
         if (cell.fill != 0 && ofLum(cell.fill) < 0.5f) tp.color = Color.WHITE
         return layoutOf(sb, tp, width, 0)
+    }
+
+    // Column sizes of a table. perWord true: the longest word of each column (the narrowest the column may be).
+    // perWord false: the longest single line (what the column would like to be).
+    private fun colMeasure(t: OfTable, cols: Int, scale: Float, pad: Float, perWord: Boolean): FloatArray {
+        val m = FloatArray(cols)
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        for (r in t.rows) {
+            var ci = 0
+            for (cell in r) {
+                if (cell.span == 1 && ci < cols) {
+                    for (p in cell.paras) {
+                        var line = 0f
+                        for (rn in p.runs) {
+                            tp.textSize = (if (rn.size > 0f) rn.size else 10f) * scale
+                            tp.typeface = if (rn.bold || p.head > 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                            if (perWord) {
+                                for (w in rn.text.split(' ', '\n', '\t')) {
+                                    if (w.isNotEmpty()) {
+                                        val ww = tp.measureText(w)
+                                        if (ww > m[ci]) m[ci] = ww
+                                    }
+                                }
+                            } else {
+                                line += tp.measureText(rn.text)
+                            }
+                        }
+                        if (!perWord && line > m[ci]) m[ci] = line
+                    }
+                }
+                ci += cell.span
+            }
+        }
+        for (i in 0 until cols) m[i] = if (m[i] > 0f) m[i] + 2f * pad + 2f else 20f
+        return m
     }
 
     private fun drawTable(pg: OfPager, t: OfTable, cw: Float) {
@@ -879,6 +1038,18 @@ object OfPdf {
             cols = max(cols, n)
         }
         if (cols == 0) return
+        val pad = 4f
+        // if the words do not fit, make the table text a little smaller (never below 65 percent)
+        var scale = 1f
+        var mins = colMeasure(t, cols, 1f, pad, true)
+        val steps = floatArrayOf(1f, 0.9f, 0.8f, 0.72f, 0.65f)
+        for (s in steps) {
+            scale = s
+            mins = colMeasure(t, cols, s, pad, true)
+            var tot0 = 0f
+            for (v in mins) tot0 += v
+            if (tot0 <= cw) break
+        }
         val wd = FloatArray(cols)
         var sum = 0f
         var known = 0
@@ -890,15 +1061,43 @@ object OfPdf {
                 known++
             }
         }
-        val avg = if (known > 0) sum / known else cw / cols
-        sum = 0f
-        for (i in 0 until cols) {
-            if (wd[i] <= 0f) wd[i] = avg
-            sum += wd[i]
+        if (known == 0) {
+            val pref = colMeasure(t, cols, scale, pad, false)
+            for (i in 0 until cols) {
+                wd[i] = min(pref[i], cw * 0.6f)
+                sum += wd[i]
+            }
+        } else {
+            val avg = sum / known
+            sum = 0f
+            for (i in 0 until cols) {
+                if (wd[i] <= 0f) wd[i] = avg
+                sum += wd[i]
+            }
         }
+        if (sum <= 0f) sum = 1f
         val k = cw / sum
-        for (i in 0 until cols) wd[i] = max(20f, wd[i] * k)
-        val pad = 4f
+        for (i in 0 until cols) wd[i] = wd[i] * k
+        // a column is never narrower than its longest word, so numbers and words are not cut
+        var tot = 0f
+        for (i in 0 until cols) {
+            if (wd[i] < mins[i]) wd[i] = mins[i]
+            tot += wd[i]
+        }
+        if (tot > cw) {
+            var slack = 0f
+            for (i in 0 until cols) slack += max(0f, wd[i] - mins[i])
+            if (slack > 0f) {
+                val f = min(1f, (tot - cw) / slack)
+                for (i in 0 until cols) wd[i] -= max(0f, wd[i] - mins[i]) * f
+            }
+            tot = 0f
+            for (i in 0 until cols) tot += wd[i]
+            if (tot > cw) {
+                val k2 = cw / tot
+                for (i in 0 until cols) wd[i] = wd[i] * k2
+            }
+        }
         val line = Paint(Paint.ANTI_ALIAS_FLAG)
         line.style = Paint.Style.STROKE
         line.strokeWidth = 0.6f
@@ -916,7 +1115,7 @@ object OfPdf {
                 var w = 0f
                 for (q in 0 until cell.span) if (ci + q < cols) w += wd[ci + q]
                 ci += cell.span
-                val lay = cellLayout(cell, (w - 2f * pad).toInt().coerceAtLeast(20))
+                val lay = cellLayout(cell, (w - 2f * pad).toInt().coerceAtLeast(20), scale)
                 lays.add(lay)
                 fills.add(cell.fill)
                 xs.add(x)
@@ -975,28 +1174,69 @@ object OfPdf {
         }
     }
 
+    // A cell of an Excel sheet: its font, colours and alignment, like in Excel (a little smaller to fit the page).
+    private fun xlFill(c: OfXCell): Int {
+        if (c.fill == 0 && c.color != 0 && ofLum(c.color) > 0.85f && c.text.isNotBlank()) return Color.rgb(60, 72, 96)
+        return c.fill
+    }
+
+    private fun xlLayout(c: OfXCell, width: Int): StaticLayout {
+        val fs = min(20f, (if (c.size > 0f) c.size else 11f) * 0.82f)
+        val tp = newPaint(fs)
+        val style = if (c.bold && c.italic) Typeface.BOLD_ITALIC else if (c.bold) Typeface.BOLD else if (c.italic) Typeface.ITALIC else Typeface.NORMAL
+        tp.typeface = Typeface.create(Typeface.DEFAULT, style)
+        val f = xlFill(c)
+        tp.color = if (c.color != 0 && f == c.fill) c.color else if (f != 0 && ofLum(f) < 0.5f) Color.WHITE else Color.BLACK
+        val al = if (c.align == 2) Layout.Alignment.ALIGN_CENTER else if (c.align == 3 || (c.align == 0 && c.num)) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
+        return StaticLayout.Builder.obtain(c.text, 0, c.text.length, tp, width)
+            .setAlignment(al)
+            .setIncludePad(false)
+            .setMaxLines(4)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+    }
+
     fun bookToPdf(book: OfBook, out: File): Boolean {
         val pdf = PdfDocument()
         try {
             val pg = OfPager(pdf, 595, 842, 36f, 36f)
-            val tp = newPaint(9f)
+            val plain = newPaint(9f)
             val title = newPaint(14f)
             title.typeface = Typeface.DEFAULT_BOLD
+            val line = Paint(Paint.ANTI_ALIAS_FLAG)
+            line.style = Paint.Style.STROKE
+            line.strokeWidth = 0.5f
+            line.color = Color.rgb(150, 150, 150)
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             for (sh in book.sheets) {
                 val rows = sh.rows
                 var cols = 0
                 for (r in rows) cols = max(cols, r.size)
                 if (rows.isEmpty() || cols == 0) continue
+                // merged cells that run across columns
+                val mspan = HashMap<Int, Int>()
+                for (m in sh.merges) {
+                    if (m.size >= 4 && m[0] >= 0 && m[2] >= 0 && m[2] < 200) {
+                        val cs = m[3] - m[2] + 1
+                        if (cs > 1) mspan[m[0] * 1000 + m[2]] = cs
+                    }
+                }
                 val wd = FloatArray(cols)
                 var sum = 0f
                 for (ci in 0 until cols) {
-                    var m = 26f
-                    var k = 0
-                    for (r in rows) {
-                        if (k++ > 300) break
-                        if (ci < r.size) m = max(m, tp.measureText(r[ci]) + 10f)
+                    val known = sh.colW[ci]
+                    var w: Float
+                    if (known != null && known > 0f) {
+                        w = known * 5.2f + 6f
+                    } else {
+                        var m = 26f
+                        for (ri in 0 until min(rows.size, 300)) {
+                            val r = rows[ri]
+                            if (ci < r.size && !mspan.containsKey(ri * 1000 + ci)) m = max(m, plain.measureText(r[ci].text) + 10f)
+                        }
+                        w = min(m, 200f)
                     }
-                    wd[ci] = min(m, 200f)
+                    wd[ci] = max(20f, min(w, 300f))
                     sum += wd[ci]
                 }
                 val land = sum > 523f
@@ -1016,34 +1256,44 @@ object OfPdf {
                         end++
                     }
                     if (start > 0 && !pg.fresh()) pg.newPage()
-                    for (r in rows) {
+                    for ((ri, r) in rows.withIndex()) {
                         val lays = ArrayList<StaticLayout>()
+                        val xs = ArrayList<Float>()
+                        val ws = ArrayList<Float>()
+                        val fl = ArrayList<Int>()
                         var rowH = 14f
-                        for (ci in start until end) {
-                            val v = if (ci < r.size) r[ci] else ""
-                            val lay = StaticLayout.Builder.obtain(v, 0, v.length, tp, (wd[ci] - 8f).toInt().coerceAtLeast(10))
-                                .setIncludePad(false)
-                                .setMaxLines(4)
-                                .setEllipsize(TextUtils.TruncateAt.END)
-                                .build()
+                        var ci = start
+                        var x = 0f
+                        while (ci < end) {
+                            val cell = if (ci < r.size) r[ci] else OF_EMPTY_CELL
+                            var span = 1
+                            val ms = mspan[ri * 1000 + ci]
+                            if (ms != null) span = min(ms, end - ci)
+                            var w = 0f
+                            for (q in 0 until span) w += wd[ci + q]
+                            val lay = xlLayout(cell, (w - 8f).toInt().coerceAtLeast(10))
                             lays.add(lay)
+                            xs.add(x)
+                            ws.add(w)
+                            fl.add(xlFill(cell))
                             rowH = max(rowH, lay.height + 6f)
+                            x += w
+                            ci += span
                         }
                         if (pg.y + rowH > pg.bottom && !pg.fresh()) pg.newPage()
                         val c = pg.cv ?: continue
-                        var x = pg.mx
-                        val line = Paint(Paint.ANTI_ALIAS_FLAG)
-                        line.style = Paint.Style.STROKE
-                        line.strokeWidth = 0.5f
-                        line.color = Color.rgb(150, 150, 150)
-                        for ((i, ci) in (start until end).withIndex()) {
-                            c.drawRect(x, pg.y, x + wd[ci], pg.y + rowH, line)
+                        for (i in lays.indices) {
+                            val l0 = pg.mx + xs[i]
+                            if (fl[i] != 0) {
+                                fillPaint.color = fl[i]
+                                c.drawRect(l0, pg.y, l0 + ws[i], pg.y + rowH, fillPaint)
+                            }
+                            c.drawRect(l0, pg.y, l0 + ws[i], pg.y + rowH, line)
                             c.save()
-                            c.clipRect(x + 3f, pg.y + 2f, x + wd[ci] - 3f, pg.y + rowH - 2f)
-                            c.translate(x + 4f, pg.y + 3f)
+                            c.clipRect(l0 + 3f, pg.y + 2f, l0 + ws[i] - 3f, pg.y + rowH - 2f)
+                            c.translate(l0 + 4f, pg.y + 3f)
                             lays[i].draw(c)
                             c.restore()
-                            x += wd[ci]
                         }
                         pg.y += rowH
                     }
@@ -1072,6 +1322,7 @@ object OfficeKit {
     const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     val MIMES = arrayOf("*/*")
+    private const val OLD_MAX = 60L * 1024L * 1024L
 
     fun open(ctx: Context, uri: Uri) {
         val i = Intent(ctx, OfficeActivity::class.java)
@@ -1080,35 +1331,69 @@ object OfficeKit {
         ctx.startActivity(i)
     }
 
-    // Reads the file, builds a PDF in outPdf. kind: 1 Word, 2 Excel. error: legacy, unsupported, toobig, broken.
+    // office_legacy_v1: old files (.doc, .xls) and locked files are told apart here
+    private fun readCapped(ins: InputStream): ByteArray {
+        val bo = ByteArrayOutputStream()
+        val buf = ByteArray(65536)
+        var total = 0L
+        while (true) {
+            val n = ins.read(buf)
+            if (n <= 0) break
+            total += n
+            if (total > OLD_MAX) throw IllegalStateException("toobig")
+            bo.write(buf, 0, n)
+        }
+        return bo.toByteArray()
+    }
+
+    // Reads the file, builds a PDF in outPdf. kind: 1 Word, 2 Excel, 3 PDF, 4 old Word, 5 old Excel.
+    // error: locked, unsupported, toobig, broken.
     fun load(ctx: Context, uri: Uri, outPdf: File): OfResult {
         try {
             val ins = ctx.contentResolver.openInputStream(uri) ?: return OfResult(false, 0, "broken")
             val bis = BufferedInputStream(ins)
             var files: Map<String, ByteArray> = emptyMap()
+            var old: ByteArray? = null
             try {
                 bis.mark(16)
                 val h = ByteArray(8)
                 val n = bis.read(h)
                 bis.reset()
                 if (n >= 4 && (h[0].toInt() and 255) == 0xD0 && (h[1].toInt() and 255) == 0xCF && (h[2].toInt() and 255) == 0x11 && (h[3].toInt() and 255) == 0xE0) {
-                    return OfResult(false, 0, "legacy")
-                }
-                // office_pdf_open: a PDF is shown as it is
-                if (n >= 4 && h[0] == '%'.code.toByte() && h[1] == 'P'.code.toByte() && h[2] == 'D'.code.toByte() && h[3] == 'F'.code.toByte()) {
+                    old = readCapped(bis)
+                } else if (n >= 4 && h[0] == '%'.code.toByte() && h[1] == 'P'.code.toByte() && h[2] == 'D'.code.toByte() && h[3] == 'F'.code.toByte()) {
+                    // office_pdf_open: a PDF is shown as it is
                     FileOutputStream(outPdf).use { bis.copyTo(it) }
                     outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
                     return OfResult(true, 3, "")
-                }
-                if (n < 4 || h[0] != 'P'.code.toByte() || h[1] != 'K'.code.toByte()) {
+                } else if (n < 4 || h[0] != 'P'.code.toByte() || h[1] != 'K'.code.toByte()) {
                     return OfResult(false, 0, "unsupported")
+                } else {
+                    files = OfZip.readAll(bis) { it.startsWith("word/") || it.startsWith("xl/") }
                 }
-                files = OfZip.readAll(bis) { it.startsWith("word/") || it.startsWith("xl/") }
             } finally {
                 try {
                     bis.close()
                 } catch (e: Exception) {
                 }
+            }
+            val oldBytes = old
+            if (oldBytes != null) {
+                val r = OfOld.load(oldBytes)
+                val od = r.doc
+                val ob = r.book
+                if (od != null) {
+                    if (!OfPdf.docToPdf(od, outPdf, true)) return OfResult(false, 4, "broken")
+                    val saveF = File(ctx.cacheDir, "office_save.pdf")
+                    if (!OfPdf.docToPdf(od, saveF, false)) outPdf.copyTo(saveF, true)
+                    return OfResult(true, 4, "")
+                }
+                if (ob != null) {
+                    if (!OfPdf.bookToPdf(ob, outPdf)) return OfResult(false, 5, "broken")
+                    outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
+                    return OfResult(true, 5, "")
+                }
+                return OfResult(false, 0, if (r.error.isEmpty()) "broken" else r.error)
             }
             if (files.containsKey("word/document.xml")) {
                 val doc = OfDocx.parse(files)
