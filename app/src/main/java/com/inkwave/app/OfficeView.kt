@@ -108,6 +108,7 @@ class OfficeActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
+                if (ok) InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
                 Toast.makeText(
                     this,
                     if (ok) tr("Saved ✓", "Сохранено ✓") else tr("Could not save", "Не получилось сохранить"),

@@ -33,14 +33,17 @@ class DriveAutoBackupWorker(context: Context, params: WorkerParameters) : Corout
             // A background worker cannot show Google's consent UI. The user must grant access in the Drive screen first.
             if (auth.hasResolution() || auth.accessToken.isNullOrBlank()) {
                 recordStatus("failed", "Google Drive permission needs to be granted again. Open InkWave's Drive backup screen.")
+                InkNotify.event(applicationContext, "errors", tr("Backup needs permission", "Копии нужно разрешение"), tr("Open the Drive backup screen and allow access again.", "Откройте экран копии на Диске и снова разрешите доступ."))
                 return Result.failure()
             }
             BackupArchive.export(applicationContext, Uri.fromFile(archive))
             upload(auth.accessToken!!, archive)
             recordStatus("success", "Automatic backup uploaded.")
+            InkNotify.event(applicationContext, "backup", tr("Backup finished", "Копия готова"), tr("Your daily backup was uploaded to Google Drive.", "Ежедневная копия загружена на Google Диск."))
             Result.success()
         } catch (e: Exception) {
             recordStatus("failed", e.message ?: e.javaClass.simpleName)
+            if (runAttemptCount == 0) InkNotify.event(applicationContext, "errors", tr("Backup problem", "Проблема с копией"), e.message ?: e.javaClass.simpleName)
             Result.retry()
         } finally {
             archive.delete()

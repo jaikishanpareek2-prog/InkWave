@@ -996,6 +996,7 @@ class ToolActivity : Activity() {
                 if (!ok) {
                     toast(tr("Could not save", "Не получилось сохранить"))
                 } else {
+                    InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
                     AlertDialog.Builder(this)
                         .setMessage(tr("Your PDF is saved ✓", "PDF сохранён ✓"))
                         .setPositiveButton(tr("Open", "Открыть")) { _, _ ->

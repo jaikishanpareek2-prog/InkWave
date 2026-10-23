@@ -201,6 +201,8 @@ class BackupRestoreActivity : Activity() {
                 "ERROR: " + (e.message ?: e.javaClass.simpleName)
             }
             runOnUiThread { dialog.dismiss(); toast2(result) }
+            if (result.startsWith("ERROR: ")) InkNotify.event(this@BackupRestoreActivity, "errors", tr("Backup problem", "Проблема с копией"), result.take(160))
+            else InkNotify.event(this@BackupRestoreActivity, "backup", tr("Backup finished", "Копия готова"), result.take(160))
         }.start()
     }
 

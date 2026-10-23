@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 
 object NotificationPrefs {
@@ -55,9 +56,20 @@ object InkNotificationChannels {
 }
 
 class NotificationSettingsActivity : ComponentActivity() {
+    private val askNotifPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+
+    private fun askPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !InkNotify.hasPermission(this)) {
+            askNotifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         InkNotificationChannels.ensure(this)
+        if (NotificationPrefs.master(this)) askPermission()
         setContent {
             val ctx = LocalContext.current
             var master by remember { mutableStateOf(NotificationPrefs.master(ctx)) }
@@ -74,12 +86,12 @@ class NotificationSettingsActivity : ComponentActivity() {
                     InkGroup {
                         InkRow(RowPos.FIRST, tr("Your notification controls", "Управление уведомлениями"), tr("Choose which InkWave updates you receive. These switches control app categories; Android settings control permission, sound and lock-screen presentation.", "Выберите, какие уведомления InkWave получать. Переключатели управляют категориями приложения; настройки Android управляют разрешениями, звуком и экраном блокировки."), icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
                     }
-                    ToggleCard(tr("Allow notifications", "Разрешить уведомления"), tr("Master switch for all InkWave notifications. Turn this off to silence every category below.", "Главный переключатель всех уведомлений InkWave. Отключите его, чтобы выключить все категории ниже."), master) { master = !master; NotificationPrefs.setMaster(ctx, master) }
-                    ToggleCard(tr("Scan completed", "Сканирование завершено"), tr("Notify when a scan is ready", "Уведомлять, когда скан готов"), scan) { scan = !scan; NotificationPrefs.set(ctx, "scan", scan) }
-                    ToggleCard(tr("PDF export", "Экспорт PDF"), tr("Notify when a PDF finishes exporting", "Уведомлять после завершения экспорта PDF"), pdf) { pdf = !pdf; NotificationPrefs.set(ctx, "pdf", pdf) }
-                    ToggleCard(tr("OCR completed", "OCR завершён"), tr("Notify when text recognition finishes", "Уведомлять после завершения распознавания текста"), ocr) { ocr = !ocr; NotificationPrefs.set(ctx, "ocr", ocr) }
-                    ToggleCard(tr("Backup completed", "Резервная копия завершена"), tr("Notify after local or cloud backup work", "Уведомлять после локального или облачного копирования"), backup) { backup = !backup; NotificationPrefs.set(ctx, "backup", backup) }
-                    ToggleCard(tr("Errors", "Ошибки"), tr("Notify when a background operation fails", "Уведомлять о сбоях фоновых операций"), errors) { errors = !errors; NotificationPrefs.set(ctx, "errors", errors) }
+                    ToggleCard(tr("Allow notifications", "Разрешить уведомления"), tr("Master switch for all InkWave notifications. Turn this off to silence every category below.", "Главный переключатель всех уведомлений InkWave. Отключите его, чтобы выключить все категории ниже."), master) { master = !master; NotificationPrefs.setMaster(ctx, master); if (master) askPermission() }
+                    ToggleCard(tr("Scan completed", "Сканирование завершено"), tr("Notify when a scan is ready", "Уведомлять, когда скан готов"), scan, master) { scan = !scan; NotificationPrefs.set(ctx, "scan", scan) }
+                    ToggleCard(tr("PDF export", "Экспорт PDF"), tr("Notify when a PDF finishes exporting", "Уведомлять после завершения экспорта PDF"), pdf, master) { pdf = !pdf; NotificationPrefs.set(ctx, "pdf", pdf) }
+                    ToggleCard(tr("OCR completed", "OCR завершён"), tr("Notify when text recognition finishes", "Уведомлять после завершения распознавания текста"), ocr, master) { ocr = !ocr; NotificationPrefs.set(ctx, "ocr", ocr) }
+                    ToggleCard(tr("Backup completed", "Резервная копия завершена"), tr("Notify after local or cloud backup work", "Уведомлять после локального или облачного копирования"), backup, master) { backup = !backup; NotificationPrefs.set(ctx, "backup", backup) }
+                    ToggleCard(tr("Errors", "Ошибки"), tr("Notify when a background operation fails", "Уведомлять о сбоях фоновых операций"), errors, master) { errors = !errors; NotificationPrefs.set(ctx, "errors", errors) }
                     InkRow(RowPos.LAST, tr("Android notification settings", "Настройки уведомлений Android"), tr("Control permission, sound and lock-screen behavior", "Управляйте разрешениями, звуком и экраном блокировки"), modifier = Modifier.inkClick { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply { putExtra(Settings.EXTRA_APP_PACKAGE, packageName) }) }, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
                 }
             }
@@ -95,7 +107,7 @@ class NotificationSettingsActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun ToggleCard(title: String, sub: String, checked: Boolean, onClick: () -> Unit) {
+@Composable private fun ToggleCard(title: String, sub: String, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { androidx.compose.material3.Switch(checked = checked, onCheckedChange = { onClick() }) })
+    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.inkClick(onClick = onClick) else Modifier), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { androidx.compose.material3.Switch(checked = checked, enabled = enabled, onCheckedChange = { onClick() }) })
 }

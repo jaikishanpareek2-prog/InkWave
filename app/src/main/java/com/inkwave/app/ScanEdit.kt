@@ -460,6 +460,7 @@ class ScanEditActivity : Activity() {
                 } else {
                     ocrLang = lang
                     ocrText = txt
+                    InkNotify.event(this, "ocr", tr("Text recognized", "Текст распознан"), tr("OCR finished. Check the text before you use it.", "Распознавание завершено. Проверьте текст перед использованием."))
                     showOcrDialog()
                 }
             }
@@ -787,6 +788,7 @@ class ScanEditActivity : Activity() {
                 if (!ok) {
                     toast(tr("Could not save the scan", "Не получилось сохранить скан"))
                 } else {
+                    InkNotify.event(this, "scan", tr("Scan saved", "Скан сохранён"), tr("Your scan is ready in My scans.", "Ваш скан готов в разделе «Мои сканы»."))
                     AlertDialog.Builder(this)
                         .setMessage(tr("Your scan is saved ✓", "Скан сохранён ✓"))
                         .setPositiveButton(tr("My scans", "Мои сканы")) { _, _ ->

@@ -125,6 +125,10 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     private var sessionUnlocked = false
     private var launchingLock = false
 
+    companion object {
+        @Volatile var inForeground = false
+    }
+
     override fun onCreate() { super.onCreate(); registerActivityLifecycleCallbacks(this) }
     fun unlockSession() { sessionUnlocked = true; launchingLock = false }
 
@@ -140,11 +144,12 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     override fun onActivityStarted(activity: Activity) {
         if (startedActivities == 0) launchingLock = false
         startedActivities++
+        inForeground = true
     }
 
     override fun onActivityStopped(activity: Activity) {
         startedActivities = (startedActivities - 1).coerceAtLeast(0)
-        if (startedActivities == 0) { sessionUnlocked = false; launchingLock = false }
+        if (startedActivities == 0) { sessionUnlocked = false; launchingLock = false; inForeground = false }
     }
 
     override fun onActivityCreated(activity: Activity, state: Bundle?) {}

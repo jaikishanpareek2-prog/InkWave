@@ -214,6 +214,7 @@ class DriveBackupActivity : ComponentActivity() {
                             BackupArchive.export(this, Uri.fromFile(archive))
                             upload(token, archive)
                         } finally { archive.delete() }
+                        InkNotify.event(this, "backup", tr("Backup finished", "Копия готова"), tr("Your backup was uploaded to Google Drive.", "Копия загружена на Google Диск."))
                         runOnUiThread { showStatus(tr("Backup uploaded to your Google Drive.", "Резервная копия сохранена на Google Диск.")) }
                     }
                     Action.RESTORE -> {
@@ -222,6 +223,7 @@ class DriveBackupActivity : ComponentActivity() {
                         try {
                             download(token, remote.first, archive)
                             val result = BackupArchive.restore(this, Uri.fromFile(archive))
+                            InkNotify.event(this, "backup", tr("Restore finished", "Восстановление завершено"), tr("Your Drive backup was restored.", "Копия с Google Диска восстановлена."))
                             runOnUiThread {
                                 showStatus(tr("Restore complete. Imported ", "Восстановление завершено. Добавлено ") +
                                     result.importedDocuments + tr(" documents; skipped ", " документов; пропущено ") +
@@ -232,6 +234,7 @@ class DriveBackupActivity : ComponentActivity() {
                     Action.ENABLE_AUTO -> Unit
                 }
             } catch (e: Exception) {
+                InkNotify.event(this, "errors", tr("Drive problem", "Проблема с Диском"), e.message ?: e.javaClass.simpleName)
                 runOnUiThread { showStatus(tr("Drive operation failed: ", "Ошибка Google Диска: ") + (e.message ?: e.javaClass.simpleName)) }
             }
         }.start()
