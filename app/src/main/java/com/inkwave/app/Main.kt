@@ -99,7 +99,7 @@ val TOOLS = listOf(
 
 val SECTIONS = listOf(
     Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3)),
-    Triple("Convert", "Конвертировать", listOf(4, 5)),
+    Triple("Convert", "Конвертировать", listOf(4, 5, 14)),
     Triple("Edit", "Редактировать", listOf(6, 7, 8, 12)),
     Triple("Protect", "Защита", listOf(9, 10, 11)),
     Triple("Print", "Печать", listOf(13))
