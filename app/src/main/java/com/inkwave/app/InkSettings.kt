@@ -132,11 +132,12 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val c = Ink.colors
     val m = Ink.motion
     val t = tabTint(hue, c.dark)
+    val phase = LocalShapeClock.current
     var shown by remember { mutableStateOf(!m.animated) }
     LaunchedEffect(Unit) { shown = true }
     val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "blob")
-    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawBlob(variant, t.blob, k) }.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Box(Modifier.size(48.dp).background(t.badge, CookieShape(7 + variant % 3, 0.07f)), contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
+    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawExpressiveTile(variant, t.blob, k, phase.value) }.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.size(48.dp).drawBehind { drawExpressiveBadge(variant, t.badge, phase.value) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
         Spacer(Modifier.height(14.dp))
         Column { InkText(title, size = 20, weight = FontWeight.Medium, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
     }
@@ -210,7 +211,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                         3 -> AboutPage(version)
                         4 -> ScannerPage()
                         5 -> PrinterPage()
-                        else -> {
+                        else -> ShapeClockHost {
                             Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
                                 HubRow {

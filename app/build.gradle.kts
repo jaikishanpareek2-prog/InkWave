@@ -73,6 +73,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.graphics:graphics-shapes:1.0.1")
     implementation(mapOf("name" to "tess", "ext" to "aar"))
     implementation(mapOf("name" to "pdfbox", "ext" to "aar"))
     implementation(files("libs/bcprov-jdk15to18-1.72.jar"))

@@ -57,7 +57,8 @@ data class ThemeConfig(
     val iconShape: IconShape = IconShape.COOKIE,
     val heroShape: HeroShape = HeroShape.AUTO,
     val compact: Boolean = false,
-    val font: String = "nunito"
+    val font: String = "nunito",
+    val shapesMove: Boolean = true
 )
 
 class Accent(
@@ -350,7 +351,8 @@ object ThemeStore {
             iconShape = enumOr(p.getString("iconShape", null), d.iconShape),
             heroShape = enumOr(p.getString("heroShape", null), d.heroShape),
             compact = p.getBoolean("compact", d.compact),
-            font = p.getString("font", d.font) ?: d.font
+            font = p.getString("font", d.font) ?: d.font,
+            shapesMove = p.getBoolean("shapesMove", d.shapesMove)
         )
     }
 
@@ -373,6 +375,7 @@ object ThemeStore {
             .putString("heroShape", c.heroShape.name)
             .putBoolean("compact", c.compact)
             .putString("font", c.font)
+            .putBoolean("shapesMove", c.shapesMove)
             .apply()
     }
 }

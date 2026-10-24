@@ -527,6 +527,11 @@ fun StudioScreen(
                                 cfg.bgFx, { onChange(cfg.copy(bgFx = it)) }
                             ) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
                             InkToggleRow(
+                                RowPos.MIDDLE, tr("Moving shapes", "Движущиеся фигуры"),
+                                tr("Settings tiles turn and change form slowly. Needs Full motion.", "Плитки настроек медленно вращаются и меняют форму. Нужны полные анимации."),
+                                cfg.shapesMove, { onChange(cfg.copy(shapesMove = it)) }
+                            ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                            InkToggleRow(
                                 RowPos.MIDDLE, tr("Compact mode", "Компактный режим"),
                                 tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"),
                                 cfg.compact, { onChange(cfg.copy(compact = it)) }
