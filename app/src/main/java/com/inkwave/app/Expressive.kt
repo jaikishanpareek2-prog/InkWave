@@ -21,6 +21,8 @@ import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 // Material 3 Expressive shapes for the Settings tiles.
 // Real rounded polygons and morphs (Google graphics-shapes, Apache 2.0). The shapes turn and change form slowly.
@@ -114,4 +116,54 @@ internal fun DrawScope.drawExpressiveBadge(variant: Int, color: Color, phase: Fl
         size.width / 2f, size.height / 2f, size.minDimension / 2f * 0.98f,
         -360f * phase, color
     )
+}
+
+// ---------- Crisp tile shapes: one clean Material shape per tile, cached once, no slime ----------
+
+private class Crisp(val poly: RoundedPolygon, val swing: Boolean, val scale: Float) {
+    val path by lazy { Morph(poly, poly).toPath(0f).asComposePath() }
+}
+
+private object ExCrisp {
+    val arch = RoundedPolygon(
+        floatArrayOf(-0.6f, -0.8f, 0.6f, -0.8f, 0.6f, 0.8f, -0.6f, 0.8f),
+        perVertexRounding = listOf(CornerRounding(0.6f), CornerRounding(0.6f), CornerRounding(0.12f), CornerRounding(0.12f))
+    )
+    val list: List<Crisp> by lazy {
+        listOf(
+            Crisp(RoundedPolygon.star(8, innerRadius = 0.6f, rounding = CornerRounding(0.45f)), false, 1f),
+            Crisp(ExShapes.sunny, false, 1f),
+            Crisp(ExShapes.clover4, false, 1f),
+            Crisp(arch, true, 1.2f),
+            Crisp(RoundedPolygon.star(5, innerRadius = 0.78f, rounding = CornerRounding(0.65f)), true, 1f),
+            Crisp(RoundedPolygon.star(12, innerRadius = 0.75f, rounding = CornerRounding(0.28f)), false, 1f),
+            Crisp(ExShapes.cookie9, false, 1f),
+            Crisp(RoundedPolygon(6, rounding = CornerRounding(0.12f)), true, 1f),
+            Crisp(ExShapes.cookie7, false, 1f)
+        )
+    }
+}
+
+private fun DrawScope.drawCrisp(cr: Crisp, cx: Float, cy: Float, r: Float, degrees: Float, color: Color) {
+    withTransform({
+        translate(cx, cy)
+        rotate(degrees, Offset.Zero)
+        scale(r * cr.scale, r * cr.scale, Offset.Zero)
+    }) {
+        drawPath(cr.path, color)
+    }
+}
+
+// Shape in the lower right corner of a tile, cropped by the tile edge. k is the entrance scale (0.55 to 1).
+// Round shapes turn slowly, the arch, puffy and gem sway gently. Both stop when Moving shapes is off.
+internal fun DrawScope.drawCrispTile(variant: Int, color: Color, k: Float, phase: Float) {
+    val cr = ExCrisp.list[variant % ExCrisp.list.size]
+    val deg = if (cr.swing) 12f * sin(2f * PI.toFloat() * phase * 5f) else 360f * phase * (if (variant % 2 == 0) 1f else -1f)
+    drawCrisp(cr, size.width * 0.9f, size.height * 0.88f, min(size.width, size.height) * 0.46f * k, deg, color)
+}
+
+// The same shape, small and upright, behind the icon.
+internal fun DrawScope.drawCrispBadge(variant: Int, color: Color) {
+    val cr = ExCrisp.list[variant % ExCrisp.list.size]
+    drawCrisp(cr, size.width / 2f, size.height / 2f, size.minDimension / 2f * 0.98f, 0f, color)
 }

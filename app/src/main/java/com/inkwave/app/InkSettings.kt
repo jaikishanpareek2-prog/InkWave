@@ -136,8 +136,8 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     var shown by remember { mutableStateOf(!m.animated) }
     LaunchedEffect(Unit) { shown = true }
     val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "blob")
-    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawExpressiveTile(variant, t.blob, k, phase.value) }.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Box(Modifier.size(48.dp).drawBehind { drawExpressiveBadge(variant, t.badge, phase.value) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
+    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.size(48.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
         Spacer(Modifier.height(14.dp))
         Column { InkText(title, size = 20, weight = FontWeight.Medium, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
     }
@@ -222,17 +222,17 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                                     }
                                 }
                             }
-                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 0, Modifier.fillMaxWidth(), 120.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
+                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 4, Modifier.fillMaxWidth(), 120.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
                             Entrance(3) {
                                 HubRow {
-                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 1, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
-                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), 15f, 2, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
+                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 5, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
+                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), 15f, 6, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
                                 }
                             }
                             Entrance(4) {
                                 HubRow {
-                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 3, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
-                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 0, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
+                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
+                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 8, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
                                 }
                             }
                         }
