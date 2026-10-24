@@ -412,11 +412,21 @@ class MainActivity : ComponentActivity() {
 
     private var filterSec = -1
     private lateinit var chipRow: LinearLayout
+    private var shownSig = 0
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Mx.attach(applicationContext)
+        shownSig = Mx.signature()
         window.statusBarColor = Mx.BG
         window.navigationBarColor = Mx.BG
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Mx.BG))
+        try {
+            val ic = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            ic.isAppearanceLightStatusBars = !Mx.isDark
+            ic.isAppearanceLightNavigationBars = !Mx.isDark
+        } catch (_: Exception) {
+        }
         PDFBoxResourceLoader.init(applicationContext)
         val sv = ScrollView(this)
         sv.setBackgroundColor(Mx.BG)
@@ -471,7 +481,7 @@ class MainActivity : ComponentActivity() {
         val et = EditText(this)
         et.background = null
         et.hint = tr("Search " + TOOLS.size + " tools", "Поиск среди " + TOOLS.size + " инструментов")
-        et.setHintTextColor(Color.argb(170, 202, 196, 208))
+        et.setHintTextColor(Color.argb(170, Color.red(Mx.SUBTLE), Color.green(Mx.SUBTLE), Color.blue(Mx.SUBTLE)))
         et.setTextColor(Mx.TEXT)
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         et.setSingleLine(true)
@@ -678,6 +688,12 @@ class MainActivity : ComponentActivity() {
         } else {
             Toast.makeText(this, tr("Coming soon 🌊", "Скоро будет 🌊"), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Mx.invalidate()
+        if (Mx.signature() != shownSig) recreate()
     }
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {

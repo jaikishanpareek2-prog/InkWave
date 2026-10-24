@@ -41,7 +41,7 @@ enum class MotionMode { FULL, REDUCED, OFF }
 enum class PerfMode { QUALITY, BALANCED, PERFORMANCE, BATTERY }
 
 data class ThemeConfig(
-    val mode: ThemeMode = ThemeMode.DARK,
+    val mode: ThemeMode = ThemeMode.SYSTEM,
     val accent: String = "ink_blue",
     val shape: ShapeStyle = ShapeStyle.EXPRESSIVE,
     val motion: MotionMode = MotionMode.FULL,
@@ -377,6 +377,7 @@ object ThemeStore {
             .putString("font", c.font)
             .putBoolean("shapesMove", c.shapesMove)
             .apply()
+        Mx.invalidate()
     }
 }
 

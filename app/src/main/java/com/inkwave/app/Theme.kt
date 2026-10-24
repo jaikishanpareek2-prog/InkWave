@@ -22,20 +22,68 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 
 // InkWave look: Material 3 Expressive style (dark, rounded, scalloped "cookie" shapes).
 // Everything is drawn in code, no extra libraries.
 object Mx {
-    val BG = Color.BLACK
-    val SURFACE = Color.rgb(28, 27, 34)
-    val SURFACE_HI = Color.rgb(40, 38, 48)
-    val INDIGO_CARD = Color.rgb(27, 34, 96)
-    val PRIMARY = Color.rgb(197, 192, 255)
-    val PRIMARY_DEEP = Color.rgb(166, 156, 250)
-    val ON_PRIMARY = Color.rgb(42, 31, 143)
-    val TEXT = Color.rgb(230, 225, 233)
-    val SUBTLE = Color.rgb(202, 196, 208)
-    val OUTLINE = Color.argb(36, 255, 255, 255)
+    // Colors follow the saved InkWave theme and the phone's light or dark mode.
+    @Volatile private var appCtx: Context? = null
+    @Volatile private var cache: InkColors? = null
+    @Volatile private var cacheNight = false
+    @Volatile private var cacheVer = -1
+    @Volatile private var ver = 0
+    private val fallback: InkColors by lazy { buildInkColors(ThemeConfig(), true, false, null) }
+
+    fun attach(ctx: Context) {
+        appCtx = ctx.applicationContext
+        cache = null
+    }
+
+    fun invalidate() {
+        ver++
+        cache = null
+    }
+
+    private fun night(c: Context): Boolean =
+        (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    private fun cur(): InkColors {
+        val ctx = appCtx ?: return fallback
+        val n = night(ctx)
+        val c = cache
+        if (c != null && cacheNight == n && cacheVer == ver) return c
+        val cfg = ThemeStore.load(ctx)
+        val dark = when (cfg.mode) {
+            ThemeMode.SYSTEM -> n
+            ThemeMode.LIGHT -> false
+            else -> true
+        }
+        val built = buildInkColors(cfg, dark, cfg.mode == ThemeMode.OLED, ctx)
+        cache = built
+        cacheNight = n
+        cacheVer = ver
+        return built
+    }
+
+    val isDark: Boolean get() = cur().dark
+    fun signature(): Int {
+        val c = cur()
+        return c.bg.toArgb() * 31 + c.primary.toArgb() + (if (c.dark) 1 else 0)
+    }
+
+    val BG: Int get() = cur().bg.toArgb()
+    val SURFACE: Int get() = cur().surface2.toArgb()
+    val SURFACE_HI: Int get() = cur().surface3.toArgb()
+    val INDIGO_CARD: Int get() = cur().primaryContainer.toArgb()
+    val PRIMARY: Int get() = cur().primary.toArgb()
+    val ON_PRIMARY: Int get() = cur().onPrimary.toArgb()
+    val PRIMARY_DEEP: Int get() = ColorUtils.blendARGB(PRIMARY, ON_PRIMARY, 0.18f)
+    val TEXT: Int get() = cur().text.toArgb()
+    val SUBTLE: Int get() = cur().subtle.toArgb()
+    val OUTLINE: Int get() = cur().outline.toArgb()
     private val TONES = intArrayOf(
         Color.rgb(197, 192, 255),
         Color.rgb(255, 188, 172),
@@ -45,7 +93,16 @@ object Mx {
         Color.rgb(240, 180, 235)
     )
 
-    fun tone(i: Int): Int = TONES[((i % TONES.size) + TONES.size) % TONES.size]
+    fun tone(i: Int): Int {
+        val t = TONES[((i % TONES.size) + TONES.size) % TONES.size]
+        if (isDark) return t
+        // light mode: deeper tones so white pictures stay readable
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(t, hsl)
+        hsl[1] = hsl[1].coerceAtLeast(0.50f)
+        hsl[2] = 0.42f
+        return ColorUtils.HSLToColor(hsl)
+    }
 
     fun dp(c: Context, v: Int): Int = (v * c.resources.displayMetrics.density).toInt()
 
@@ -281,7 +338,7 @@ class ScanHero(context: Context) : View(context) {
         c.drawText(title, left, 46f * dp, tp)
         tp.typeface = Typeface.DEFAULT
         tp.textSize = 14f * dp
-        tp.color = Color.argb(215, 42, 31, 143)
+        tp.color = Color.argb(215, Color.red(Mx.ON_PRIMARY), Color.green(Mx.ON_PRIMARY), Color.blue(Mx.ON_PRIMARY))
         val sub = TextUtils.ellipsize(tr("Camera, crop, filters", "Камера, рамка, фильтры"), tp, maxW, TextUtils.TruncateAt.END).toString()
         c.drawText(sub, left, 70f * dp, tp)
 

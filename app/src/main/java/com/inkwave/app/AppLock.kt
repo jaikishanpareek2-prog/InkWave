@@ -129,7 +129,21 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
         @Volatile var inForeground = false
     }
 
-    override fun onCreate() { super.onCreate(); registerActivityLifecycleCallbacks(this) }
+    override fun onCreate() {
+        super.onCreate()
+        // one time: a saved Dark was most likely only the old default, so start from System
+        try {
+            val tp = getSharedPreferences("inkwave_theme", Context.MODE_PRIVATE)
+            if (!tp.getBoolean("sysMode1", false)) {
+                val e = tp.edit()
+                if (tp.getString("mode", null) == "DARK") e.putString("mode", "SYSTEM")
+                e.putBoolean("sysMode1", true).apply()
+            }
+        } catch (_: Exception) {
+        }
+        Mx.attach(this)
+        registerActivityLifecycleCallbacks(this)
+    }
     fun unlockSession() { sessionUnlocked = true; launchingLock = false }
 
     override fun onActivityResumed(activity: Activity) {
