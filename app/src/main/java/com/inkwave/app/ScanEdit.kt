@@ -1,26 +1,56 @@
 package com.inkwave.app
 
-import android.app.Activity
-import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -28,29 +58,41 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-class ScanEditActivity : Activity() {
+sealed class ScanDlg {
+    object Rename : ScanDlg()
+    object DelLast : ScanDlg()
+    object SignMenu : ScanDlg()
+    object SignPick : ScanDlg()
+    object SignNew : ScanDlg()
+    object Ocr : ScanDlg()
+    object Saved : ScanDlg()
+}
+
+class ScanEditActivity : ComponentActivity() {
     private val exec = Executors.newSingleThreadExecutor()
     private val ui = Handler(Looper.getMainLooper())
-    private var idx = 0
+    private var idx by mutableIntStateOf(0)
+    private var rev by mutableIntStateOf(0)
     private var token = 0
-    private var img: ImageView? = null
-    private var nameTv: TextView? = null
-    private var counter: TextView? = null
-    private var editLayer: LinearLayout? = null
-    private var cropLayer: LinearLayout? = null
-    private var cropView: CropView? = null
-    private val filterChips = ArrayList<TextView>()
-    private var busy: AlertDialog? = null
-    private var scanName = ""
+    private var scanName by mutableStateOf("")
+    private var shownBmp by mutableStateOf<Bitmap?>(null)
     private var lastBmp: Bitmap? = null
     private var pressing = false
-    private var undoBanner: TextView? = null
+    private var undoMsg by mutableStateOf<String?>(null)
     private var hideUndo: Runnable? = null
     private var lastDeleted: ScanPage? = null
     private var lastDelIdx = 0
-    private val dens get() = resources.displayMetrics.density
-
-    private fun d(v: Int): Int = (v * dens).toInt()
+    private var showCrop by mutableStateOf(false)
+    private var cropBmp by mutableStateOf<Bitmap?>(null)
+    private var cropCorners by mutableStateOf(floatArrayOf(0.04f, 0.04f, 0.96f, 0.04f, 0.96f, 0.96f, 0.04f, 0.96f))
+    private var cropView: CropView? = null
+    private var dlg by mutableStateOf<ScanDlg?>(null)
+    private var busyMsg by mutableStateOf<String?>(null)
+    private var ocrText by mutableStateOf("")
+    private var ocrLang by mutableStateOf("eng")
+    private var ocrBlock by mutableStateOf(false)
+    private var ocrSrc: Bitmap? = null
+    private var pendingSig: File? = null
 
     private fun toast(s: String) {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -64,226 +106,429 @@ class ScanEditActivity : Activity() {
             finish()
             return
         }
-        window.statusBarColor = Color.rgb(42, 27, 110)
-        window.navigationBarColor = INDIGO
         scanName = tr("Scan ", "Скан ") + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
-        val root = FrameLayout(this)
-        root.setBackgroundColor(INDIGO)
-
-        val el = LinearLayout(this)
-        el.orientation = LinearLayout.VERTICAL
-        editLayer = el
-
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(12), d(14), d(8))
-        top.setBackgroundColor(Color.rgb(42, 27, 110))
-        top.addView(roundBtn("‹") { finish() }, LinearLayout.LayoutParams(d(42), d(42)))
-        val nt = TextView(this)
-        nt.text = scanName + "  ✎"
-        nt.setTextColor(Color.WHITE)
-        nt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        nt.setPadding(d(12), 0, 0, 0)
-        nt.maxLines = 1
-        nt.setOnClickListener { rename() }
-        nameTv = nt
-        top.addView(nt, LinearLayout.LayoutParams(0, WRAP, 1f))
-        el.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val iv = ImageView(this)
-        iv.scaleType = ImageView.ScaleType.FIT_CENTER
-        iv.setBackgroundColor(Color.rgb(12, 11, 34))
-        iv.setPadding(d(10), d(10), d(10), d(10))
-        img = iv
-        val imgBox = FrameLayout(this)
-        imgBox.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
-        val del = roundBtn("🗑") { deletePage() }
-        imgBox.addView(del, FrameLayout.LayoutParams(d(42), d(42), Gravity.TOP or Gravity.START).also { it.setMargins(d(12), d(12), 0, 0) })
-        val ub = TextView(this)
-        ub.setTextColor(INDIGO)
-        ub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        ub.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        ub.gravity = Gravity.CENTER
-        ub.setPadding(d(16), d(10), d(16), d(10))
-        val ubg = GradientDrawable()
-        ubg.setColor(SAFFRON)
-        ubg.cornerRadius = d(14).toFloat()
-        ub.background = ubg
-        ub.visibility = View.GONE
-        ub.setOnClickListener { undoDelete() }
-        undoBanner = ub
-        val ubp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        ubp.bottomMargin = d(14)
-        imgBox.addView(ub, ubp)
-        el.addView(imgBox, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val nav = LinearLayout(this)
-        nav.orientation = LinearLayout.HORIZONTAL
-        nav.gravity = Gravity.CENTER
-        nav.setPadding(0, d(8), 0, d(6))
-        nav.addView(chip("◀") { go(-1) }, LinearLayout.LayoutParams(d(46), d(38)))
-        val ct = TextView(this)
-        ct.setTextColor(Color.WHITE)
-        ct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        ct.gravity = Gravity.CENTER
-        counter = ct
-        nav.addView(ct, LinearLayout.LayoutParams(d(64), WRAP))
-        nav.addView(chip("▶") { go(1) }, LinearLayout.LayoutParams(d(46), d(38)))
-        val cmp = chip(tr("Compare", "Сравнить")) {}
-        cmp.setOnTouchListener { _, e ->
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-                showOriginal(true)
-            } else if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                showOriginal(false)
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act)) {
+                InkSystemBars()
+                Screen()
             }
-            true
         }
-        val cl = LinearLayout.LayoutParams(WRAP, d(38))
-        cl.leftMargin = d(18)
-        nav.addView(cmp, cl)
-        el.addView(nav, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val hs = HorizontalScrollView(this)
-        hs.isHorizontalScrollBarEnabled = false
-        val fr = LinearLayout(this)
-        fr.orientation = LinearLayout.HORIZONTAL
-        fr.setPadding(d(10), d(4), d(10), d(4))
-        val fn = if (tr("a", "b") == "a") FILTERS_EN else FILTERS_RU
-        for (i in 0 until fn.size) {
-            val chip = TextView(this)
-            chip.text = fn[i]
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            chip.gravity = Gravity.CENTER
-            chip.setPadding(d(16), d(9), d(16), d(9))
-            chip.setOnClickListener { pickFilter(i) }
-            filterChips.add(chip)
-            val lp = LinearLayout.LayoutParams(WRAP, WRAP)
-            lp.rightMargin = d(8)
-            fr.addView(chip, lp)
-        }
-        hs.addView(fr)
-        el.addView(hs, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.VERTICAL
-        bar.setPadding(d(12), d(8), d(12), d(12))
-        bar.setBackgroundColor(Color.rgb(28, 25, 76))
-        val hs2 = HorizontalScrollView(this)
-        hs2.isHorizontalScrollBarEnabled = false
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        val names = arrayOf(tr("Retake", "Переснять"), tr("Left", "Влево"), tr("Right", "Вправо"), tr("Crop", "Рамка"), tr("+ Page", "+ Страница"), tr("Copy page", "Копия"), tr("◀ Move", "◀ Сдвинуть"), tr("Move ▶", "Сдвинуть ▶"), tr("Sign ✍", "Подпись ✍"), tr("Markup ✏", "Пометки ✏"), tr("Read text", "Читать текст"))
-        val acts = arrayOf<() -> Unit>({ retake() }, { rotate(-90) }, { rotate(90) }, { openCrop() }, { addPage() }, { duplicatePage() }, { movePage(-1) }, { movePage(1) }, { signMenu() }, { openMarkup() }, { readText() })
-        for (i in 0 until names.size) {
-            val lp = LinearLayout.LayoutParams(WRAP, d(40))
-            lp.rightMargin = d(8)
-            row.addView(chip(names[i], acts[i]), lp)
-        }
-        hs2.addView(row)
-        bar.addView(hs2, LinearLayout.LayoutParams(MATCH, WRAP))
-        val saveBtn = TextView(this)
-        saveBtn.text = tr("Save scan ✓", "Сохранить скан ✓")
-        saveBtn.setTextColor(INDIGO)
-        saveBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        saveBtn.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        saveBtn.gravity = Gravity.CENTER
-        val sg = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(CORAL, SAFFRON))
-        sg.cornerRadius = d(16).toFloat()
-        saveBtn.background = sg
-        saveBtn.setOnClickListener { save() }
-        val sp = LinearLayout.LayoutParams(MATCH, d(50))
-        sp.topMargin = d(10)
-        bar.addView(saveBtn, sp)
-        el.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(el, FrameLayout.LayoutParams(MATCH, MATCH))
-
-        val cr = LinearLayout(this)
-        cr.orientation = LinearLayout.VERTICAL
-        cr.setBackgroundColor(INDIGO)
-        cr.visibility = View.GONE
-        cropLayer = cr
-        val ctop = TextView(this)
-        ctop.text = tr("Drag the corners", "Перетащи углы")
-        ctop.setTextColor(Color.WHITE)
-        ctop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        ctop.gravity = Gravity.CENTER
-        ctop.setPadding(0, d(22), 0, d(12))
-        ctop.setBackgroundColor(Color.rgb(42, 27, 110))
-        cr.addView(ctop, LinearLayout.LayoutParams(MATCH, WRAP))
-        val cv = CropView(this)
-        cropView = cv
-        cr.addView(cv, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        val cb = LinearLayout(this)
-        cb.orientation = LinearLayout.HORIZONTAL
-        cb.gravity = Gravity.CENTER
-        cb.setPadding(d(12), d(10), d(12), d(14))
-        cb.setBackgroundColor(Color.rgb(28, 25, 76))
-        val cnames = arrayOf(tr("Cancel", "Отмена"), tr("Auto", "Авто"), tr("All", "Всё"), tr("Apply ✓", "Готово ✓"))
-        val cacts = arrayOf<() -> Unit>({ closeCrop() }, { cropAuto() }, { cropAll() }, { applyCrop() })
-        for (i in 0 until 4) {
-            val lp = LinearLayout.LayoutParams(0, d(44), 1f)
-            lp.setMargins(d(4), 0, d(4), 0)
-            cb.addView(chip(cnames[i], cacts[i]), lp)
-        }
-        cr.addView(cb, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(cr, FrameLayout.LayoutParams(MATCH, MATCH))
-        setContentView(root)
         updateCounter()
         render(true)
     }
 
-    private fun roundBtn(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(Color.WHITE)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-        t.gravity = Gravity.CENTER
-        val g = GradientDrawable()
-        g.shape = GradientDrawable.OVAL
-        g.setColor(Color.argb(90, 20, 18, 58))
-        t.background = g
-        t.setOnClickListener { f() }
-        return t
+    // ---------- screens ----------
+
+    @Composable
+    private fun Screen() {
+        val rv = rev
+        BackHandler(enabled = showCrop) { closeCrop() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Ink.colors.bg)
+                .systemBarsPadding()
+        ) {
+            if (showCrop) CropLayer() else EditLayer(rv)
+        }
+        Dialogs()
     }
 
-    private fun chip(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(Color.WHITE)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        t.gravity = Gravity.CENTER
-        t.setPadding(d(14), 0, d(14), 0)
-        val g = GradientDrawable()
-        g.setColor(Color.rgb(48, 43, 118))
-        g.cornerRadius = d(14).toFloat()
-        g.setStroke(d(1), Color.argb(50, 255, 255, 255))
-        t.background = g
-        t.setOnClickListener { f() }
-        return t
+    @Composable
+    private fun EditLayer(rv: Int) {
+        val pages = ScanSession.pages
+        val pg = pages.getOrNull(idx)
+        val total = pages.size
+        val fn = if (tr("a", "b") == "a") FILTERS_EN else FILTERS_RU
+        val toolNames = arrayOf(tr("Retake", "Переснять"), tr("Left", "Влево"), tr("Right", "Вправо"), tr("Crop", "Рамка"), tr("+ Page", "+ Страница"), tr("Copy page", "Копия"), tr("◀ Move", "◀ Сдвинуть"), tr("Move ▶", "Сдвинуть ▶"), tr("Sign ✍", "Подпись ✍"), tr("Markup ✏", "Пометки ✏"), tr("Read text", "Читать текст"))
+        val toolActs = arrayOf<() -> Unit>({ retake() }, { rotate(-90) }, { rotate(90) }, { openCrop() }, { addPage() }, { duplicatePage() }, { movePage(-1) }, { movePage(1) }, { signMenu() }, { openMarkup() }, { readText() })
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScRound(onClick = { finish() }) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
+                InkText(
+                    scanName + "  ✎",
+                    Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                        .scTap { dlg = ScanDlg.Rename },
+                    size = 16,
+                    color = Ink.colors.text,
+                    maxLines = 1
+                )
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .clip(Ink.shapes.card)
+                    .background(Ink.colors.surface2)
+            ) {
+                val bmp = shownBmp
+                if (bmp != null) {
+                    Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit)
+                }
+                ScRound(Modifier.align(Alignment.TopStart).padding(10.dp), tone = Ink.colors.bg, onClick = { deletePage() }) {
+                    ScTrash(Ink.colors.text)
+                }
+                val um = undoMsg
+                if (um != null) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp)
+                            .scTap { undoDelete() }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Ink.colors.bg)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        InkText(um + "   ·   " + tr("Tap to undo", "Нажми, чтобы отменить"), size = 14, color = Ink.colors.primary)
+                    }
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScChip("◀", Modifier.width(46.dp)) { go(-1) }
+                Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                    InkText((idx + 1).toString() + " / " + total, size = 14, color = Ink.colors.text)
+                }
+                ScChip("▶", Modifier.width(46.dp)) { go(1) }
+                Spacer(Modifier.width(18.dp))
+                ScPill(
+                    tr("Compare", "Сравнить"),
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures(onPress = {
+                            showOriginal(true)
+                            tryAwaitRelease()
+                            showOriginal(false)
+                        })
+                    }
+                )
+            }
+            LazyRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(fn.size) { i ->
+                    val on = pg != null && pg.filter == i
+                    ScChip((if (on) "\u2713 " else "") + fn[i], selected = on) { pickFilter(i) }
+                }
+            }
+            LazyRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(toolNames.size) { i ->
+                    ScChip(toolNames[i], Modifier.height(40.dp)) { toolActs[i]() }
+                }
+            }
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+                InkButton(tr("Save scan ✓", "Сохранить скан ✓"), { save() }, Modifier.fillMaxWidth().height(52.dp))
+            }
+        }
     }
+
+    @Composable
+    private fun CropLayer() {
+        val accent = Ink.colors.primary.toArgb()
+        val scrim = Ink.colors.bg.copy(alpha = 0.62f).toArgb()
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 18.dp, bottom = 10.dp),
+                contentAlignment = Alignment.Center
+            ) { InkText(tr("Drag the corners", "Перетащи углы"), size = 18, color = Ink.colors.text) }
+            AndroidView(
+                factory = { ctx -> CropView(ctx).also { cropView = it } },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                update = { v ->
+                    v.accent = accent
+                    v.scrim = scrim
+                    val nb = cropBmp
+                    if (v.bmp !== nb) v.bmp = nb
+                    val cc = cropCorners
+                    if (v.tag !== cc) {
+                        v.tag = cc
+                        v.corners = cc.copyOf()
+                    }
+                },
+                onRelease = { cropView = null }
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScChip(tr("Cancel", "Отмена"), Modifier.weight(1f), hpad = 6, height = 44) { closeCrop() }
+                ScChip(tr("Auto", "Авто"), Modifier.weight(1f), hpad = 6, height = 44) { cropAuto() }
+                ScChip(tr("All", "Всё"), Modifier.weight(1f), hpad = 6, height = 44) { cropAll() }
+                InkButton(tr("Apply ✓", "Готово ✓"), { applyCrop() }, Modifier.weight(1.2f))
+            }
+        }
+    }
+
+    // ---------- dialogs ----------
+
+    @Composable
+    private fun Dialogs() {
+        when (dlg) {
+            ScanDlg.Rename -> RenameDlg()
+            ScanDlg.DelLast -> DelLastDlg()
+            ScanDlg.SignMenu -> SignMenuDlg()
+            ScanDlg.SignPick -> SignPickDlg()
+            ScanDlg.SignNew -> SignNewDlg()
+            ScanDlg.Ocr -> OcrDlg()
+            ScanDlg.Saved -> SavedDlg()
+            null -> {
+            }
+        }
+        val bm = busyMsg
+        if (bm != null) BusyDlg(bm)
+    }
+
+    @Composable
+    private fun BusyDlg(msg: String) {
+        val beamBg = Ink.colors.bg.toArgb()
+        val beam = Ink.colors.primary.toArgb()
+        ScDialog(onDismiss = {}, cancelable = false) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                AndroidView(
+                    factory = { ctx -> ScanBeamView(ctx) },
+                    modifier = Modifier.size(150.dp, 190.dp),
+                    update = { v ->
+                        v.bgColor = beamBg
+                        v.beamColor = beam
+                    }
+                )
+                Spacer(Modifier.height(14.dp))
+                InkText(msg, size = 15, color = Ink.colors.text)
+            }
+        }
+    }
+
+    @Composable
+    private fun RenameDlg() {
+        var text by remember { mutableStateOf(scanName) }
+        ScDialog(
+            title = tr("Name of the scan", "Название скана"),
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn("OK", {
+                    val n = text.trim().replace("\n", " ")
+                    if (n.isNotEmpty()) scanName = n
+                    dlg = null
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            ScField(text, { text = it }, tr("Name of the scan", "Название скана"), Modifier.fillMaxWidth(), autoFocus = true)
+        }
+    }
+
+    @Composable
+    private fun DelLastDlg() {
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Delete", "Удалить"), {
+                    dlg = null
+                    ScanSession.pages.clear()
+                    finish()
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(tr("This is the last page. Delete it and close the scan?", "Это последняя страница. Удалить её и закрыть скан?"), size = 15, color = Ink.colors.text)
+        }
+    }
+
+    @Composable
+    private fun SignMenuDlg() {
+        ScDialog(
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column {
+                ScRow(tr("Add another signature", "Добавить ещё подпись")) { chooseSig() }
+                ScRow(tr("Remove signatures", "Убрать подписи"), danger = true) {
+                    page().sigs.clear()
+                    dlg = null
+                    render(false)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SignPickDlg() {
+        val files = remember(rev) { SigKit.list(this@ScanEditActivity) }
+        ScDialog(
+            title = tr("Choose a signature", "Выбери подпись"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ScChip(tr("+ New signature", "+ Новая подпись"), Modifier.fillMaxWidth(), tone = Ink.colors.bg) { dlg = ScanDlg.SignNew }
+                for (f in files) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(64.dp)
+                                .scTap {
+                                    dlg = null
+                                    startPlace(f)
+                                }
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFFAF8F0))
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val bm = SigKit.bitmap(f)
+                            if (bm != null) Image(bm.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        }
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .scTap {
+                                    f.delete()
+                                    if (SigKit.list(this@ScanEditActivity).isEmpty()) dlg = ScanDlg.SignNew
+                                    rev++
+                                },
+                            contentAlignment = Alignment.Center
+                        ) { InkText("✕", size = 18, color = Ink.colors.subtle) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SignNewDlg() {
+        val padRef = remember { arrayOfNulls<SignaturePad>(1) }
+        ScDialog(
+            title = tr("New signature", "Новая подпись"),
+            onDismiss = { dlg = null },
+            confirm = { ScTextBtn(tr("Save", "Сохранить"), { saveNewSig(padRef[0]) }) },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            Column {
+                InkText(tr("Sign with your finger inside the box.", "Распишись пальцем внутри рамки."), size = 13, color = Ink.colors.subtle)
+                Spacer(Modifier.height(8.dp))
+                AndroidView(
+                    factory = { ctx -> SignaturePad(ctx).also { padRef[0] = it } },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChip(tr("Blue", "Синий"), Modifier.weight(1f), tone = Ink.colors.bg) { padRef[0]?.ink = android.graphics.Color.rgb(20, 40, 130) }
+                    ScChip(tr("Black", "Чёрный"), Modifier.weight(1f), tone = Ink.colors.bg) { padRef[0]?.ink = android.graphics.Color.rgb(20, 20, 24) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChip(tr("Undo", "Отмена"), Modifier.weight(1f), tone = Ink.colors.bg) { padRef[0]?.undo() }
+                    ScChip(tr("Clear", "Стереть"), Modifier.weight(1f), tone = Ink.colors.bg) { padRef[0]?.clear() }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun OcrDlg() {
+        ScDialog(
+            title = tr("Text from the page", "Текст со страницы"),
+            onDismiss = { dlg = null },
+            confirm = {
+                Row {
+                    ScTextBtn(tr("Share", "Поделиться"), { shareOcr() })
+                    ScTextBtn(tr("Copy", "Копировать"), { copyOcr() })
+                }
+            },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ScChip("English", Modifier.weight(1f), selected = ocrLang == "eng", tone = Ink.colors.bg, hpad = 6) { runOcr("eng") }
+                    ScChip("Русский", Modifier.weight(1f), selected = ocrLang == "rus", tone = Ink.colors.bg, hpad = 6) { runOcr("rus") }
+                    ScChip(tr("Table", "Таблица"), Modifier.weight(1f), selected = ocrBlock, tone = Ink.colors.bg, hpad = 6) {
+                        ocrBlock = !ocrBlock
+                        runOcr(ocrLang)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    SelectionContainer {
+                        InkText(ocrNote() + ocrText, size = 14, color = Ink.colors.text)
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SavedDlg() {
+        ScDialog(
+            onDismiss = {},
+            cancelable = false,
+            confirm = {
+                ScTextBtn(tr("My scans", "Мои сканы"), {
+                    dlg = null
+                    ScanSession.reset()
+                    startActivity(Intent(this@ScanEditActivity, LibraryActivity::class.java))
+                    finish()
+                })
+            },
+            dismiss = {
+                ScTextBtn(tr("Close", "Закрыть"), {
+                    dlg = null
+                    ScanSession.reset()
+                    finish()
+                })
+            }
+        ) {
+            InkText(tr("Your scan is saved ✓", "Скан сохранён ✓"), size = 16, color = Ink.colors.text)
+        }
+    }
+
+    // ---------- page logic (same as before) ----------
 
     private fun updateCounter() {
-        counter?.text = (idx + 1).toString() + " / " + ScanSession.pages.size
+        rev++
     }
 
     private fun updateSelection() {
-        val f = page().filter
-        val fn = if (tr("a", "b") == "a") FILTERS_EN else FILTERS_RU
-        for (i in 0 until filterChips.size) {
-            val g = GradientDrawable()
-            g.cornerRadius = d(18).toFloat()
-            if (i == f) {
-                g.setColor(AQUA)
-                filterChips[i].setTextColor(INDIGO)
-                filterChips[i].text = "\u2713 " + fn[i]
-            } else {
-                g.setColor(Color.argb(60, 255, 255, 255))
-                filterChips[i].setTextColor(Color.WHITE)
-                filterChips[i].text = fn[i]
-            }
-            filterChips[i].background = g
-        }
+        rev++
     }
 
     private fun go(dir: Int) {
@@ -326,7 +571,7 @@ class ScanEditActivity : Activity() {
                     }
                     if (bmp != null) {
                         lastBmp = bmp
-                        if (!pressing) img?.setImageBitmap(bmp)
+                        if (!pressing) shownBmp = bmp
                     }
                     updateSelection()
                 }
@@ -342,25 +587,18 @@ class ScanEditActivity : Activity() {
             exec.execute {
                 val b = ScanImg.process(snap, 1500, false)
                 ui.post {
-                    if (pressing && b != null) img?.setImageBitmap(b)
+                    if (pressing && b != null) shownBmp = b
                 }
             }
         } else {
             val b = lastBmp
-            if (b != null) img?.setImageBitmap(b)
+            if (b != null) shownBmp = b
         }
     }
 
     private fun deletePage() {
         if (ScanSession.pages.size <= 1) {
-            AlertDialog.Builder(this)
-                .setMessage(tr("This is the last page. Delete it and close the scan?", "Это последняя страница. Удалить её и закрыть скан?"))
-                .setPositiveButton(tr("Delete", "Удалить")) { _, _ ->
-                    ScanSession.pages.clear()
-                    finish()
-                }
-                .setNegativeButton(tr("Cancel", "Отмена"), null)
-                .show()
+            dlg = ScanDlg.DelLast
             return
         }
         lastDeleted = ScanSession.pages.removeAt(idx)
@@ -372,12 +610,10 @@ class ScanEditActivity : Activity() {
     }
 
     private fun showUndo(msg: String) {
-        val ub = undoBanner ?: return
-        ub.text = msg + "   ·   " + tr("Tap to undo", "Нажми, чтобы отменить")
-        ub.visibility = View.VISIBLE
+        undoMsg = msg
         val old = hideUndo
         if (old != null) ui.removeCallbacks(old)
-        val r = Runnable { ub.visibility = View.GONE }
+        val r = Runnable { undoMsg = null }
         hideUndo = r
         ui.postDelayed(r, 6000L)
     }
@@ -385,7 +621,7 @@ class ScanEditActivity : Activity() {
     private fun hideUndoBanner() {
         val old = hideUndo
         if (old != null) ui.removeCallbacks(old)
-        undoBanner?.visibility = View.GONE
+        undoMsg = null
     }
 
     private fun undoDelete() {
@@ -417,21 +653,15 @@ class ScanEditActivity : Activity() {
         render(true)
     }
 
-    private var ocrSrc: Bitmap? = null
-    private var ocrText = ""
-    private var ocrLang = "eng"
-    private var ocrBlock = false
-    private var ocrDialog: AlertDialog? = null
-
     private fun readText() {
         val sn = page().snap()
         sn.sigs.clear()
         sn.marks.clear()
-        showBusy(tr("Preparing the page...", "Готовлю страницу..."))
+        busyMsg = tr("Preparing the page...", "Готовлю страницу...")
         exec.execute {
             val bmp = ScanImg.ocrBitmap(sn)
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (bmp == null) {
                     toast(tr("Could not prepare the page", "Не получилось подготовить страницу"))
                 } else {
@@ -446,84 +676,31 @@ class ScanEditActivity : Activity() {
 
     private fun runOcr(lang: String) {
         val src = ocrSrc ?: return
-        showBusy(tr("Reading the text...", "Читаю текст..."))
+        busyMsg = tr("Reading the text...", "Читаю текст...")
+        val block = ocrBlock
         exec.execute {
             val txt = try {
-                OcrKit.readText(this, src, lang, ocrBlock)
+                OcrKit.readText(this, src, lang, block)
             } catch (e: Throwable) {
                 ""
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (txt.isBlank()) {
                     toast(tr("No text found. Try a sharper photo", "Текст не найден. Попробуй более чёткое фото"))
                 } else {
                     ocrLang = lang
                     ocrText = txt
                     InkNotify.event(this, "ocr", tr("Text recognized", "Текст распознан"), tr("OCR finished. Check the text before you use it.", "Распознавание завершено. Проверьте текст перед использованием."))
-                    showOcrDialog()
+                    dlg = ScanDlg.Ocr
                 }
             }
         }
     }
 
-    private fun langChip(text: String, on: Boolean, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.gravity = Gravity.CENTER
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        t.setTextColor(if (on) INDIGO else Color.WHITE)
-        val g = GradientDrawable()
-        g.setColor(if (on) SAFFRON else Color.rgb(48, 43, 118))
-        g.cornerRadius = d(14).toFloat()
-        t.background = g
-        t.setOnClickListener { f() }
-        return t
-    }
-
-    private fun showOcrDialog() {
-        val tv = TextView(this)
-        tv.setTextIsSelectable(true)
-        tv.setTextColor(Color.WHITE)
-        tv.setPadding(d(22), d(12), d(22), d(12))
-        tv.text = ocrNote() + ocrText
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.setPadding(d(22), d(12), d(22), 0)
-        val eng = langChip("English", ocrLang == "eng") { runOcr("eng") }
-        val rus = langChip("Русский", ocrLang == "rus") { runOcr("rus") }
-        val tab = langChip(tr("Table", "Таблица"), ocrBlock) {
-            ocrBlock = !ocrBlock
-            runOcr(ocrLang)
-        }
-        val lp1 = LinearLayout.LayoutParams(0, d(38), 1f)
-        lp1.setMargins(0, 0, d(4), 0)
-        val lp2 = LinearLayout.LayoutParams(0, d(38), 1f)
-        lp2.setMargins(d(4), 0, d(4), 0)
-        val lp3 = LinearLayout.LayoutParams(0, d(38), 1f)
-        lp3.setMargins(d(4), 0, 0, 0)
-        row.addView(eng, lp1)
-        row.addView(rus, lp2)
-        row.addView(tab, lp3)
-        val sv = android.widget.ScrollView(this)
-        sv.addView(tv)
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
-        col.addView(sv, LinearLayout.LayoutParams(MATCH, WRAP))
-        ocrDialog?.dismiss()
-        ocrDialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(tr("Text from the page", "Текст со страницы"))
-            .setView(col)
-            .setPositiveButton(tr("Copy", "Копировать")) { _, _ -> copyOcr() }
-            .setNeutralButton(tr("Share", "Поделиться")) { _, _ -> shareOcr() }
-            .setNegativeButton(tr("Close", "Закрыть"), null)
-            .show()
-    }
-
     private fun copyOcr() {
-        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("InkWave", ocrText))
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("InkWave", ocrText))
         toast(tr("Copied ✓", "Скопировано ✓"))
     }
 
@@ -538,7 +715,7 @@ class ScanEditActivity : Activity() {
         val pg = page()
         val sn = pg.snap()
         sn.marks.clear()
-        showBusy(tr("Preparing the page...", "Готовлю страницу..."))
+        busyMsg = tr("Preparing the page...", "Готовлю страницу...")
         exec.execute {
             var ok = false
             try {
@@ -551,7 +728,7 @@ class ScanEditActivity : Activity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not prepare the page", "Не получилось подготовить страницу"))
                 } else {
@@ -610,37 +787,34 @@ class ScanEditActivity : Activity() {
 
     private fun openCrop() {
         val pg = page()
-        editLayer?.visibility = View.GONE
-        cropLayer?.visibility = View.VISIBLE
-        val cv = cropView ?: return
-        cv.bmp = null
+        cropBmp = null
+        cropCorners = floatArrayOf(0.04f, 0.04f, 0.96f, 0.04f, 0.96f, 0.96f, 0.04f, 0.96f)
+        showCrop = true
         exec.execute {
             val b = ScanImg.decode(pg.raw, 1400)
             val c = pg.corners
             val cc = c?.copyOf() ?: (if (b != null) ScanImg.autoCorners(b) else floatArrayOf(0.04f, 0.04f, 0.96f, 0.04f, 0.96f, 0.96f, 0.04f, 0.96f))
             ui.post {
-                cv.corners = cc
-                cv.bmp = b
+                cropCorners = cc
+                cropBmp = b
             }
         }
     }
 
     private fun closeCrop() {
-        cropLayer?.visibility = View.GONE
-        editLayer?.visibility = View.VISIBLE
+        showCrop = false
     }
 
     private fun cropAuto() {
-        val cv = cropView ?: return
-        val b = cv.bmp ?: return
+        val b = cropBmp ?: return
         exec.execute {
             val c = ScanImg.autoCorners(b)
-            ui.post { cv.corners = c }
+            ui.post { cropCorners = c }
         }
     }
 
     private fun cropAll() {
-        cropView?.corners = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
+        cropCorners = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
     }
 
     private fun applyCrop() {
@@ -652,8 +826,6 @@ class ScanEditActivity : Activity() {
         closeCrop()
         render(true)
     }
-
-    private var pendingSig: File? = null
 
     private fun clearSigs() {
         val p = page()
@@ -670,25 +842,32 @@ class ScanEditActivity : Activity() {
             chooseSig()
             return
         }
-        AlertDialog.Builder(this)
-            .setItems(arrayOf(tr("Add another signature", "Добавить ещё подпись"), tr("Remove signatures", "Убрать подписи"))) { _, w ->
-                if (w == 0) {
-                    chooseSig()
-                } else {
-                    p.sigs.clear()
-                    render(false)
-                }
-            }
-            .show()
+        dlg = ScanDlg.SignMenu
     }
 
     private fun chooseSig() {
-        SigKit.pick(this) { f -> startPlace(f) }
+        dlg = if (SigKit.list(this).isEmpty()) ScanDlg.SignNew else ScanDlg.SignPick
+    }
+
+    private fun saveNewSig(pad: SignaturePad?) {
+        val b = pad?.toBitmap()
+        if (b == null) {
+            toast(tr("Please sign first", "Сначала распишись"))
+            return
+        }
+        try {
+            val f = File(SigKit.dir(this), "sig_" + System.currentTimeMillis() + ".png")
+            FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            dlg = null
+            startPlace(f)
+        } catch (e: Exception) {
+            toast(tr("Could not save", "Не получилось сохранить"))
+        }
     }
 
     private fun startPlace(f: File) {
         pendingSig = f
-        showBusy(tr("Preparing...", "Готовлю..."))
+        busyMsg = tr("Preparing...", "Готовлю...")
         val pg = page()
         val snap = ScanPage(pg.raw, pg.corners?.copyOf(), pg.filter, pg.rot)
         exec.execute {
@@ -703,7 +882,7 @@ class ScanEditActivity : Activity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not prepare the page", "Не получилось подготовить страницу"))
                 } else {
@@ -716,47 +895,8 @@ class ScanEditActivity : Activity() {
         }
     }
 
-    private fun rename() {
-        val et = EditText(this)
-        et.setText(scanName)
-        et.setSingleLine(true)
-        val box = LinearLayout(this)
-        box.setPadding(d(22), d(8), d(22), 0)
-        box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        AlertDialog.Builder(this)
-            .setTitle(tr("Name of the scan", "Название скана"))
-            .setView(box)
-            .setPositiveButton("OK") { _, _ ->
-                val n = et.text.toString().trim().replace("\n", " ")
-                if (n.isNotEmpty()) {
-                    scanName = n
-                    nameTv?.text = scanName + "  ✎"
-                }
-            }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .show()
-    }
-
-    private fun showBusy(msg: String) {
-        busy?.dismiss()
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.gravity = Gravity.CENTER_HORIZONTAL
-        col.setPadding(d(24), d(20), d(24), d(8))
-        col.addView(ScanBeamView(this), LinearLayout.LayoutParams(d(150), d(190)))
-        val tv = TextView(this)
-        tv.text = msg
-        tv.setTextColor(Color.WHITE)
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        tv.gravity = Gravity.CENTER
-        tv.setPadding(0, d(14), 0, d(10))
-        col.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP))
-        busy = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setView(col).setCancelable(false).create()
-        busy?.show()
-    }
-
     private fun save() {
-        showBusy(tr("Saving your scan...", "Сохраняю скан..."))
+        busyMsg = tr("Saving your scan...", "Сохраняю скан...")
         val snap = ScanSession.pages.map { it.snap() }
         val id = "s" + System.currentTimeMillis()
         val name = scanName
@@ -784,37 +924,19 @@ class ScanEditActivity : Activity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not save the scan", "Не получилось сохранить скан"))
                 } else {
                     InkNotify.event(this, "scan", tr("Scan saved", "Скан сохранён"), tr("Your scan is ready in My scans.", "Ваш скан готов в разделе «Мои сканы»."))
-                    AlertDialog.Builder(this)
-                        .setMessage(tr("Your scan is saved ✓", "Скан сохранён ✓"))
-                        .setPositiveButton(tr("My scans", "Мои сканы")) { _, _ ->
-                            ScanSession.reset()
-                            startActivity(Intent(this, LibraryActivity::class.java))
-                            finish()
-                        }
-                        .setNegativeButton(tr("Close", "Закрыть")) { _, _ ->
-                            ScanSession.reset()
-                            finish()
-                        }
-                        .setCancelable(false)
-                        .show()
+                    dlg = ScanDlg.Saved
                 }
             }
         }
     }
 
-    override fun onBackPressed() {
-        val cl = cropLayer
-        if (cl != null && cl.visibility == View.VISIBLE) closeCrop() else super.onBackPressed()
-    }
-
     override fun onDestroy() {
         super.onDestroy()
-        busy?.dismiss()
         exec.shutdown()
     }
 }

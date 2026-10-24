@@ -18,6 +18,8 @@ class ScanBeamView(context: Context) : View(context) {
     private val rr2 = RectF()
     private val clip = Path()
     private var t = 0f
+    var bgColor: Int = Color.rgb(20, 18, 58)
+    var beamColor: Int = Color.rgb(46, 230, 197)
     private var anim: ValueAnimator? = null
     private val widths = floatArrayOf(0.9f, 1f, 0.78f, 0.96f, 0.6f, 1f, 0.84f, 0.92f, 0.7f, 0.98f, 0.55f)
 
@@ -45,7 +47,7 @@ class ScanBeamView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         p.style = Paint.Style.FILL
-        p.color = Color.rgb(20, 18, 58)
+        p.color = bgColor
         rr.set(0f, 0f, w, h)
         c.drawRoundRect(rr, 14f * dp, 14f * dp, p)
         val pl = w * 0.16f
@@ -71,9 +73,9 @@ class ScanBeamView(context: Context) : View(context) {
             y += lh + gap
         }
         val by = pt + (pb - pt) * t
-        p.color = Color.argb(56, 46, 230, 197)
+        p.color = (beamColor and 0x00FFFFFF) or (56 shl 24)
         c.drawRect(pl, by - 44f * dp, pr, by, p)
-        p.color = Color.rgb(46, 230, 197)
+        p.color = beamColor
         c.drawRect(pl, by - 1.5f * dp, pr, by + 1.5f * dp, p)
         c.restore()
     }

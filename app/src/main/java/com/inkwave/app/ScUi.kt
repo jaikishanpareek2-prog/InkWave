@@ -1,0 +1,234 @@
+package com.inkwave.app
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+
+// Small InkWave style building blocks shared by Library and ScanEdit.
+
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val sc by animateFloatAsState(if (pressed) 0.95f else 1f, label = "scTap")
+    Modifier
+        .graphicsLayer {
+            scaleX = sc
+            scaleY = sc
+        }
+        .combinedClickable(
+            interactionSource = src,
+            indication = null,
+            enabled = enabled,
+            onLongClick = onLong,
+            onClick = onClick
+        )
+}
+
+@Composable
+fun ScPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    tone: Color? = null,
+    leading: IconKind? = null,
+    hpad: Int = 14,
+    height: Int = 38
+) {
+    val bg = if (selected) Ink.colors.primary.copy(alpha = 0.22f) else (tone ?: Ink.colors.surface2)
+    val fg = if (selected) Ink.colors.primary else Ink.colors.text
+    Row(
+        modifier
+            .height(height.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .padding(horizontal = hpad.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (leading != null) {
+            InkIcon(leading, fg, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        InkText(text, size = 14, color = fg, maxLines = 1)
+    }
+}
+
+@Composable
+fun ScChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    tone: Color? = null,
+    leading: IconKind? = null,
+    hpad: Int = 14,
+    onLong: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    ScPill(text, modifier.scTap(onLong = onLong, onClick = onClick), selected, tone, leading, hpad)
+}
+
+@Composable
+fun ScRound(
+    modifier: Modifier = Modifier,
+    size: Int = 42,
+    tone: Color? = null,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier
+            .size(size.dp)
+            .scTap(onClick = onClick)
+            .clip(CircleShape)
+            .background(tone ?: Ink.colors.surface2),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+fun ScTopBar(title: String, trailing: String? = null, onBack: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ScRound(onClick = onBack) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
+        InkText(title, Modifier.weight(1f).padding(start = 12.dp), size = 20, color = Ink.colors.text, maxLines = 1)
+        if (trailing != null) InkText(trailing, size = 14, color = Ink.colors.subtle)
+    }
+}
+
+@Composable
+fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, autoFocus: Boolean = false) {
+    val fr = remember { FocusRequester() }
+    if (autoFocus) {
+        LaunchedEffect(Unit) {
+            try {
+                fr.requestFocus()
+            } catch (e: Exception) {
+            }
+        }
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = TextStyle(color = Ink.colors.text, fontSize = 15.sp),
+        cursorBrush = SolidColor(Ink.colors.primary),
+        modifier = modifier.focusRequester(fr),
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.colors.bg)
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+            ) {
+                if (value.isEmpty()) InkText(hint, size = 15, color = Ink.colors.subtle)
+                inner()
+            }
+        }
+    )
+}
+
+@Composable
+fun ScTextBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .height(40.dp)
+            .scTap(onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) { InkText(text, size = 15, color = Ink.colors.primary, maxLines = 1) }
+}
+
+@Composable
+fun ScRow(text: String, danger: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .scTap(onClick = onClick),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        InkText(text, size = 16, color = if (danger) Color(0xFFE5484D) else Ink.colors.text, maxLines = 1)
+    }
+}
+
+@Composable
+fun ScDialog(
+    title: String? = null,
+    onDismiss: () -> Unit,
+    cancelable: Boolean = true,
+    confirm: @Composable () -> Unit = {},
+    dismiss: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = confirm,
+        dismissButton = dismiss,
+        title = if (title != null) {
+            { InkText(title, size = 18, color = Ink.colors.text, maxLines = 2) }
+        } else null,
+        text = content,
+        containerColor = Ink.colors.surface2,
+        shape = Ink.shapes.card,
+        properties = DialogProperties(dismissOnBackPress = cancelable, dismissOnClickOutside = cancelable)
+    )
+}
+
+@Composable
+fun ScTrash(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.09f
+        drawLine(tint, Offset(w * 0.15f, h * 0.26f), Offset(w * 0.85f, h * 0.26f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.38f, h * 0.26f), Offset(w * 0.38f, h * 0.13f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.62f, h * 0.26f), Offset(w * 0.62f, h * 0.13f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.38f, h * 0.13f), Offset(w * 0.62f, h * 0.13f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.24f, h * 0.26f), Offset(w * 0.30f, h * 0.88f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.30f, h * 0.88f), Offset(w * 0.70f, h * 0.88f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.70f, h * 0.88f), Offset(w * 0.76f, h * 0.26f), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}

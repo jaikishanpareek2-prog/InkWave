@@ -1,32 +1,52 @@
 package com.inkwave.app
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.ClipData
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.util.LruCache
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
-import android.widget.EditText
-import android.widget.HorizontalScrollView
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ListView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.text.SimpleDateFormat
@@ -35,86 +55,411 @@ import java.util.Locale
 
 class ScanItem(val id: String, var name: String, val created: Long, val pages: Int)
 
-class LibraryActivity : Activity() {
-    private val items = ArrayList<ScanItem>()
-    private val shown = ArrayList<ScanItem>()
+sealed class LibDlg {
+    class Actions(val si: ScanItem) : LibDlg()
+    class Move(val si: ScanItem) : LibDlg()
+    class FolderName(val old: String?, val move: ScanItem?) : LibDlg()
+    class FolderMenu(val fo: String) : LibDlg()
+    class FolderDel(val fo: String) : LibDlg()
+    class SearchLang(val si: ScanItem) : LibDlg()
+    class Rename(val si: ScanItem) : LibDlg()
+    class Delete(val si: ScanItem) : LibDlg()
+}
+
+class LibraryActivity : ComponentActivity() {
+    private val all = ArrayList<ScanItem>()
     private val thumbs = LruCache<String, Bitmap>(40)
-    private var adapter: LAdapter? = null
-    private var emptyTv: TextView? = null
-    private var countTv: TextView? = null
-    private var query = ""
     private var saveItem: ScanItem? = null
     private val favs = HashSet<String>()
     private val folderOf = HashMap<String, String>()
     private val folders = ArrayList<String>()
-    private var showFav = false
-    private var curFolder: String? = null
-    private var chipRow: LinearLayout? = null
-    private val dens get() = resources.displayMetrics.density
+    private var searchOut: File? = null
+    private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
 
-    private fun d(v: Int): Int = (v * dens).toInt()
+    private var rev by mutableIntStateOf(0)
+    private var queryRaw by mutableStateOf("")
+    private var showFav by mutableStateOf(false)
+    private var curFolder by mutableStateOf<String?>(null)
+    private var dlg by mutableStateOf<LibDlg?>(null)
+    private var busyMsg by mutableStateOf<String?>(null)
 
     private fun toast(s: String) {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     }
 
-    inner class LAdapter : BaseAdapter() {
-        override fun getCount(): Int = shown.size
-        override fun getItem(i: Int): Any = shown[i]
-        override fun getItemId(i: Int): Long = i.toLong()
-        override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
-            val si = shown[i]
-            val row = LinearLayout(this@LibraryActivity)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.setPadding(d(12), d(12), d(12), d(12))
-            val bg = GradientDrawable()
-            bg.setColor(Color.rgb(34, 30, 92))
-            bg.cornerRadius = d(18).toFloat()
-            row.background = bg
-            val iv = ImageView(this@LibraryActivity)
-            iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            iv.setBackgroundColor(Color.rgb(20, 18, 58))
-            val tb = thumb(si)
-            if (tb != null) iv.setImageBitmap(tb)
-            row.addView(iv, LinearLayout.LayoutParams(d(62), d(84)))
-            val col = LinearLayout(this@LibraryActivity)
-            col.orientation = LinearLayout.VERTICAL
-            col.setPadding(d(14), 0, 0, 0)
-            val n = TextView(this@LibraryActivity)
-            n.text = (if (favs.contains(si.id)) "★ " else "") + si.name
-            n.setTextColor(Color.WHITE)
-            n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            n.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            n.maxLines = 2
-            col.addView(n)
-            val s = TextView(this@LibraryActivity)
-            s.text = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(si.created)) + "  ·  " + si.pages + tr(" pages", " стр.") + (if (folderOf[si.id] != null) "  ·  📁 " + folderOf[si.id] else "")
-            s.setTextColor(Color.argb(180, 255, 255, 255))
-            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            col.addView(s)
-            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-            val more = TextView(this@LibraryActivity)
-            more.text = "⋮"
-            more.setTextColor(Color.WHITE)
-            more.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            more.gravity = Gravity.CENTER
-            more.contentDescription = tr("Document actions", "Действия с документом")
-            more.setOnClickListener { actions(si) }
-            val print = TextView(this@LibraryActivity)
-            print.text = "🖨"
-            print.setTextColor(Color.WHITE)
-            print.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            print.gravity = Gravity.CENTER
-            print.contentDescription = tr("Print document", "Распечатать документ")
-            print.setOnClickListener { printPdf(si) }
-            row.addView(print, LinearLayout.LayoutParams(d(40), d(48)))
-            row.addView(more, LinearLayout.LayoutParams(d(36), d(48)))
-            val wrap = LinearLayout(this@LibraryActivity)
-            wrap.setPadding(d(14), d(5), d(14), d(5))
-            wrap.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
-            row.setOnClickListener { actions(shown[i]) }
-            return wrap
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act)) {
+                InkSystemBars()
+                Screen()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        load()
+    }
+
+    private fun computeShown(): List<ScanItem> {
+        val q = queryRaw.trim().lowercase()
+        val out = ArrayList<ScanItem>()
+        for (si in all) {
+            if (q.isNotEmpty() && !si.name.lowercase().contains(q)) continue
+            if (showFav && !favs.contains(si.id)) continue
+            val cf = curFolder
+            if (cf != null && folderOf[si.id] != cf) continue
+            out.add(si)
+        }
+        if (!showFav && curFolder == null) {
+            out.sortWith(compareByDescending<ScanItem> { favs.contains(it.id) }.thenByDescending { it.created })
+        }
+        return out
+    }
+
+    @Composable
+    private fun Screen() {
+        val rv = rev
+        val shown = remember(rv, queryRaw, showFav, curFolder) { computeShown() }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Ink.colors.bg)
+                .systemBarsPadding()
+        ) {
+            ScTopBar(tr("My scans", "Мои сканы"), all.size.toString()) { finish() }
+            ScField(
+                queryRaw,
+                { queryRaw = it },
+                tr("Search scans", "Поиск по сканам"),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)
+            )
+            LazyRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "chip_all") {
+                    ScChip(tr("All", "Все"), selected = !showFav && curFolder == null) {
+                        showFav = false
+                        curFolder = null
+                    }
+                }
+                item(key = "chip_fav") {
+                    ScChip("★ " + tr("Favorites", "Избранное"), selected = showFav) {
+                        showFav = true
+                        curFolder = null
+                    }
+                }
+                items(folders.toList(), key = { "f_" + it }) { fo ->
+                    ScChip(
+                        fo,
+                        selected = !showFav && curFolder == fo,
+                        leading = IconKind.FOLDER,
+                        onLong = { dlg = LibDlg.FolderMenu(fo) }
+                    ) {
+                        showFav = false
+                        curFolder = fo
+                    }
+                }
+                item(key = "chip_new") {
+                    ScChip("+ " + tr("Folder", "Папка")) { dlg = LibDlg.FolderName(null, null) }
+                }
+            }
+            if (all.isEmpty() || shown.isEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 30.dp, end = 30.dp, top = 40.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    InkText(
+                        if (all.isEmpty()) tr("No scans yet. Tap Scan documents on the home screen", "Сканов пока нет. Нажми «Сканировать» на главном экране")
+                        else tr("Nothing here yet. Move scans here from the row menu", "Здесь пока пусто. Перенеси сюда сканы через меню строки"),
+                        size = 15,
+                        color = Ink.colors.subtle
+                    )
+                }
+            } else {
+                LazyColumn(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(shown, key = { it.id }) { si ->
+                        ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id])
+                    }
+                }
+            }
+        }
+        Dialogs()
+    }
+
+    @Composable
+    private fun ScanCard(si: ScanItem, name: String, fav: Boolean, folder: String?) {
+        val tb by produceState<Bitmap?>(thumbs.get(si.id), si.id) {
+            value = withContext(Dispatchers.IO) { thumb(si) }
+        }
+        val meta = dateFmt.format(Date(si.created)) + "  ·  " + si.pages + tr(" pages", " стр.") + (if (folder != null) "  ·  " + folder else "")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .scTap { dlg = LibDlg.Actions(si) }
+                .clip(Ink.shapes.card)
+                .background(Ink.colors.surface2)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(62.dp, 84.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Ink.colors.bg)
+            ) {
+                val bmp = tb
+                if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp)
+            ) {
+                InkText((if (fav) "★ " else "") + name, size = 16, color = Ink.colors.text, maxLines = 2)
+                Spacer(Modifier.height(3.dp))
+                InkText(meta, size = 12, color = Ink.colors.subtle, maxLines = 2)
+            }
+            ScRound(size = 44, tone = Ink.colors.bg, onClick = { printPdf(si) }) {
+                InkIcon(IconKind.PRINTER, Ink.colors.text, Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(4.dp))
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .scTap { dlg = LibDlg.Actions(si) },
+                contentAlignment = Alignment.Center
+            ) { InkText("⋮", size = 22, color = Ink.colors.text) }
+        }
+    }
+
+    @Composable
+    private fun Dialogs() {
+        when (val d = dlg) {
+            is LibDlg.Actions -> ActionsDlg(d.si)
+            is LibDlg.Move -> MoveDlg(d.si)
+            is LibDlg.FolderName -> FolderNameDlg(d.old, d.move)
+            is LibDlg.FolderMenu -> FolderMenuDlg(d.fo)
+            is LibDlg.FolderDel -> FolderDelDlg(d.fo)
+            is LibDlg.SearchLang -> SearchLangDlg(d.si)
+            is LibDlg.Rename -> RenameDlg(d.si)
+            is LibDlg.Delete -> DeleteDlg(d.si)
+            null -> {
+            }
+        }
+        val bm = busyMsg
+        if (bm != null) {
+            ScDialog(onDismiss = {}, cancelable = false) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(28.dp), color = Ink.colors.primary)
+                    InkText(bm, Modifier.padding(start = 16.dp), size = 15, color = Ink.colors.text)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ActionsDlg(si: ScanItem) {
+        val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites ★", "В избранное ★")
+        val delLabel = tr("Delete", "Удалить")
+        val rows: List<Pair<String, () -> Unit>> = listOf(
+            tr("Open", "Открыть") to { openPdf(si) },
+            tr("Print", "Печать") to { printPdf(si) },
+            tr("Share PDF", "Поделиться PDF") to { sharePdf(si) },
+            tr("Share as pictures", "Поделиться картинками") to { shareImages(si) },
+            favLabel to { toggleFav(si) },
+            tr("Move to folder...", "В папку...") to { dlg = LibDlg.Move(si) },
+            tr("Save a copy...", "Сохранить копию...") to { saveCopy(si) },
+            tr("Searchable PDF...", "PDF с поиском...") to { dlg = LibDlg.SearchLang(si) },
+            tr("Rename", "Переименовать") to { dlg = LibDlg.Rename(si) },
+            delLabel to { dlg = LibDlg.Delete(si) }
+        )
+        ScDialog(
+            title = si.name,
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (r in rows) {
+                    ScRow(r.first, danger = r.first == delLabel) {
+                        dlg = null
+                        r.second()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun MoveDlg(si: ScanItem) {
+        ScDialog(
+            title = tr("Move to folder", "Переместить в папку"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ScRow(tr("No folder", "Без папки")) {
+                    folderOf.remove(si.id)
+                    saveLib()
+                    dlg = null
+                    rev++
+                }
+                for (fo in folders.toList()) {
+                    ScRow(fo) {
+                        folderOf[si.id] = fo
+                        saveLib()
+                        dlg = null
+                        rev++
+                    }
+                }
+                ScRow(tr("+ New folder...", "+ Новая папка...")) { dlg = LibDlg.FolderName(null, si) }
+            }
+        }
+    }
+
+    private fun commitFolder(old: String?, move: ScanItem?, raw: String) {
+        val nm = raw.replace("\t", " ").replace("\n", " ").trim()
+        if (nm.isNotEmpty()) {
+            if (old == null) {
+                if (!folders.contains(nm)) folders.add(nm)
+                if (move != null) folderOf[move.id] = nm
+            } else if (nm != old && !folders.contains(nm)) {
+                val k = folders.indexOf(old)
+                if (k >= 0) {
+                    folders[k] = nm
+                    for (e in folderOf.keys.toList()) {
+                        if (folderOf[e] == old) folderOf[e] = nm
+                    }
+                    if (curFolder == old) curFolder = nm
+                }
+            }
+            saveLib()
+            rev++
+        }
+        dlg = null
+    }
+
+    @Composable
+    private fun FolderNameDlg(old: String?, move: ScanItem?) {
+        var text by remember { mutableStateOf(old ?: "") }
+        ScDialog(
+            title = if (old == null) tr("New folder", "Новая папка") else tr("Rename folder", "Переименовать папку"),
+            onDismiss = { dlg = null },
+            confirm = { ScTextBtn("OK", { commitFolder(old, move, text) }) },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            ScField(text, { text = it }, tr("Folder name", "Название папки"), Modifier.fillMaxWidth(), autoFocus = true)
+        }
+    }
+
+    @Composable
+    private fun FolderMenuDlg(fo: String) {
+        ScDialog(
+            title = fo,
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column {
+                ScRow(tr("Rename folder", "Переименовать папку")) { dlg = LibDlg.FolderName(fo, null) }
+                ScRow(tr("Delete folder", "Удалить папку"), danger = true) { dlg = LibDlg.FolderDel(fo) }
+            }
+        }
+    }
+
+    @Composable
+    private fun FolderDelDlg(fo: String) {
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Delete", "Удалить"), {
+                    folders.remove(fo)
+                    for (e in folderOf.keys.toList()) {
+                        if (folderOf[e] == fo) folderOf.remove(e)
+                    }
+                    if (curFolder == fo) curFolder = null
+                    saveLib()
+                    dlg = null
+                    rev++
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(tr("Delete this folder? Your scans stay in My scans.", "Удалить папку? Сканы останутся в «Мои сканы»."), size = 15, color = Ink.colors.text)
+        }
+    }
+
+    @Composable
+    private fun SearchLangDlg(si: ScanItem) {
+        ScDialog(
+            title = tr("Searchable PDF", "PDF с поиском"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            Column {
+                ScRow("English") {
+                    dlg = null
+                    startSearchable(si, "eng")
+                }
+                ScRow("Русский") {
+                    dlg = null
+                    startSearchable(si, "rus")
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun RenameDlg(si: ScanItem) {
+        var text by remember { mutableStateOf(si.name) }
+        ScDialog(
+            title = tr("Rename", "Переименовать"),
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn("OK", {
+                    doRename(si, text)
+                    dlg = null
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            ScField(text, { text = it }, tr("Rename", "Переименовать"), Modifier.fillMaxWidth(), autoFocus = true)
+        }
+    }
+
+    @Composable
+    private fun DeleteDlg(si: ScanItem) {
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Delete", "Удалить"), {
+                    File(ScanImg.scansDir(this@LibraryActivity), si.id).deleteRecursively()
+                    thumbs.remove(si.id)
+                    favs.remove(si.id)
+                    folderOf.remove(si.id)
+                    saveLib()
+                    dlg = null
+                    load()
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(tr("Delete this scan?", "Удалить этот скан?"), size = 15, color = Ink.colors.text)
         }
     }
 
@@ -130,108 +475,9 @@ class LibraryActivity : Activity() {
         }
     }
 
-    override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
-        window.statusBarColor = Color.rgb(42, 27, 110)
-        window.navigationBarColor = INDIGO
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(INDIGO)
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(12), d(14), d(10))
-        top.setBackgroundColor(Color.rgb(42, 27, 110))
-        val back = TextView(this)
-        back.text = "‹"
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        back.setTextColor(Color.WHITE)
-        back.gravity = Gravity.CENTER
-        val bbg = GradientDrawable()
-        bbg.shape = GradientDrawable.OVAL
-        bbg.setColor(Color.argb(40, 255, 255, 255))
-        back.background = bbg
-        back.setOnClickListener { finish() }
-        top.addView(back, LinearLayout.LayoutParams(d(42), d(42)))
-        val tt = TextView(this)
-        tt.text = tr("My scans", "Мои сканы")
-        tt.setTextColor(Color.WHITE)
-        tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-        tt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        tt.setPadding(d(12), 0, 0, 0)
-        top.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val ct = TextView(this)
-        ct.setTextColor(Color.argb(190, 255, 255, 255))
-        ct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        countTv = ct
-        top.addView(ct)
-        root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val sb = LinearLayout(this)
-        sb.orientation = LinearLayout.HORIZONTAL
-        sb.gravity = Gravity.CENTER_VERTICAL
-        val sbg = GradientDrawable()
-        sbg.setColor(Color.rgb(34, 30, 92))
-        sbg.cornerRadius = d(16).toFloat()
-        sbg.setStroke(d(1), Color.argb(46, 255, 255, 255))
-        sb.background = sbg
-        sb.setPadding(d(14), d(2), d(14), d(2))
-        val et = EditText(this)
-        et.background = null
-        et.hint = tr("Search scans", "Поиск по сканам")
-        et.setHintTextColor(Color.argb(165, 255, 255, 255))
-        et.setTextColor(Color.WHITE)
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        et.setSingleLine(true)
-        et.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b2: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                query = (s?.toString() ?: "").trim().lowercase()
-                applyFilter()
-            }
-        })
-        sb.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        val sbp = LinearLayout.LayoutParams(MATCH, WRAP)
-        sbp.setMargins(d(14), d(12), d(14), d(6))
-        root.addView(sb, sbp)
-
-        val chipScroll = HorizontalScrollView(this)
-        chipScroll.isHorizontalScrollBarEnabled = false
-        val cr = LinearLayout(this)
-        cr.orientation = LinearLayout.HORIZONTAL
-        chipRow = cr
-        chipScroll.addView(cr)
-        val csp = LinearLayout.LayoutParams(MATCH, WRAP)
-        csp.setMargins(d(14), d(4), d(14), d(6))
-        root.addView(chipScroll, csp)
-
-        val lv = ListView(this)
-        lv.divider = null
-        lv.setBackgroundColor(INDIGO)
-        val ad = LAdapter()
-        adapter = ad
-        lv.adapter = ad
-        val ev = TextView(this)
-        ev.text = tr("No scans yet. Tap Scan documents on the home screen", "Сканов пока нет. Нажми «Сканировать» на главном экране")
-        ev.setTextColor(Color.argb(200, 255, 255, 255))
-        ev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        ev.gravity = Gravity.CENTER
-        ev.setPadding(d(30), d(40), d(30), 0)
-        emptyTv = ev
-        root.addView(ev, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(lv, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        setContentView(root)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        load()
-    }
-
     private fun load() {
         loadLib()
-        items.clear()
+        all.clear()
         val dirs = ScanImg.scansDir(this).listFiles()
         if (dirs != null) {
             for (dd in dirs) {
@@ -242,61 +488,19 @@ class LibraryActivity : Activity() {
                         val name = if (ls.isNotEmpty() && ls[0].isNotBlank()) ls[0] else dd.name
                         val created = if (ls.size > 1) (ls[1].trim().toLongOrNull() ?: 0L) else 0L
                         val pages = if (ls.size > 2) (ls[2].trim().toIntOrNull() ?: 1) else 1
-                        items.add(ScanItem(dd.name, name, created, pages))
+                        all.add(ScanItem(dd.name, name, created, pages))
                     }
                 } catch (e: Exception) {
                 }
             }
         }
-        items.sortByDescending { it.created }
-        buildChips()
-        applyFilter()
-    }
-
-    private fun applyFilter() {
-        shown.clear()
-        for (si in items) {
-            if (query.isNotEmpty() && !si.name.lowercase().contains(query)) continue
-            if (showFav && !favs.contains(si.id)) continue
-            val cf = curFolder
-            if (cf != null && folderOf[si.id] != cf) continue
-            shown.add(si)
-        }
-        if (!showFav && curFolder == null) {
-            shown.sortWith(compareByDescending<ScanItem> { favs.contains(it.id) }.thenByDescending { it.created })
-        }
-        adapter?.notifyDataSetChanged()
-        countTv?.text = items.size.toString()
-        val isEmpty = items.isEmpty()
-        val emptyFolder = !isEmpty && shown.isEmpty()
-        emptyTv?.text = if (isEmpty) tr("No scans yet. Tap Scan documents on the home screen", "Сканов пока нет. Нажми «Сканировать» на главном экране") else tr("Nothing here yet. Move scans here from the row menu", "Здесь пока пусто. Перенеси сюда сканы через меню строки")
-        emptyTv?.visibility = if (isEmpty || emptyFolder) View.VISIBLE else View.GONE
+        all.sortByDescending { it.created }
+        val cf0 = curFolder
+        if (cf0 != null && !folders.contains(cf0)) curFolder = null
+        rev++
     }
 
     private fun uriOf(si: ScanItem): Uri = Uri.parse("content://com.inkwave.app.scans/" + si.id + "/scan.pdf")
-
-    private fun actions(si: ScanItem) {
-        val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites ★", "В избранное ★")
-        val names = arrayOf(tr("Open", "Открыть"), tr("Print", "Печать"), tr("Share PDF", "Поделиться PDF"), tr("Share as pictures", "Поделиться картинками"), favLabel, tr("Move to folder...", "В папку..."), tr("Save a copy...", "Сохранить копию..."), tr("Searchable PDF...", "PDF с поиском..."), tr("Rename", "Переименовать"), tr("Delete", "Удалить"))
-        AlertDialog.Builder(this)
-            .setTitle(si.name)
-            .setItems(names) { _, w ->
-                when (w) {
-                    0 -> openPdf(si)
-                    1 -> printPdf(si)
-                    2 -> sharePdf(si)
-                    3 -> shareImages(si)
-                    4 -> toggleFav(si)
-                    5 -> moveToFolder(si)
-                    6 -> saveCopy(si)
-                    7 -> searchable(si)
-                    8 -> rename(si)
-                    9 -> confirmDelete(si)
-                    else -> confirmDelete(si)
-                }
-            }
-            .show()
-    }
 
     private fun printPdf(si: ScanItem) {
         try {
@@ -396,65 +600,6 @@ class LibraryActivity : Activity() {
         }
     }
 
-    private fun chipView(text: String, on: Boolean, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(if (on) INDIGO else Color.WHITE)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        t.gravity = Gravity.CENTER
-        t.setPadding(d(14), 0, d(14), 0)
-        val g = GradientDrawable()
-        if (on) {
-            g.setColor(SAFFRON)
-        } else {
-            g.setColor(Color.rgb(48, 43, 118))
-            g.setStroke(d(1), Color.argb(50, 255, 255, 255))
-        }
-        g.cornerRadius = d(14).toFloat()
-        t.background = g
-        t.setOnClickListener { f() }
-        return t
-    }
-
-    private fun addChip(row: LinearLayout, v: TextView) {
-        val lp = LinearLayout.LayoutParams(WRAP, d(36))
-        lp.rightMargin = d(8)
-        row.addView(v, lp)
-    }
-
-    private fun buildChips() {
-        val row = chipRow ?: return
-        row.removeAllViews()
-        val cf0 = curFolder
-        if (cf0 != null && !folders.contains(cf0)) curFolder = null
-        addChip(row, chipView(tr("All", "Все"), !showFav && curFolder == null) {
-            showFav = false
-            curFolder = null
-            buildChips()
-            applyFilter()
-        })
-        addChip(row, chipView("★ " + tr("Favorites", "Избранное"), showFav) {
-            showFav = true
-            curFolder = null
-            buildChips()
-            applyFilter()
-        })
-        for (fo in folders) {
-            val cv = chipView("📁 " + fo, !showFav && curFolder == fo) {
-                showFav = false
-                curFolder = fo
-                buildChips()
-                applyFilter()
-            }
-            cv.setOnLongClickListener {
-                folderMenu(fo)
-                true
-            }
-            addChip(row, cv)
-        }
-        addChip(row, chipView("+ " + tr("Folder", "Папка"), false) { askFolderName(null, null) })
-    }
-
     private fun toggleFav(si: ScanItem) {
         if (favs.contains(si.id)) {
             favs.remove(si.id)
@@ -462,92 +607,7 @@ class LibraryActivity : Activity() {
             favs.add(si.id)
         }
         saveLib()
-        applyFilter()
-    }
-
-    private fun moveToFolder(si: ScanItem) {
-        val opts = ArrayList<String>()
-        opts.add(tr("No folder", "Без папки"))
-        for (fo in folders) opts.add("📁 " + fo)
-        opts.add(tr("+ New folder...", "+ Новая папка..."))
-        AlertDialog.Builder(this)
-            .setTitle(tr("Move to folder", "Переместить в папку"))
-            .setItems(opts.toTypedArray()) { _, w ->
-                if (w == 0) {
-                    folderOf.remove(si.id)
-                    saveLib()
-                    applyFilter()
-                } else if (w <= folders.size) {
-                    folderOf[si.id] = folders[w - 1]
-                    saveLib()
-                    applyFilter()
-                } else {
-                    askFolderName(null, si)
-                }
-            }
-            .show()
-    }
-
-    private fun askFolderName(old: String?, move: ScanItem?) {
-        val et = EditText(this)
-        et.setSingleLine(true)
-        et.hint = tr("Folder name", "Название папки")
-        if (old != null) et.setText(old)
-        val box = LinearLayout(this)
-        box.setPadding(d(22), d(8), d(22), 0)
-        box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        AlertDialog.Builder(this)
-            .setTitle(if (old == null) tr("New folder", "Новая папка") else tr("Rename folder", "Переименовать папку"))
-            .setView(box)
-            .setPositiveButton("OK") { _, _ ->
-                val nm = et.text.toString().replace("\t", " ").replace("\n", " ").trim()
-                if (nm.isNotEmpty()) {
-                    if (old == null) {
-                        if (!folders.contains(nm)) folders.add(nm)
-                        if (move != null) folderOf[move.id] = nm
-                    } else if (nm != old && !folders.contains(nm)) {
-                        val k = folders.indexOf(old)
-                        if (k >= 0) {
-                            folders[k] = nm
-                            for (e in folderOf.keys.toList()) {
-                                if (folderOf[e] == old) folderOf[e] = nm
-                            }
-                            if (curFolder == old) curFolder = nm
-                        }
-                    }
-                    saveLib()
-                    buildChips()
-                    applyFilter()
-                }
-            }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .show()
-    }
-
-    private fun folderMenu(fo: String) {
-        AlertDialog.Builder(this)
-            .setTitle(fo)
-            .setItems(arrayOf(tr("Rename folder", "Переименовать папку"), tr("Delete folder", "Удалить папку"))) { _, w ->
-                if (w == 0) {
-                    askFolderName(fo, null)
-                } else {
-                    AlertDialog.Builder(this)
-                        .setMessage(tr("Delete this folder? Your scans stay in My scans.", "Удалить папку? Сканы останутся в «Мои сканы»."))
-                        .setPositiveButton(tr("Delete", "Удалить")) { _, _ ->
-                            folders.remove(fo)
-                            for (e in folderOf.keys.toList()) {
-                                if (folderOf[e] == fo) folderOf.remove(e)
-                            }
-                            if (curFolder == fo) curFolder = null
-                            saveLib()
-                            buildChips()
-                            applyFilter()
-                        }
-                        .setNegativeButton(tr("Cancel", "Отмена"), null)
-                        .show()
-                }
-            }
-            .show()
+        rev++
     }
 
     private fun saveCopy(si: ScanItem) {
@@ -587,30 +647,20 @@ class LibraryActivity : Activity() {
         }
     }
 
-    private var searchOut: File? = null
-
-    private fun searchable(si: ScanItem) {
-        AlertDialog.Builder(this)
-            .setTitle(tr("Searchable PDF", "PDF с поиском"))
-            .setItems(arrayOf("English", "Русский")) { _, w -> startSearchable(si, if (w == 0) "eng" else "rus") }
-            .show()
-    }
-
     private fun startSearchable(si: ScanItem, lang: String) {
         val out = File(cacheDir, "inkwave_search.pdf")
         searchOut = out
-        val bd = AlertDialog.Builder(this).setMessage(tr("Reading the pages...", "Читаю страницы...")).setCancelable(false).create()
-        bd.show()
+        busyMsg = tr("Reading the pages...", "Читаю страницы...")
         Thread {
             val ok = try {
                 SearchPdf.build(this, File(ScanImg.scansDir(this), si.id), lang, out) { n, total ->
-                    runOnUiThread { bd.setMessage(tr("Page ", "Страница ") + n + " / " + total) }
+                    runOnUiThread { busyMsg = tr("Page ", "Страница ") + n + " / " + total }
                 }
             } catch (e: Throwable) {
                 false
             }
             runOnUiThread {
-                bd.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not make the searchable PDF", "Не получилось создать PDF с поиском"))
                 } else {
@@ -638,45 +688,17 @@ class LibraryActivity : Activity() {
         }.start()
     }
 
-    private fun rename(si: ScanItem) {
-        val et = EditText(this)
-        et.setText(si.name)
-        et.setSingleLine(true)
-        val box = LinearLayout(this)
-        box.setPadding(d(22), d(8), d(22), 0)
-        box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        AlertDialog.Builder(this)
-            .setTitle(tr("Rename", "Переименовать"))
-            .setView(box)
-            .setPositiveButton("OK") { _, _ ->
-                val n = et.text.toString().trim().replace("\n", " ")
-                if (n.isNotEmpty()) {
-                    try {
-                        val meta = File(File(ScanImg.scansDir(this), si.id), "meta.txt")
-                        meta.writeText(n + "\n" + si.created + "\n" + si.pages + "\n")
-                        si.name = n
-                        applyFilter()
-                    } catch (e: Exception) {
-                        toast(tr("Could not rename", "Не получилось переименовать"))
-                    }
-                }
+    private fun doRename(si: ScanItem, raw: String) {
+        val n = raw.trim().replace("\n", " ")
+        if (n.isNotEmpty()) {
+            try {
+                val meta = File(File(ScanImg.scansDir(this), si.id), "meta.txt")
+                meta.writeText(n + "\n" + si.created + "\n" + si.pages + "\n")
+                si.name = n
+                rev++
+            } catch (e: Exception) {
+                toast(tr("Could not rename", "Не получилось переименовать"))
             }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .show()
-    }
-
-    private fun confirmDelete(si: ScanItem) {
-        AlertDialog.Builder(this)
-            .setMessage(tr("Delete this scan?", "Удалить этот скан?"))
-            .setPositiveButton(tr("Delete", "Удалить")) { _, _ ->
-                File(ScanImg.scansDir(this), si.id).deleteRecursively()
-                thumbs.remove(si.id)
-                favs.remove(si.id)
-                folderOf.remove(si.id)
-                saveLib()
-                load()
-            }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .show()
+        }
     }
 }

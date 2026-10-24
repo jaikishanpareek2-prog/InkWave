@@ -527,6 +527,16 @@ class CropView(context: Context) : View(context) {
     private var lastY = 0f
     private val path = Path()
     private val clipC = Path()
+    var accent: Int = Color.rgb(255, 182, 39)
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var scrim: Int = Color.argb(140, 20, 18, 58)
+        set(v) {
+            field = v
+            invalidate()
+        }
 
     private fun fit(): RectF {
         val b = bmp ?: return RectF(0f, 0f, width.toFloat(), height.toFloat())
@@ -572,11 +582,11 @@ class CropView(context: Context) : View(context) {
         path.lineTo(pts[6], pts[7])
         path.close()
         p.style = Paint.Style.FILL
-        p.color = Color.argb(140, 20, 18, 58)
+        p.color = scrim
         c.drawPath(path, p)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 2.5f * dp
-        p.color = SAFFRON
+        p.color = accent
         path.reset()
         path.moveTo(pts[0], pts[1])
         path.lineTo(pts[2], pts[3])
@@ -598,12 +608,12 @@ class CropView(context: Context) : View(context) {
             p.color = Color.WHITE
             c.drawLine(hp[0] - ex, hp[1] - ey, hp[0] + ex, hp[1] + ey, p)
             p.strokeWidth = 5f * dp
-            p.color = AQUA
+            p.color = accent
             c.drawLine(hp[0] - ex, hp[1] - ey, hp[0] + ex, hp[1] + ey, p)
         }
         for (i in 0 until 4) {
             p.style = Paint.Style.FILL
-            p.color = AQUA
+            p.color = accent
             c.drawCircle(pts[i * 2], pts[i * 2 + 1], 11f * dp, p)
             p.style = Paint.Style.STROKE
             p.strokeWidth = 2.5f * dp
