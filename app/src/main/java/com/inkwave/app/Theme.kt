@@ -175,6 +175,21 @@ class GlyphPainter {
                 c.drawLine(x + 0.24f * s, y + 0.62f * s, x + 0.76f * s, y + 0.62f * s, g)
                 c.drawLine(x + 0.50f * s, y + 0.42f * s, x + 0.50f * s, y + 0.84f * s, g)
             }
+            15 -> {
+                c.drawRoundRect(x + 0.26f * s, y + 0.18f * s, x + 0.74f * s, y + 0.82f * s, rr, rr, g)
+                c.drawLine(x + 0.39f * s, y + 0.41f * s, x + 0.61f * s, y + 0.63f * s, g)
+                c.drawLine(x + 0.61f * s, y + 0.41f * s, x + 0.39f * s, y + 0.63f * s, g)
+            }
+            16 -> {
+                c.drawRoundRect(x + 0.20f * s, y + 0.18f * s, x + 0.60f * s, y + 0.66f * s, rr, rr, g)
+                c.drawLine(x + 0.30f * s, y + 0.34f * s, x + 0.50f * s, y + 0.34f * s, g)
+                c.drawLine(x + 0.30f * s, y + 0.48f * s, x + 0.46f * s, y + 0.48f * s, g)
+                c.drawLine(x + 0.55f * s, y + 0.76f * s, x + 0.75f * s, y + 0.55f * s, g)
+                c.drawLine(x + 0.75f * s, y + 0.55f * s, x + 0.80f * s, y + 0.60f * s, g)
+                c.drawLine(x + 0.80f * s, y + 0.60f * s, x + 0.60f * s, y + 0.81f * s, g)
+                c.drawLine(x + 0.60f * s, y + 0.81f * s, x + 0.52f * s, y + 0.83f * s, g)
+                c.drawLine(x + 0.52f * s, y + 0.83f * s, x + 0.55f * s, y + 0.76f * s, g)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)

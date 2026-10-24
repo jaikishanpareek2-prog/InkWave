@@ -579,6 +579,7 @@ private fun QuickCard(item: QuickItem, index: Int) {
     Column(
         Modifier
             .width(108.dp)
+            .height(128.dp)
             .inkClick(onClick = item.onClick)
             .clip(shape)
             .background(c.surface2)

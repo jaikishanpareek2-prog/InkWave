@@ -140,7 +140,7 @@ private fun MiniPhone(c: InkColors, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
     val ctx = LocalContext.current
     val light = remember(cfg, mode) { buildInkColors(cfg.copy(mode = ThemeMode.LIGHT), false, false, ctx) }
@@ -149,8 +149,7 @@ private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, onCl
     }
     val shape = RoundedCornerShape(20.dp)
     Column(
-        Modifier
-            .width(84.dp)
+        modifier
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
@@ -160,7 +159,8 @@ private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, onCl
     ) {
         Box(
             Modifier
-                .size(width = 84.dp, height = 128.dp)
+                .fillMaxWidth()
+                .height(116.dp)
                 .clip(shape)
                 .border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outline, shape)
         ) {
@@ -194,7 +194,7 @@ private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, onCl
 private class PaletteItem(val id: String, val label: String, val brush: Brush?)
 
 @Composable
-private fun PaletteDot(item: PaletteItem, selected: Boolean, onClick: () -> Unit) {
+private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
     val m = Ink.motion
     val dark = c.dark
@@ -204,8 +204,7 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, onClick: () -> Unit
     val t by animateFloatAsState(if (selected) 1f else 0f, m.bouncy<Float>(), label = "dot")
     val shape: Shape = MorphShape(IconShape.CIRCLE, IconShape.COOKIE, t)
     Column(
-        Modifier
-            .width(76.dp)
+        modifier
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
@@ -213,7 +212,7 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, onClick: () -> Unit
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(64.dp).clip(shape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(58.dp).clip(shape), contentAlignment = Alignment.Center) {
             val b = item.brush
             if (b != null) {
                 Box(Modifier.fillMaxSize().background(b))
@@ -238,12 +237,12 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun PaletteRow(items: List<PaletteItem>, current: String, onPick: (String) -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        items.forEach { it2 -> PaletteDot(it2, it2.id == current) { onPick(it2.id) } }
+private fun PaletteGrid(items: List<PaletteItem>, current: String, onPick: (String) -> Unit) {
+    items.chunked(4).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            row.forEach { it2 -> PaletteDot(it2, it2.id == current, Modifier.weight(1f)) { onPick(it2.id) } }
+            for (k in row.size until 4) Spacer(Modifier.weight(1f))
+        }
     }
 }
 
@@ -257,12 +256,11 @@ private val HUE_BRUSH = Brush.horizontalGradient(
 // ---------- shape pickers ----------
 
 @Composable
-private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
     val shape = PolarShape(kind)
     Column(
-        Modifier
-            .width(68.dp)
+        modifier
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
@@ -272,7 +270,7 @@ private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, o
     ) {
         Box(
             Modifier
-                .size(56.dp)
+                .size(52.dp)
                 .background(if (selected) c.primary else c.primaryContainer, shape)
                 .border(if (selected) 3.dp else 0.dp, if (selected) c.text else Color.Transparent, shape),
             contentAlignment = Alignment.Center
@@ -285,11 +283,10 @@ private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, o
 }
 
 @Composable
-private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
     Column(
-        Modifier
-            .width(92.dp)
+        modifier
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
@@ -299,7 +296,8 @@ private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, onCl
     ) {
         Box(
             Modifier
-                .size(width = 88.dp, height = 58.dp)
+                .fillMaxWidth()
+                .height(56.dp)
                 .background(if (selected) c.primary else c.primaryContainer, shape)
                 .border(if (selected) 3.dp else 0.dp, if (selected) c.text else Color.Transparent, shape),
             contentAlignment = Alignment.Center
@@ -422,20 +420,25 @@ fun StudioScreen(
                     InkSection(tr("Preview", "Просмотр"), IconKind.HOME) { MiniHome() }
 
                     InkSection(tr("Theme", "Тема"), IconKind.CONTRAST) {
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            for (md in ThemeMode.values()) {
-                                ThemeCard(md, cfg, cfg.mode == md) { onChange(cfg.copy(mode = md)) }
+                        ThemeMode.values().toList().chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { md ->
+                                    ThemeCard(md, cfg, cfg.mode == md, Modifier.weight(1f)) { onChange(cfg.copy(mode = md)) }
+                                }
+                                for (k in row.size until 3) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
 
                     InkSection(tr("Palette", "Палитра"), IconKind.DROP) {
-                        PaletteRow(standard, cfg.accent) { pick(it) }
-                        PaletteRow(premium, cfg.accent) { pick(it) }
-                        PaletteRow(special, cfg.accent) { pick(it) }
+                        InkText(tr("Colors", "Цвета"), size = 13, color = c.subtle)
+                        PaletteGrid(standard, cfg.accent) { pick(it) }
+                        Spacer(Modifier.height(4.dp))
+                        InkText(tr("Premium", "Премиум"), size = 13, color = c.subtle)
+                        PaletteGrid(premium, cfg.accent) { pick(it) }
+                        Spacer(Modifier.height(4.dp))
+                        InkText(tr("Special", "Особые"), size = 13, color = c.subtle)
+                        PaletteGrid(special, cfg.accent) { pick(it) }
                     }
 
                     AnimatedVisibility(
@@ -473,25 +476,22 @@ fun StudioScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         InkText(tr("Icon shape", "Форма значков"), size = 13, color = c.subtle)
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val kinds = IconShape.values()
                             for (i in kinds.indices) {
-                                IconShapeChoice(kinds[i], iconNames[i], cfg.iconShape == kinds[i]) { onChange(cfg.copy(iconShape = kinds[i])) }
+                                IconShapeChoice(kinds[i], iconNames[i], cfg.iconShape == kinds[i], Modifier.weight(1f)) { onChange(cfg.copy(iconShape = kinds[i])) }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                         InkText(tr("Scan card shape", "Форма карточки скана"), size = 13, color = c.subtle)
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            for (i in heroKinds.indices) {
-                                HeroShapeChoice(heroShapeOf(heroKinds[i], autoHero), heroNames[i], cfg.heroShape == heroKinds[i]) {
-                                    onChange(cfg.copy(heroShape = heroKinds[i]))
+                        heroKinds.indices.toList().chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { i ->
+                                    HeroShapeChoice(heroShapeOf(heroKinds[i], autoHero), heroNames[i], cfg.heroShape == heroKinds[i], Modifier.weight(1f)) {
+                                        onChange(cfg.copy(heroShape = heroKinds[i]))
+                                    }
                                 }
+                                for (k in row.size until 3) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
