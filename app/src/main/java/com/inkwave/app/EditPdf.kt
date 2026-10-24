@@ -58,8 +58,10 @@ import kotlin.math.min
 // Edited pages are redrawn as pictures (old text is really gone), other pages stay untouched.
 
 class EBlock(val x: Float, var x2: Float, val y: Float, val fs: Float, var text: String, val bold: Boolean, val italic: Boolean, val font: Int) {
-    fun top(): Float = y - fs * 0.9f
-    fun bottom(): Float = y + fs * 0.28f
+    var topOv = Float.NaN
+    var botOv = Float.NaN
+    fun top(): Float = if (topOv.isNaN()) y - fs * 0.9f else topOv
+    fun bottom(): Float = if (botOv.isNaN()) y + fs * 0.28f else botOv
 }
 
 class EItem(
@@ -625,7 +627,17 @@ class EditPdfActivity : Activity() {
                         }
                         cache.put(src, bmp)
                     }
-                    if (!blocksOf.containsKey(src)) blocksOf[src] = extractBlocks(src)
+                    if (!blocksOf.containsKey(src)) {
+                        var bl = extractBlocks(src)
+                        if (bl.size < 2) {
+                            ui.post {
+                                adapter?.notifyDataSetChanged()
+                                toast(tr("Reading the scanned page, please wait...", "Читаю отсканированную страницу, подождите..."))
+                            }
+                            bl = ocrBlocks(src)
+                        }
+                        blocksOf[src] = bl
+                    }
                 }
             } catch (t: Throwable) {
                 if (!blocksOf.containsKey(src)) blocksOf[src] = emptyList()
@@ -635,6 +647,30 @@ class EditPdfActivity : Activity() {
                 adapter?.notifyDataSetChanged()
             }
         }
+    }
+
+    private fun ocrBlocks(src: Int): List<EBlock> {
+        val r = renderer ?: return emptyList()
+        val sz = sizes[src]
+        val sc = min(2400f / max(sz[0], sz[1]), 3.4f)
+        val bw = max(1, (sz[0] * sc).toInt())
+        val bh = max(1, (sz[1] * sc).toInt())
+        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(Color.WHITE)
+        val pg = r.openPage(src)
+        try {
+            pg.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        } finally {
+            pg.close()
+        }
+        var out: List<EBlock> = emptyList()
+        try {
+            out = OcrLayout.parse(OcrLayout.hocr(this, bmp), sc)
+        } catch (t: Throwable) {
+        } finally {
+            bmp.recycle()
+        }
+        return out
     }
 
     private fun extractBlocks(src: Int): List<EBlock> {

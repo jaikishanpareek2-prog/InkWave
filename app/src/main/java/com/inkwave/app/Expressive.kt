@@ -68,6 +68,20 @@ val LocalShapeClock = compositionLocalOf<State<Float>> { ConstClock }
 fun rememberShapeClock(): State<Float> {
     val moving = Ink.cfg.shapesMove && Ink.motion.mode == MotionMode.FULL
     if (!moving) return ConstClock
+    // smart: weaker phones turn the shapes a bit lighter, strong phones stay full
+    val lite = InkDevice.weak(androidx.compose.ui.platform.LocalContext.current) && Ink.cfg.perf != PerfMode.QUALITY
+    if (lite) {
+        val st = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val t0 = System.nanoTime()
+            while (true) {
+                val el = (System.nanoTime() - t0) / 60_000_000_000.0
+                st.value = (el - Math.floor(el)).toFloat()
+                kotlinx.coroutines.delay(40)
+            }
+        }
+        return st
+    }
     val clock = rememberInfiniteTransition(label = "inkShapes")
     return clock.animateFloat(
         initialValue = 0f,

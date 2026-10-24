@@ -453,14 +453,29 @@ fun InkWaveBackdrop(modifier: Modifier = Modifier, single: Boolean = false) {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     if (m.bgFx && visible) {
-        val t = rememberInfiniteTransition(label = "waves")
-        val ph by t.animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
-            label = "ph"
-        )
-        WavesCanvas(modifier, c.primary, c.tertiary, single) { ph }
+        // smart: weaker phones draw the slow waves a bit lighter, strong phones stay full
+        val lite = InkDevice.weak(androidx.compose.ui.platform.LocalContext.current) && Ink.cfg.perf != PerfMode.QUALITY
+        if (lite) {
+            val ph = remember { mutableStateOf(0f) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                val t0 = System.nanoTime()
+                while (true) {
+                    val el = (System.nanoTime() - t0) / 14_000_000_000.0
+                    ph.value = ((el - Math.floor(el)) * 2.0 * PI).toFloat()
+                    kotlinx.coroutines.delay(45)
+                }
+            }
+            WavesCanvas(modifier, c.primary, c.tertiary, single) { ph.value }
+        } else {
+            val t = rememberInfiniteTransition(label = "waves")
+            val ph by t.animateFloat(
+                initialValue = 0f,
+                targetValue = (2.0 * PI).toFloat(),
+                animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
+                label = "ph"
+            )
+            WavesCanvas(modifier, c.primary, c.tertiary, single) { ph }
+        }
     } else {
         WavesCanvas(modifier, c.primary, c.tertiary, single) { 0f }
     }
