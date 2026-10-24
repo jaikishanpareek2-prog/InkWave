@@ -75,6 +75,7 @@ class ScanEditActivity : ComponentActivity() {
     private var rev by mutableIntStateOf(0)
     private var token = 0
     private var scanName by mutableStateOf("")
+    private var scanNameAuto = ""
     private var shownBmp by mutableStateOf<Bitmap?>(null)
     private var lastBmp: Bitmap? = null
     private var pressing = false
@@ -107,6 +108,7 @@ class ScanEditActivity : ComponentActivity() {
             return
         }
         scanName = tr("Scan ", "Скан ") + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+        scanNameAuto = scanName
         val act = this
         setContent {
             InkWaveTheme(ThemeStore.load(act)) {
@@ -920,6 +922,13 @@ class ScanEditActivity : ComponentActivity() {
                 FileOutputStream(File(dir, "thumb.jpg")).use { th.compress(Bitmap.CompressFormat.JPEG, 80, it) }
                 if (!ScanImg.makePdf(finals, File(dir, "scan.pdf"))) throw Exception("pdf")
                 File(dir, "meta.txt").writeText(name + "\n" + System.currentTimeMillis() + "\n" + finals.size + "\n")
+                if (name == scanNameAuto && SmartScan.enabled(this)) {
+                    val first = snap[0].snap()
+                    first.sigs.clear()
+                    first.marks.clear()
+                    val act = this
+                    SmartScan.renameLater(dir, name) { SmartScan.readTitleText(act, first) }
+                }
             } catch (e: Throwable) {
                 ok = false
             }

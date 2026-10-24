@@ -160,9 +160,17 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
 }
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors; var engine by remember { mutableStateOf(ScannerPrefs.engine(ctx)) }
+    var smart by remember { mutableStateOf(SmartScan.enabled(ctx)) }
     InkGroup {
         ChoiceRow(RowPos.FIRST, IconKind.SCAN, tr("Smart scanner (Google)", "Умный сканер (Google)"), tr("Automatic capture, edges and shadow cleaning. Uses Google Play services on this phone.", "Автоснимок, края и очистка теней. Работает через сервисы Google Play на этом телефоне."), engine == "google") { engine = "google"; ScannerPrefs.set(ctx, "google") }
         ChoiceRow(RowPos.LAST, IconKind.SPARK, tr("InkWave camera", "Камера InkWave"), tr("Live outline and auto capture in your theme. Works without Google.", "Живая рамка и автоснимок в вашей теме. Работает без Google."), engine == "inkwave") { engine = "inkwave"; ScannerPrefs.set(ctx, "inkwave") }
+    }
+    InkGroup {
+        InkToggleRow(
+            RowPos.ONLY, tr("Smart helpers", "Умные помощники"),
+            tr("Names a new scan from its first words. Works on this phone, nothing is sent out.", "Называет новый скан по первым словам. Работает на телефоне, ничего не отправляется."),
+            smart, { smart = it; SmartScan.setEnabled(ctx, it) }
+        ) { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }
     InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
