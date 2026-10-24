@@ -79,6 +79,16 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 
@@ -404,29 +414,123 @@ private fun themeTint(h: Float, dark: Boolean): ThemeTint =
     if (dark) ThemeTint(hsl(h, 0.28f, 0.20f), hsl(h, 0.30f, 0.27f), hsl(h, 0.75f, 0.88f), hsl(h, 0.30f, 0.31f))
     else ThemeTint(hsl(h, 0.62f, 0.90f), hsl(h, 0.55f, 0.82f), hsl(h, 0.60f, 0.24f), hsl(h, 0.55f, 0.80f))
 
-// A tile in the same Material 3 Expressive style as the Settings tiles: own color, big shape in the corner, matching icon badge.
+// ---------- InkWave's own look for the Theme tiles: soft ink waves inside, and the real choice shown ----------
+
+private val LocalTileWave = compositionLocalOf<() -> Float> { { 0f } }
+
+// One slow clock for all tile waves. It only runs while Ink wave background is on and the screen is visible.
 @Composable
-private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 112.dp, onClick: () -> Unit) {
-    val c = Ink.colors
+private fun TileWaveHost(content: @Composable () -> Unit) {
     val m = Ink.motion
-    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.55f), c.text, c.surface2) else themeTint(hue, c.dark)
-    val phase = LocalShapeClock.current
-    var shown by remember { mutableStateOf(!m.animated) }
-    LaunchedEffect(Unit) { shown = true }
-    val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "tileShape")
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var visible by remember { mutableStateOf(true) }
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) visible = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) visible = false
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    val inf = rememberInfiniteTransition(label = "tileWaves")
+    val ph by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "ph")
+    val on = m.bgFx
+    CompositionLocalProvider(LocalTileWave provides { if (on && visible) ph else 0f }) { content() }
+}
+
+private fun DrawScope.drawTileWaves(c1: Color, c2: Color, phase: Float, seed: Int) {
+    val w = size.width
+    val h = size.height
+    val twoPi = (2.0 * PI).toFloat()
+    val a = phase * twoPi
+    for (layer in 0..1) {
+        val base = h * (if (layer == 0) 0.64f else 0.76f)
+        val amp = h * (if (layer == 0) 0.07f else 0.055f)
+        val dir = if (layer == 0) 1f else -1f
+        val freq = if (layer == 0) 1.3f else 1.8f
+        val p = Path()
+        p.moveTo(0f, h)
+        p.lineTo(0f, base)
+        val step = w / 28f
+        var x = 0f
+        while (x < w + step) {
+            val xx = if (x > w) w else x
+            p.lineTo(xx, base + amp * sin(xx / w * twoPi * freq + dir * a + seed * 0.9f))
+            x += step
+        }
+        p.lineTo(w, h)
+        p.close()
+        drawPath(p, if (layer == 0) c1 else c2)
+    }
+}
+
+@Composable
+private fun TinyPhone(c: InkColors, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier.clip(shape).background(c.bg).border(1.dp, c.outline, shape).padding(5.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Box(Modifier.fillMaxWidth(0.6f).height(4.dp).clip(RoundedCornerShape(50)).background(c.surface3))
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(c.primaryContainer))
+            Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(c.tertiaryContainer))
+        }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(c.primary))
+    }
+}
+
+@Composable
+private fun ModeLive(cfg: ThemeConfig) {
+    val ctx = LocalContext.current
+    val light = remember(cfg) { buildInkColors(cfg.copy(mode = ThemeMode.LIGHT), false, false, ctx) }
+    val dark = remember(cfg) {
+        buildInkColors(cfg.copy(mode = if (cfg.mode == ThemeMode.SYSTEM) ThemeMode.DARK else cfg.mode), true, cfg.mode == ThemeMode.OLED, ctx)
+    }
+    when (cfg.mode) {
+        ThemeMode.LIGHT -> TinyPhone(light, Modifier.size(40.dp, 58.dp))
+        ThemeMode.SYSTEM -> Box(Modifier.size(62.dp, 64.dp)) {
+            TinyPhone(light, Modifier.align(Alignment.TopStart).size(38.dp, 56.dp))
+            TinyPhone(dark, Modifier.align(Alignment.BottomEnd).size(38.dp, 56.dp))
+        }
+        else -> TinyPhone(dark, Modifier.size(40.dp, 58.dp))
+    }
+}
+
+@Composable
+private fun ColorsLive() {
+    val c = Ink.colors
+    val ring = Color.White.copy(alpha = 0.7f)
+    Box(Modifier.size(58.dp, 34.dp)) {
+        Box(Modifier.size(28.dp).align(Alignment.CenterStart).background(c.primary, CircleShape).border(2.dp, ring, CircleShape))
+        Box(Modifier.size(28.dp).align(Alignment.Center).background(c.secondary, CircleShape).border(2.dp, ring, CircleShape))
+        Box(Modifier.size(28.dp).align(Alignment.CenterEnd).background(c.tertiary, CircleShape).border(2.dp, ring, CircleShape))
+    }
+}
+
+@Composable
+private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 112.dp, live: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) {
+    val c = Ink.colors
+    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.35f), c.text, c.surface2) else themeTint(hue, c.dark)
+    val wave = LocalTileWave.current
     Column(
         modifier
             .heightIn(min = minH)
             .inkClick(onClick = onClick)
             .clip(RoundedCornerShape(32.dp))
             .background(t.tile)
-            .drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }
+            .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = 0.55f), wave(), variant) }
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(Modifier.size(48.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) {
-            if (icon != null) InkIcon(icon, t.fg, Modifier.size(24.dp)) else InkText(glyph, size = 22, weight = FontWeight.Bold, color = t.fg)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(48.dp).background(t.badge, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
+                if (icon != null) InkIcon(icon, t.fg, Modifier.size(24.dp)) else InkText(glyph, size = 22, weight = FontWeight.Bold, color = t.fg)
+            }
+            Spacer(Modifier.weight(1f))
+            if (live != null) live(t.fg)
         }
         Spacer(Modifier.height(12.dp))
         Column {
@@ -558,21 +662,27 @@ fun StudioScreen(
                     StudioTab.SHAPES to styleNames.getOrElse(cfg.shape.ordinal) { "" },
                     StudioTab.MOTION to motionNames.getOrElse(cfg.motion.ordinal) { "" }
                 )
-                ShapeClockHost {
+                TileWaveHost {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Rise(1) {
-                            StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 112.dp) { openTab(StudioTab.MODE) }
+                            StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 112.dp, live = { _ -> ModeLive(cfg) }) { openTab(StudioTab.MODE) }
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Rise(2, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), IconKind.DROP, "", 335f, 1, Modifier.fillMaxSize(), 150.dp) { openTab(StudioTab.COLORS) }
+                                StudioTile(shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), IconKind.DROP, "", 335f, 1, Modifier.fillMaxSize(), 150.dp, live = { _ -> ColorsLive() }) { openTab(StudioTab.COLORS) }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Rise(3) {
-                                    StudioTile(shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), IconKind.SPARK, "", 195f, 2, Modifier.fillMaxWidth(), 110.dp) { openTab(StudioTab.FONT) }
+                                    StudioTile(
+                                        shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), IconKind.SPARK, "", 195f, 2, Modifier.fillMaxWidth(), 110.dp,
+                                        live = { fg -> Text("Aa", fontFamily = InkFonts.family(cfg.font), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1) }
+                                    ) { openTab(StudioTab.FONT) }
                                 }
                                 Rise(4) {
-                                    StudioTile(shortNames.getValue(StudioTab.SHAPES), tileValue.getValue(StudioTab.SHAPES), IconKind.SHAPES, "", 125f, 4, Modifier.fillMaxWidth(), 110.dp) { openTab(StudioTab.SHAPES) }
+                                    StudioTile(
+                                        shortNames.getValue(StudioTab.SHAPES), tileValue.getValue(StudioTab.SHAPES), IconKind.SHAPES, "", 125f, 4, Modifier.fillMaxWidth(), 110.dp,
+                                        live = { fg -> Box(Modifier.size(40.dp).background(fg.copy(alpha = 0.85f), PolarShape(cfg.iconShape))) }
+                                    ) { openTab(StudioTab.SHAPES) }
                                 }
                             }
                         }
