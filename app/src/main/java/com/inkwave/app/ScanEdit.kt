@@ -305,7 +305,6 @@ class ScanEditActivity : ComponentActivity() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ScChip(tr("Cancel", "Отмена"), Modifier.weight(1f), hpad = 6, height = 44) { closeCrop() }
-                ScChip(tr("Auto", "Авто"), Modifier.weight(1f), hpad = 6, height = 44) { cropAuto() }
                 ScChip(tr("All", "Всё"), Modifier.weight(1f), hpad = 6, height = 44) { cropAll() }
                 InkButton(tr("Apply ✓", "Готово ✓"), { applyCrop() }, Modifier.weight(1.2f))
             }
@@ -580,14 +579,9 @@ class ScanEditActivity : ComponentActivity() {
         val my = ++token
         val pg = page()
         val snap = pg.snap()
-        val needAuto = pg.corners == null && !pg.auto
         val needSmart = SmartScan.enabled(this) && !pg.smart && pg.filter == 0
         val needBlur = SmartScan.enabled(this) && pg.blur == 0
         exec.execute {
-            if (needAuto) {
-                val small = ScanImg.decode(snap.raw, 900)
-                if (small != null) snap.corners = ScanImg.autoCorners(small)
-            }
             var smartF = 0
             if (needSmart) {
                 val sb = ScanImg.process(snap, 400, false)
@@ -603,10 +597,6 @@ class ScanEditActivity : ComponentActivity() {
             ui.post {
                 if (blurry != 0 && pg.blur == 0) pg.blur = blurry
                 if (my == token) {
-                    if (needAuto && snap.corners != null && pg.corners == null) {
-                        pg.corners = snap.corners
-                        pg.auto = true
-                    }
                     if (needSmart) {
                         pg.smart = true
                         if (smartF > 0 && pg.filter == 0) pg.filter = smartF
@@ -830,12 +820,12 @@ class ScanEditActivity : ComponentActivity() {
     private fun openCrop() {
         val pg = page()
         cropBmp = null
-        cropCorners = floatArrayOf(0.04f, 0.04f, 0.96f, 0.04f, 0.96f, 0.96f, 0.04f, 0.96f)
+        cropCorners = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
         showCrop = true
         exec.execute {
             val b = ScanImg.decode(pg.raw, 1400)
             val c = pg.corners
-            val cc = c?.copyOf() ?: (if (b != null) ScanImg.autoCorners(b) else floatArrayOf(0.04f, 0.04f, 0.96f, 0.04f, 0.96f, 0.96f, 0.04f, 0.96f))
+            val cc = c?.copyOf() ?: floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
             ui.post {
                 cropCorners = cc
                 cropBmp = b
@@ -845,14 +835,6 @@ class ScanEditActivity : ComponentActivity() {
 
     private fun closeCrop() {
         showCrop = false
-    }
-
-    private fun cropAuto() {
-        val b = cropBmp ?: return
-        exec.execute {
-            val c = ScanImg.autoCorners(b)
-            ui.post { cropCorners = c }
-        }
     }
 
     private fun cropAll() {
