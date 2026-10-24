@@ -8,7 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -217,12 +222,8 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             if (b != null) {
                 Box(Modifier.fillMaxSize().background(b))
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth().background(cols.primary))
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        Box(Modifier.weight(1f).fillMaxSize().background(cols.primaryContainer))
-                        Box(Modifier.weight(1f).fillMaxSize().background(cols.tertiary))
-                    }
+                Box(Modifier.fillMaxSize().background(cols.primaryContainer), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp).background(cols.primary, CircleShape))
                 }
             }
             if (selected) {
@@ -315,7 +316,7 @@ private fun FontChoice(id: String, label: String, selected: Boolean, modifier: M
     val shape = Ink.shapes.medium
     val fam = InkFonts.family(id)
     val fg = if (selected) c.onPrimaryContainer else c.text
-    Column(
+    Row(
         modifier
             .clip(shape)
             .background(if (selected) c.primaryContainer else c.surface2)
@@ -325,35 +326,51 @@ private fun FontChoice(id: String, label: String, selected: Boolean, modifier: M
                 this.selected = selected
                 contentDescription = label
             }
-            .padding(14.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Aa Яя", fontFamily = fam, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 14.sp, color = fg, maxLines = 1)
+        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 15.sp, color = fg, maxLines = 1, modifier = Modifier.weight(1f))
+        Text("Aa Яя 123", fontFamily = fam, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
+// ---------- tabbed studio: preview on top, small tabs, one calm panel at a time ----------
+
+private enum class StudioTab { MODE, COLORS, FONT, SHAPES, MOTION }
+
 @Composable
-private fun StudioHeader() {
+private fun Rise(i: Int, content: @Composable () -> Unit) {
+    val m = Ink.motion
+    var shown by remember { mutableStateOf(!m.animated) }
+    LaunchedEffect(Unit) { shown = true }
+    val k by animateFloatAsState(
+        if (shown) 1f else 0f,
+        tween(320, delayMillis = if (m.animated) i * 45 else 0),
+        label = "rise"
+    )
+    Box(Modifier.graphicsLayer { alpha = k; translationY = (1f - k) * 40f }) { content() }
+}
+
+@Composable
+private fun StudioTabPill(label: String, icon: IconKind, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
-    Box(
+    val bg by animateColorAsState(if (selected) c.primary else c.bg.copy(alpha = 0.6f), label = "tabBg")
+    val fg by animateColorAsState(if (selected) c.onPrimary else c.onPrimaryContainer, label = "tabFg")
+    Row(
         Modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(c.primaryContainer, c.bg)))
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = label
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        InkWaveBackdrop(Modifier.fillMaxWidth().height(200.dp), single = true)
-        Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 22.dp)) {
-            Box(
-                Modifier.size(60.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
-                contentAlignment = Alignment.Center
-            ) { InkIcon(IconKind.DROP, c.onPrimaryContainer, Modifier.size(30.dp)) }
-            Spacer(Modifier.height(16.dp))
-            InkText(tr("Make it yours", "Сделайте своим"), size = 36, weight = FontWeight.Medium, color = c.onPrimaryContainer)
-            InkText(
-                tr("Theme, shapes, motion and density", "Тема, формы, анимации и плотность"),
-                size = 15, color = c.onPrimaryContainer.copy(alpha = 0.8f)
-            )
-        }
+        InkIcon(icon, fg, Modifier.size(18.dp))
+        InkText(label, size = 14, weight = if (selected) FontWeight.Medium else FontWeight.Normal, color = fg, maxLines = 1)
     }
 }
 
@@ -370,6 +387,7 @@ fun StudioScreen(
     val ctx = LocalContext.current
     val dynamicOk = Build.VERSION.SDK_INT >= 31
     var classic by remember { mutableStateOf(HomePrefs.classic(ctx)) }
+    var tab by remember { mutableStateOf(StudioTab.MODE) }
 
     val standard = InkAccents.standard.map { PaletteItem(it.id, it.label, null) }
     val premium = InkAccents.premium.map { PaletteItem(it.id, it.label, null) }
@@ -409,186 +427,280 @@ fun StudioScreen(
     )
     val autoHero = inkShapes(cfg.shape).hero
 
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    val tabInfo = listOf(
+        Triple(StudioTab.MODE, tr("Mode", "Режим"), IconKind.CONTRAST),
+        Triple(StudioTab.COLORS, tr("Colors", "Цвета"), IconKind.DROP),
+        Triple(StudioTab.FONT, tr("Font", "Шрифт"), IconKind.SPARK),
+        Triple(StudioTab.SHAPES, tr("Shapes", "Формы"), IconKind.SHAPES),
+        Triple(StudioTab.MOTION, tr("Motion", "Анимации"), IconKind.WAVE)
+    )
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(c.primaryContainer, c.primaryContainer.copy(alpha = 0.7f))))
+    ) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                StudioHeader()
-                Column(
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(28.dp)
-                ) {
-                    InkSection(tr("Preview", "Просмотр"), IconKind.HOME) { MiniHome() }
-
-                    InkSection(tr("Theme", "Тема"), IconKind.CONTRAST) {
-                        ThemeMode.values().toList().chunked(3).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                row.forEach { md ->
-                                    ThemeCard(md, cfg, cfg.mode == md, Modifier.weight(1f)) { onChange(cfg.copy(mode = md)) }
-                                }
-                                for (k in row.size until 3) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-
-                    InkSection(tr("Palette", "Палитра"), IconKind.DROP) {
-                        InkText(tr("Colors", "Цвета"), size = 13, color = c.subtle)
-                        PaletteGrid(standard, cfg.accent) { pick(it) }
-                        Spacer(Modifier.height(4.dp))
-                        InkText(tr("Premium", "Премиум"), size = 13, color = c.subtle)
-                        PaletteGrid(premium, cfg.accent) { pick(it) }
-                        Spacer(Modifier.height(4.dp))
-                        InkText(tr("Special", "Особые"), size = 13, color = c.subtle)
-                        PaletteGrid(special, cfg.accent) { pick(it) }
-                    }
-
-                    AnimatedVisibility(
-                        visible = cfg.accent == "custom",
-                        enter = if (m.animated) fadeIn() + expandVertically() else EnterTransition.None,
-                        exit = if (m.animated) fadeOut() + shrinkVertically() else ExitTransition.None
-                    ) {
-                        InkSection(tr("My color", "Мой цвет"), IconKind.SPARK) {
-                            InkSlider(tr("Main color", "Основной цвет"), cfg.cHue, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue = it)) }
-                            InkSlider(tr("Second color", "Второй цвет"), cfg.cHue2, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue2 = it)) }
-                            InkSlider(tr("Third color", "Третий цвет"), cfg.cHue3, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue3 = it)) }
-                            InkSlider(
-                                tr("Color strength", "Насыщенность"), cfg.cSat, 0f, 1f,
-                                Brush.horizontalGradient(listOf(hsl(cfg.cHue, 0f, 0.6f), hsl(cfg.cHue, 1f, 0.6f)))
-                            ) { onChange(cfg.copy(cSat = it)) }
-                            InkSlider(
-                                tr("Background tint", "Оттенок фона"), cfg.bgTint, 0f, 1f,
-                                Brush.horizontalGradient(listOf(c.surface3, hsl(cfg.cHue, 0.6f, if (c.dark) 0.25f else 0.85f)))
-                            ) { onChange(cfg.copy(bgTint = it)) }
-                        }
-                    }
-
-                    InkSection(tr("Shapes", "Формы"), IconKind.SHAPES) {
-                        InkText(tr("Corner style", "Скругления"), size = 13, color = c.subtle)
-                        val styleNames = listOf(
-                            tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
-                            tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
+            Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(40.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
+                        contentAlignment = Alignment.Center
+                    ) { InkIcon(IconKind.DROP, c.onPrimaryContainer, Modifier.size(22.dp)) }
+                    Column {
+                        InkText(tr("Make it yours", "Сделайте своим"), size = 24, weight = FontWeight.Medium, color = c.onPrimaryContainer)
+                        InkText(
+                            tr("Theme, shapes, motion and density", "Тема, формы, анимации и плотность"),
+                            size = 13, color = c.onPrimaryContainer.copy(alpha = 0.8f)
                         )
-                        styleNames.indices.chunked(2).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { i ->
-                                    InkChip(styleNames[i], cfg.shape.ordinal == i, { onChange(cfg.copy(shape = ShapeStyle.values()[i])) }, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        InkText(tr("Icon shape", "Форма значков"), size = 13, color = c.subtle)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val kinds = IconShape.values()
-                            for (i in kinds.indices) {
-                                IconShapeChoice(kinds[i], iconNames[i], cfg.iconShape == kinds[i], Modifier.weight(1f)) { onChange(cfg.copy(iconShape = kinds[i])) }
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        InkText(tr("Scan card shape", "Форма карточки скана"), size = 13, color = c.subtle)
-                        heroKinds.indices.toList().chunked(3).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { i ->
-                                    HeroShapeChoice(heroShapeOf(heroKinds[i], autoHero), heroNames[i], cfg.heroShape == heroKinds[i], Modifier.weight(1f)) {
-                                        onChange(cfg.copy(heroShape = heroKinds[i]))
-                                    }
-                                }
-                                for (k in row.size until 3) Spacer(Modifier.weight(1f))
-                            }
-                        }
                     }
-
-                    InkSection(tr("Font", "Шрифт"), IconKind.SPARK) {
-                        val fontIds = InkFonts.ids
-                        val fontNames = listOf(tr("System", "Системный"), "Nunito", "Manrope", "Comfortaa")
-                        fontIds.indices.chunked(2).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { i ->
-                                    FontChoice(fontIds[i], fontNames[i], cfg.font == fontIds[i], Modifier.weight(1f)) {
-                                        onChange(cfg.copy(font = fontIds[i]))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    InkSection(tr("Motion and feel", "Анимации и отклик"), IconKind.WAVE) {
-                        InkSegmented(
-                            listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
-                            cfg.motion.ordinal
-                        ) { onChange(cfg.copy(motion = MotionMode.values()[it])) }
-                        InkGroup {
-                            InkToggleRow(
-                                RowPos.FIRST, tr("Haptic feedback", "Вибро отклик"),
-                                tr("Small taps when you press things", "Лёгкие касания при нажатии"),
-                                cfg.haptics, { onChange(cfg.copy(haptics = it)) }
-                            ) { InkIcon(IconKind.HAPTIC, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                            InkToggleRow(
-                                RowPos.MIDDLE, tr("Ink wave background", "Фон с чернильными волнами"),
-                                tr("Off automatically in Performance mode", "Выключается в режиме скорости"),
-                                cfg.bgFx, { onChange(cfg.copy(bgFx = it)) }
-                            ) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                            InkToggleRow(
-                                RowPos.MIDDLE, tr("Moving shapes", "Движущиеся фигуры"),
-                                tr("Settings tiles turn and change form slowly. Needs Full motion.", "Плитки настроек медленно вращаются и меняют форму. Нужны полные анимации."),
-                                cfg.shapesMove, { onChange(cfg.copy(shapesMove = it)) }
-                            ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                            InkToggleRow(
-                                RowPos.MIDDLE, tr("Compact mode", "Компактный режим"),
-                                tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"),
-                                cfg.compact, { onChange(cfg.copy(compact = it)) }
-                            ) { InkIcon(IconKind.COMPACT, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                            InkToggleRow(
-                                RowPos.LAST, tr("High contrast", "Высокая контрастность"),
-                                tr("Clearer text and borders", "Более чёткий текст и границы"),
-                                cfg.highContrast, { onChange(cfg.copy(highContrast = it)) }
-                            ) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                        }
-                    }
-
-                    InkSection(tr("Performance", "Производительность"), IconKind.COMPACT) {
-                        val perfNames = listOf(
-                            tr("Quality", "Качество"), tr("Balanced", "Баланс"),
-                            tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
-                        )
-                        perfNames.indices.chunked(2).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { i ->
-                                    InkChip(perfNames[i], cfg.perf.ordinal == i, { onChange(cfg.copy(perf = PerfMode.values()[i])) }, Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-
-                    InkSection(tr("Home screen", "Главный экран"), IconKind.HOME) {
-                        InkGroup {
-                            InkToggleRow(
-                                RowPos.ONLY, tr("Classic home screen", "Классический главный экран"),
-                                tr("Use the older home. Takes effect next time you open InkWave.", "Старый главный экран. Вступит в силу при следующем запуске."),
-                                classic, {
-                                    classic = it
-                                    HomePrefs.setClassic(ctx, it)
-                                }
-                            ) { InkIcon(IconKind.HOME, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                        }
-                    }
-
-                    InkButton(tr("Reset to defaults", "Сбросить по умолчанию"), onReset, Modifier.fillMaxWidth(), filled = false)
-                    InkText(
-                        tr("Your choice is saved on this phone and used by every new InkWave screen.", "Ваш выбор сохраняется на этом телефоне и используется всеми новыми экранами InkWave."),
-                        size = 13, color = c.subtle
-                    )
-                    Spacer(Modifier.height(8.dp))
                 }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) { MiniHome() }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    tabInfo.forEach { ti ->
+                        StudioTabPill(ti.second, ti.third, tab == ti.first) { tab = ti.first }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
             }
-            Row(
-                modifier = Modifier
+
+            Column(
+                Modifier
+                    .weight(1f)
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(c.bg)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                InkButton(tr("Cancel", "Отмена"), onCancel, Modifier.weight(1f), filled = false)
-                InkButton(tr("Apply", "Применить"), onApply, Modifier.weight(1f), filled = true, hap = Hap.SUCCESS)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    key(tab) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 28.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            when (tab) {
+                                StudioTab.MODE -> {
+                                    Rise(0) { InkText(tr("Mode", "Режим"), size = 22, weight = FontWeight.Medium, color = c.text) }
+                                    ThemeMode.values().toList().chunked(3).forEachIndexed { ri, row ->
+                                        Rise(ri + 1) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                row.forEach { md ->
+                                                    ThemeCard(md, cfg, cfg.mode == md, Modifier.weight(1f)) { onChange(cfg.copy(mode = md)) }
+                                                }
+                                                for (k in row.size until 3) Spacer(Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                StudioTab.COLORS -> {
+                                    Rise(0) { InkText(tr("Colors", "Цвета"), size = 22, weight = FontWeight.Medium, color = c.text) }
+                                    Rise(1) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            InkText(tr("Colors", "Цвета"), size = 13, color = c.subtle)
+                                            PaletteGrid(standard, cfg.accent) { pick(it) }
+                                        }
+                                    }
+                                    Rise(2) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            InkText(tr("Premium", "Премиум"), size = 13, color = c.subtle)
+                                            PaletteGrid(premium, cfg.accent) { pick(it) }
+                                        }
+                                    }
+                                    Rise(3) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            InkText(tr("Special", "Особые"), size = 13, color = c.subtle)
+                                            PaletteGrid(special, cfg.accent) { pick(it) }
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = cfg.accent == "custom",
+                                        enter = if (m.animated) fadeIn() + expandVertically() else EnterTransition.None,
+                                        exit = if (m.animated) fadeOut() + shrinkVertically() else ExitTransition.None
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            InkText(tr("My color", "Мой цвет"), size = 13, color = c.subtle)
+                                            InkSlider(tr("Main color", "Основной цвет"), cfg.cHue, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue = it)) }
+                                            InkSlider(tr("Second color", "Второй цвет"), cfg.cHue2, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue2 = it)) }
+                                            InkSlider(tr("Third color", "Третий цвет"), cfg.cHue3, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue3 = it)) }
+                                            InkSlider(
+                                                tr("Color strength", "Насыщенность"), cfg.cSat, 0f, 1f,
+                                                Brush.horizontalGradient(listOf(hsl(cfg.cHue, 0f, 0.6f), hsl(cfg.cHue, 1f, 0.6f)))
+                                            ) { onChange(cfg.copy(cSat = it)) }
+                                            InkSlider(
+                                                tr("Background tint", "Оттенок фона"), cfg.bgTint, 0f, 1f,
+                                                Brush.horizontalGradient(listOf(c.surface3, hsl(cfg.cHue, 0.6f, if (c.dark) 0.25f else 0.85f)))
+                                            ) { onChange(cfg.copy(bgTint = it)) }
+                                        }
+                                    }
+                                }
+
+                                StudioTab.FONT -> {
+                                    Rise(0) { InkText(tr("Font", "Шрифт"), size = 22, weight = FontWeight.Medium, color = c.text) }
+                                    val fontIds = InkFonts.ids
+                                    val fontNames = listOf(tr("System", "Системный"), "Nunito", "Manrope", "Comfortaa")
+                                    fontIds.forEachIndexed { i, fid ->
+                                        Rise(i + 1) {
+                                            FontChoice(fid, fontNames.getOrElse(i) { fid }, cfg.font == fid, Modifier.fillMaxWidth()) {
+                                                onChange(cfg.copy(font = fid))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                StudioTab.SHAPES -> {
+                                    Rise(0) { InkText(tr("Shapes", "Формы"), size = 22, weight = FontWeight.Medium, color = c.text) }
+                                    Rise(1) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            InkText(tr("Corner style", "Скругления"), size = 13, color = c.subtle)
+                                            val styleNames = listOf(
+                                                tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
+                                                tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
+                                            )
+                                            styleNames.indices.chunked(2).forEach { row ->
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    row.forEach { i ->
+                                                        InkChip(styleNames[i], cfg.shape.ordinal == i, { onChange(cfg.copy(shape = ShapeStyle.values()[i])) }, Modifier.weight(1f))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rise(2) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            InkText(tr("Icon shape", "Форма значков"), size = 13, color = c.subtle)
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                val kinds = IconShape.values()
+                                                for (i in kinds.indices) {
+                                                    IconShapeChoice(kinds[i], iconNames[i], cfg.iconShape == kinds[i], Modifier.weight(1f)) { onChange(cfg.copy(iconShape = kinds[i])) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rise(3) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            InkText(tr("Scan card shape", "Форма карточки скана"), size = 13, color = c.subtle)
+                                            heroKinds.indices.toList().chunked(3).forEach { row ->
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    row.forEach { i ->
+                                                        HeroShapeChoice(heroShapeOf(heroKinds[i], autoHero), heroNames[i], cfg.heroShape == heroKinds[i], Modifier.weight(1f)) {
+                                                            onChange(cfg.copy(heroShape = heroKinds[i]))
+                                                        }
+                                                    }
+                                                    for (k in row.size until 3) Spacer(Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                StudioTab.MOTION -> {
+                                    Rise(0) { InkText(tr("Motion and feel", "Анимации и отклик"), size = 22, weight = FontWeight.Medium, color = c.text) }
+                                    Rise(1) {
+                                        InkSegmented(
+                                            listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
+                                            cfg.motion.ordinal
+                                        ) { onChange(cfg.copy(motion = MotionMode.values()[it])) }
+                                    }
+                                    Rise(2) {
+                                        InkGroup {
+                                            InkToggleRow(
+                                                RowPos.FIRST, tr("Haptic feedback", "Вибро отклик"),
+                                                tr("Small taps when you press things", "Лёгкие касания при нажатии"),
+                                                cfg.haptics, { onChange(cfg.copy(haptics = it)) }
+                                            ) { InkIcon(IconKind.HAPTIC, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                            InkToggleRow(
+                                                RowPos.MIDDLE, tr("Ink wave background", "Фон с чернильными волнами"),
+                                                tr("Off automatically in Performance mode", "Выключается в режиме скорости"),
+                                                cfg.bgFx, { onChange(cfg.copy(bgFx = it)) }
+                                            ) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                            InkToggleRow(
+                                                RowPos.MIDDLE, tr("Moving shapes", "Движущиеся фигуры"),
+                                                tr("Settings tiles turn and change form slowly. Needs Full motion.", "Плитки настроек медленно вращаются и меняют форму. Нужны полные анимации."),
+                                                cfg.shapesMove, { onChange(cfg.copy(shapesMove = it)) }
+                                            ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                            InkToggleRow(
+                                                RowPos.MIDDLE, tr("Compact mode", "Компактный режим"),
+                                                tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"),
+                                                cfg.compact, { onChange(cfg.copy(compact = it)) }
+                                            ) { InkIcon(IconKind.COMPACT, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                            InkToggleRow(
+                                                RowPos.LAST, tr("High contrast", "Высокая контрастность"),
+                                                tr("Clearer text and borders", "Более чёткий текст и границы"),
+                                                cfg.highContrast, { onChange(cfg.copy(highContrast = it)) }
+                                            ) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                        }
+                                    }
+                                    Rise(3) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            InkText(tr("Performance", "Производительность"), size = 13, color = c.subtle)
+                                            val perfNames = listOf(
+                                                tr("Quality", "Качество"), tr("Balanced", "Баланс"),
+                                                tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
+                                            )
+                                            perfNames.indices.chunked(2).forEach { row ->
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    row.forEach { i ->
+                                                        InkChip(perfNames[i], cfg.perf.ordinal == i, { onChange(cfg.copy(perf = PerfMode.values()[i])) }, Modifier.weight(1f))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rise(4) {
+                                        InkGroup {
+                                            InkToggleRow(
+                                                RowPos.ONLY, tr("Classic home screen", "Классический главный экран"),
+                                                tr("Use the older home. Takes effect next time you open InkWave.", "Старый главный экран. Вступит в силу при следующем запуске."),
+                                                classic, {
+                                                    classic = it
+                                                    HomePrefs.setClassic(ctx, it)
+                                                }
+                                            ) { InkIcon(IconKind.HOME, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                        }
+                                    }
+                                    Rise(5) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            InkButton(tr("Reset to defaults", "Сбросить по умолчанию"), onReset, Modifier.fillMaxWidth(), filled = false)
+                                            InkText(
+                                                tr("Your choice is saved on this phone and used by every new InkWave screen.", "Ваш выбор сохраняется на этом телефоне и используется всеми новыми экранами InkWave."),
+                                                size = 13, color = c.subtle
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp)
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(c.outline)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(c.bg)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    InkButton(tr("Cancel", "Отмена"), onCancel, Modifier.weight(1f), filled = false)
+                    InkButton(tr("Apply", "Применить"), onApply, Modifier.weight(1f), filled = true, hap = Hap.SUCCESS)
+                }
             }
         }
     }
