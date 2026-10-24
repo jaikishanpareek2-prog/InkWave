@@ -57,6 +57,12 @@ class PageThumb(context: Context) : View(context) {
     var sel = false
     var lift = false
     var num = 0
+    var cCard = Color.rgb(34, 30, 92)
+    var cRing = AQUA
+    var cOn = INDIGO
+    var cBadge = Color.argb(220, 20, 18, 58)
+    var cBadgeText = Color.WHITE
+    var cLift = SAFFRON
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dp = resources.displayMetrics.density
 
@@ -68,9 +74,9 @@ class PageThumb(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val r = 14f * dp
+        val r = 18f * dp
         p.style = Paint.Style.FILL
-        p.color = Color.rgb(34, 30, 92)
+        p.color = cCard
         c.drawRoundRect(RectF(0f, 0f, w, h), r, r, p)
         val b = bmp
         if (b != null) {
@@ -93,9 +99,9 @@ class PageThumb(context: Context) : View(context) {
             p.color = Color.argb(70, 255, 255, 255)
             c.drawCircle(w / 2f, h / 2f, 9f * dp, p)
         }
-        p.color = Color.argb(220, 20, 18, 58)
+        p.color = cBadge
         c.drawRoundRect(RectF(6f * dp, h - 26f * dp, 36f * dp, h - 6f * dp), 10f * dp, 10f * dp, p)
-        p.color = Color.WHITE
+        p.color = cBadgeText
         p.textSize = 11.5f * dp
         p.textAlign = Paint.Align.CENTER
         c.drawText(num.toString(), 21f * dp, h - 11.5f * dp, p)
@@ -106,14 +112,17 @@ class PageThumb(context: Context) : View(context) {
             c.drawRoundRect(RectF(0f, 0f, w, h), r, r, p)
             p.style = Paint.Style.STROKE
             p.strokeWidth = 3f * dp
-            p.color = SAFFRON
+            p.color = cLift
             c.drawRoundRect(RectF(1.5f * dp, 1.5f * dp, w - 1.5f * dp, h - 1.5f * dp), r, r, p)
             p.style = Paint.Style.FILL
         }
         if (sel) {
+            p.style = Paint.Style.FILL
+            p.color = Color.argb(46, Color.red(cRing), Color.green(cRing), Color.blue(cRing))
+            c.drawRoundRect(RectF(0f, 0f, w, h), r, r, p)
             p.style = Paint.Style.STROKE
-            p.strokeWidth = 3f * dp
-            p.color = AQUA
+            p.strokeWidth = 3.5f * dp
+            p.color = cRing
             c.drawRoundRect(RectF(1.5f * dp, 1.5f * dp, w - 1.5f * dp, h - 1.5f * dp), r, r, p)
             p.style = Paint.Style.FILL
             c.drawCircle(w - 19f * dp, 19f * dp, 11f * dp, p)
@@ -121,7 +130,7 @@ class PageThumb(context: Context) : View(context) {
             p.strokeWidth = 2.5f * dp
             p.strokeCap = Paint.Cap.ROUND
             p.strokeJoin = Paint.Join.ROUND
-            p.color = INDIGO
+            p.color = cOn
             c.drawLine(w - 24f * dp, 19f * dp, w - 20f * dp, 23f * dp, p)
             c.drawLine(w - 20f * dp, 23f * dp, w - 13f * dp, 14f * dp, p)
             p.style = Paint.Style.FILL
@@ -183,6 +192,12 @@ class ToolActivity : Activity() {
             v.rot = pr.rot
             v.sel = pr.sel
             v.lift = (i == dragIdx)
+            v.cCard = palette.surface2
+            v.cRing = palette.primary
+            v.cOn = palette.onPrimary
+            v.cBadge = palette.surface
+            v.cBadgeText = palette.text
+            v.cLift = palette.text
             v.bmp = thumb(pr)
             v.invalidate()
             return v
@@ -201,8 +216,12 @@ class ToolActivity : Activity() {
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(12), d(14), d(10))
-        top.setBackgroundColor(palette.surface)
+        top.setPadding(d(14), d(12), d(14), d(12))
+        val topBg = GradientDrawable()
+        topBg.setColor(palette.surface)
+        val rad = d(26).toFloat()
+        topBg.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, rad, rad, rad, rad)
+        top.background = topBg
         val back = TextView(this)
         back.text = "‹"
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
@@ -224,6 +243,12 @@ class ToolActivity : Activity() {
         val ct = TextView(this)
         ct.setTextColor(palette.subtle)
         ct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        ct.setPadding(d(12), d(6), d(12), d(6))
+        val ctBg = GradientDrawable()
+        ctBg.setColor(palette.surface2)
+        ctBg.cornerRadius = d(16).toFloat()
+        ct.background = ctBg
+        ct.visibility = View.GONE
         countTv = ct
         top.addView(ct)
         root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -231,6 +256,29 @@ class ToolActivity : Activity() {
         if (isEditor()) buildEditor(root) else buildSimple(root)
         setContentView(root)
         pick()
+    }
+
+    private fun inkBuilder(): AlertDialog.Builder {
+        val c = palette.surface2
+        val lum = Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)
+        val th = if (lum > 1275) android.R.style.Theme_Material_Light_Dialog_Alert else android.R.style.Theme_Material_Dialog_Alert
+        return AlertDialog.Builder(this, th)
+    }
+
+    private fun AlertDialog.Builder.inkShow(): AlertDialog {
+        val dlg = create()
+        dlg.show()
+        try {
+            val bg = GradientDrawable()
+            bg.setColor(palette.surface2)
+            bg.cornerRadius = d(28).toFloat()
+            dlg.window?.setBackgroundDrawable(bg)
+            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(palette.primary)
+            dlg.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(palette.primary)
+            dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)?.setTextColor(palette.primary)
+        } catch (e: Throwable) {
+        }
+        return dlg
     }
 
     private fun chip(text: String, f: () -> Unit): TextView {
@@ -242,7 +290,7 @@ class ToolActivity : Activity() {
         t.setPadding(d(16), 0, d(16), 0)
         val bg = GradientDrawable()
         bg.setColor(palette.surface2)
-        bg.cornerRadius = d(14).toFloat()
+        bg.cornerRadius = d(20).toFloat()
         bg.setStroke(d(1), palette.outline)
         t.background = bg
         t.setOnClickListener { f() }
@@ -258,7 +306,7 @@ class ToolActivity : Activity() {
         t.gravity = Gravity.CENTER
         val bg = GradientDrawable()
         bg.setColor(palette.primary)
-        bg.cornerRadius = d(16).toFloat()
+        bg.cornerRadius = d(26).toFloat()
         t.background = bg
         t.setOnClickListener { f() }
         return t
@@ -267,9 +315,9 @@ class ToolActivity : Activity() {
     private fun buildEditor(root: LinearLayout) {
         val g = GridView(this)
         g.numColumns = 3
-        g.horizontalSpacing = d(10)
-        g.verticalSpacing = d(10)
-        g.setPadding(d(14), d(8), d(14), d(8))
+        g.horizontalSpacing = d(12)
+        g.verticalSpacing = d(12)
+        g.setPadding(d(14), d(12), d(14), d(12))
         g.clipToPadding = false
         g.selector = ColorDrawable(Color.TRANSPARENT)
         val ad = PageAdapter()
@@ -327,14 +375,14 @@ class ToolActivity : Activity() {
         root.addView(g, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         val ub = TextView(this)
-        ub.setTextColor(INDIGO)
+        ub.setTextColor(palette.onPrimary)
         ub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         ub.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         ub.gravity = Gravity.CENTER
         ub.setPadding(d(16), d(10), d(16), d(10))
         val ubg = GradientDrawable()
-        ubg.setColor(SAFFRON)
-        ubg.cornerRadius = d(14).toFloat()
+        ubg.setColor(palette.primary)
+        ubg.cornerRadius = d(20).toFloat()
         ub.background = ubg
         ub.visibility = View.GONE
         ub.setOnClickListener { undo() }
@@ -345,8 +393,12 @@ class ToolActivity : Activity() {
 
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.VERTICAL
-        bar.setPadding(d(12), d(8), d(12), d(12))
-        bar.setBackgroundColor(palette.surface)
+        bar.setPadding(d(14), d(14), d(14), d(14))
+        val barBg = GradientDrawable()
+        barBg.setColor(palette.surface)
+        val brad = d(26).toFloat()
+        barBg.cornerRadii = floatArrayOf(brad, brad, brad, brad, 0f, 0f, 0f, 0f)
+        bar.background = barBg
         val hs = HorizontalScrollView(this)
         hs.isHorizontalScrollBarEnabled = false
         val row = LinearLayout(this)
@@ -412,6 +464,7 @@ class ToolActivity : Activity() {
         val sel = pages.count { it.sel }
         val s = pages.size.toString() + tr(" pages", " стр.")
         countTv?.text = if (sel > 0) s + " · " + sel + " ✓" else s
+        countTv?.visibility = View.VISIBLE
     }
 
     private fun refresh() {
@@ -440,12 +493,12 @@ class ToolActivity : Activity() {
             return
         }
         if (tool == 15) {
-            AlertDialog.Builder(this)
+            inkBuilder()
                 .setTitle(tr("Delete pages", "Удалить страницы"))
                 .setMessage(tr("Delete " + s.size + " selected page(s)? You can undo this.", "Удалить выбранные страницы: " + s.size + "? Это можно отменить."))
                 .setPositiveButton(tr("Delete", "Удалить")) { _, _ -> doDelete(s) }
                 .setNegativeButton(tr("Cancel", "Отмена"), null)
-                .show()
+                .inkShow()
         } else {
             doDelete(s)
         }
@@ -589,7 +642,7 @@ class ToolActivity : Activity() {
 
     private fun showBusy(msg: String) {
         busy?.dismiss()
-        busy = AlertDialog.Builder(this).setMessage(msg).setCancelable(false).create()
+        busy = inkBuilder().setMessage(msg).setCancelable(false).create()
         busy?.show()
     }
 
@@ -698,7 +751,7 @@ class ToolActivity : Activity() {
         val box = LinearLayout(this)
         box.setPadding(d(22), d(8), d(22), 0)
         box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        AlertDialog.Builder(this)
+        inkBuilder()
             .setTitle(tr("Watermark text", "Текст водяного знака"))
             .setView(box)
             .setPositiveButton(tr("Apply", "Применить")) { _, _ ->
@@ -712,7 +765,7 @@ class ToolActivity : Activity() {
             }
             .setNegativeButton(tr("Cancel", "Отмена")) { _, _ -> finish() }
             .setCancelable(false)
-            .show()
+            .inkShow()
     }
 
     private fun askNumbers() {
@@ -723,13 +776,13 @@ class ToolActivity : Activity() {
             tr("1 / 10  (bottom right)", "1 / 10  (внизу справа)")
         )
         var chosen = 0
-        AlertDialog.Builder(this)
+        inkBuilder()
             .setTitle(tr("Page numbers", "Номера страниц"))
             .setSingleChoiceItems(items, 0) { _, w -> chosen = w }
             .setPositiveButton(tr("Apply", "Применить")) { _, _ -> runExport(pages.toList(), numOverlay(chosen)) }
             .setNegativeButton(tr("Cancel", "Отмена")) { _, _ -> finish() }
             .setCancelable(false)
-            .show()
+            .inkShow()
     }
 
     private fun wmOverlay(text: String): (Canvas, Int, Int, Float, Float) -> Unit {
@@ -1015,7 +1068,7 @@ class ToolActivity : Activity() {
                     toast(tr("Could not save", "Не получилось сохранить"))
                 } else {
                     InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
-                    AlertDialog.Builder(this)
+                    inkBuilder()
                         .setMessage(tr("Your PDF is saved ✓", "PDF сохранён ✓"))
                         .setPositiveButton(tr("Open", "Открыть")) { _, _ ->
                             try {
@@ -1035,7 +1088,7 @@ class ToolActivity : Activity() {
                             }
                         }
                         .setNegativeButton(tr("Close", "Закрыть"), null)
-                        .show()
+                        .inkShow()
                 }
             }
         }.start()
@@ -1066,11 +1119,11 @@ class ToolActivity : Activity() {
             runOnUiThread {
                 busy?.dismiss()
                 val msg = if (okCount > 0) tr("Saved " + okCount + " pictures ✓", "Сохранено картинок: " + okCount + " ✓") else tr("Could not save the pictures", "Не получилось сохранить картинки")
-                AlertDialog.Builder(this)
+                inkBuilder()
                     .setMessage(msg)
                     .setPositiveButton(tr("Close", "Закрыть")) { _, _ -> finish() }
                     .setCancelable(false)
-                    .show()
+                    .inkShow()
             }
         }
     }
