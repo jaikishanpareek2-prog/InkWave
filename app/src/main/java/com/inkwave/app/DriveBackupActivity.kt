@@ -1,16 +1,27 @@
 package com.inkwave.app
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
@@ -20,12 +31,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Manual Google Drive backup. Uses only InkWave's private appDataFolder. */
+/** Manual Google Drive backup in the InkWave style. Uses only InkWave's private appDataFolder. */
 class DriveBackupActivity : ComponentActivity() {
     private enum class Action { BACKUP, RESTORE, ENABLE_AUTO }
     private var pendingAction: Action? = null
-    private lateinit var status: TextView
-    private val palette by lazy { nativeInkPalette(this) }
+    private var statusText by mutableStateOf("")
+    private var working by mutableStateOf(false)
 
     private val authorizationLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -47,115 +58,97 @@ class DriveBackupActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = palette.bg
-        window.navigationBarColor = palette.bg
-        val scroll = android.widget.ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(palette.bg)
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.bg)
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(18), dp(20), dp(28))
-        }
-        scroll.addView(root)
-        val title = TextView(this).apply {
-            text = tr("Google Drive backup", "Резервная копия Google Диска")
-            textSize = 28f
-            setTextColor(palette.text)
-            setPadding(0, dp(8), 0, dp(4))
-        }
-        status = TextView(this).apply {
-            val prefs = getSharedPreferences("inkwave_cloud_backup", MODE_PRIVATE)
-            val automatic = if (DriveAutoBackupWorker.isEnabled(this@DriveBackupActivity))
-                tr("Daily automatic backup is enabled for unmetered networks.", "Ежедневное копирование включено для сетей без тарификации.")
-            else tr("Automatic backup is off. Manual uploads and restores are available.", "Автоматическое копирование выключено. Доступны ручная отправка и восстановление.")
-            val last = prefs.getString("last_status", null)
-            val lastMessage = prefs.getString("last_message", null)
-            val lastAt = prefs.getLong("last_at", 0L)
-            val lastLine = if (last == null) "" else "\n" + tr("Last automatic backup: ", "Последняя автоматическая копия: ") +
-                (if (last == "success") tr("success", "успешно") else tr("failed", "ошибка")) +
-                (if (lastMessage.isNullOrBlank()) "" else " ($lastMessage)") +
-                (if (lastAt > 0L) "\n" + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastAt)) else "")
-            text = automatic + lastLine + "\n\n" +
-                tr("Backups are stored in InkWave's private Drive app folder, which is hidden from the normal Drive file list.", "Копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов Диска.")
-            textSize = 15f
-            setTextColor(palette.subtle)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(palette.surface2)
-                cornerRadius = dp(26).toFloat()
+        statusText = buildStatus()
+        setContent {
+            val ctx = LocalContext.current
+            val auto = remember { DriveAutoBackupWorker.isEnabled(ctx) }
+            var confirm by remember { mutableStateOf<Action?>(null) }
+            InkWaveTheme(ThemeStore.load(ctx)) {
+                InkSystemBars()
+                Column(
+                    Modifier.fillMaxSize().background(Ink.colors.bg).verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BkHeader(tr("Google Drive backup", "Резервная копия Google Диска")) { finish() }
+                    BkStatus(working, statusText)
+                    Entrance(0) {
+                        InkGroup {
+                            InkRow(
+                                RowPos.FIRST,
+                                tr("Back up to Google Drive", "Сохранить на Google Диск"),
+                                tr("Create and upload a ZIP backup to InkWave's private Drive folder.", "Создайте ZIP-копию и загрузите её в закрытую папку InkWave на Диске."),
+                                modifier = Modifier.inkClick { if (!working) authorize(Action.BACKUP) },
+                                icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                            )
+                            InkRow(
+                                RowPos.MIDDLE,
+                                tr("Restore latest Drive backup", "Восстановить последнюю копию"),
+                                tr("Restore the latest cloud copy. New items are added and existing documents are kept.", "Восстановите последнюю облачную копию. Новые элементы добавляются, существующие документы сохраняются."),
+                                modifier = Modifier.inkClick { if (!working) confirm = Action.RESTORE },
+                                icon = { InkIcon(IconKind.DROP, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                            )
+                            InkRow(
+                                RowPos.LAST,
+                                if (auto) tr("Disable automatic backups", "Отключить автоматическое копирование")
+                                else tr("Enable daily Wi-Fi / unmetered backups", "Включить ежедневное копирование по Wi-Fi / без тарификации"),
+                                if (auto) tr("Stop the daily automatic backup. Manual backups stay available.", "Остановить ежедневное автоматическое копирование. Ручное копирование останется доступным.")
+                                else tr("InkWave backs up about once a day when your phone is on an unmetered network.", "InkWave создаёт копию примерно раз в день, когда телефон в сети без тарификации."),
+                                modifier = Modifier.inkClick {
+                                    if (!working) {
+                                        if (auto) {
+                                            DriveAutoBackupWorker.disable(this@DriveBackupActivity)
+                                            showStatus(tr("Automatic backups disabled.", "Автоматическое копирование отключено."))
+                                            recreate()
+                                        } else {
+                                            confirm = Action.ENABLE_AUTO
+                                        }
+                                    }
+                                },
+                                icon = { InkIcon(IconKind.SPARK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                            )
+                        }
+                    }
+                }
+                val ask = confirm
+                if (ask == Action.RESTORE) {
+                    BkConfirm(
+                        tr("Restore cloud backup?", "Восстановить облачную копию?"),
+                        tr("New documents will be added. Existing document IDs will be skipped and library items merged.", "Новые документы будут добавлены. Существующие документы будут пропущены, а библиотека объединена."),
+                        tr("Continue", "Продолжить"),
+                        onYes = { confirm = null; authorize(Action.RESTORE) },
+                        onNo = { confirm = null }
+                    )
+                } else if (ask == Action.ENABLE_AUTO) {
+                    BkConfirm(
+                        tr("Enable automatic backups?", "Включить автоматическое копирование?"),
+                        tr("InkWave will create a backup about once a day when Android reports an unmetered network. Google Drive permission must be granted first.", "InkWave будет создавать копию примерно раз в день, когда Android сообщает о сети без тарификации. Сначала нужно разрешить доступ к Google Диску."),
+                        tr("Continue", "Продолжить"),
+                        onYes = { confirm = null; authorize(Action.ENABLE_AUTO) },
+                        onNo = { confirm = null }
+                    )
+                }
             }
         }
-        root.addView(title, LinearLayout.LayoutParams(-1, -2))
-        root.addView(status, LinearLayout.LayoutParams(-1, -2))
-        root.addView(actionButton(tr("Back up to Google Drive", "Сохранить на Google Диск")) { authorize(Action.BACKUP) })
-        root.addView(actionButton(tr("Restore latest Drive backup", "Восстановить последнюю копию")) {
-            AlertDialog.Builder(this)
-                .setTitle(tr("Restore cloud backup?", "Восстановить облачную копию?"))
-                .setMessage(tr("New documents will be added. Existing document IDs will be skipped and library items merged.", "Новые документы будут добавлены. Существующие документы будут пропущены, а библиотека объединена."))
-                .setNegativeButton(tr("Cancel", "Отмена"), null)
-                .setPositiveButton(tr("Continue", "Продолжить")) { _, _ -> authorize(Action.RESTORE) }
-                .show()
-        })
-        root.addView(actionButton(
-            if (DriveAutoBackupWorker.isEnabled(this)) tr("Disable automatic backups", "Отключить автоматическое копирование")
-            else tr("Enable daily Wi-Fi / unmetered backups", "Включить ежедневное копирование по Wi-Fi / без тарификации")
-        ) {
-            if (DriveAutoBackupWorker.isEnabled(this)) {
-                DriveAutoBackupWorker.disable(this)
-                status.text = tr("Automatic backups disabled.", "Автоматическое копирование отключено.")
-                recreate()
-            } else {
-                AlertDialog.Builder(this)
-                    .setTitle(tr("Enable automatic backups?", "Включить автоматическое копирование?"))
-                    .setMessage(tr("InkWave will create a backup about once a day when Android reports an unmetered network. Google Drive permission must be granted first.", "InkWave будет создавать копию примерно раз в день, когда Android сообщает о сети без тарификации. Сначала нужно разрешить доступ к Google Диску."))
-                    .setNegativeButton(tr("Cancel", "Отмена"), null)
-                    .setPositiveButton(tr("Continue", "Продолжить")) { _, _ -> authorize(Action.ENABLE_AUTO) }
-                    .show()
-            }
-        })
-        root.addView(actionButton(tr("Back", "Назад")) { finish() })
-        setContentView(scroll)
     }
 
-    private fun actionButton(label: String, click: () -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(palette.primary)
-                cornerRadius = dp(30).toFloat()
-            }
-            isClickable = true
-            isFocusable = true
-            val detail = when {
-                label.contains("Back up", true) || label.contains("Сохранить", true) ->
-                    tr("Create and upload a ZIP backup to InkWave's private Drive folder.", "Создайте ZIP-копию и загрузите её в закрытую папку InkWave на Диске.")
-                label.contains("Restore", true) || label.contains("Восстановить", true) ->
-                    tr("Restore the latest cloud copy. New items are added and existing documents are kept.", "Восстановите последнюю облачную копию. Новые элементы добавляются, существующие документы сохраняются.")
-                label.contains("automatic", true) || label.contains("Автомат", true) || label.contains("Disable", true) || label.contains("Отключить", true) ->
-                    tr("Choose whether InkWave should back up about once a day on an unmetered network.", "Выберите, нужно ли InkWave создавать копию примерно раз в день в сети без тарификации.")
-                else -> tr("Return to Backup & Restore.", "Вернуться к резервному копированию.")
-            }
-            addView(TextView(this@DriveBackupActivity).apply {
-                text = label
-                textSize = 19f
-                setTextColor(palette.text)
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            })
-            addView(TextView(this@DriveBackupActivity).apply {
-                text = detail
-                textSize = 14f
-                setTextColor(palette.text)
-                alpha = 0.88f
-                setPadding(0, dp(5), 0, 0)
-            })
-            setOnClickListener { click() }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
-        }
+    private fun buildStatus(): String {
+        val prefs = getSharedPreferences("inkwave_cloud_backup", MODE_PRIVATE)
+        val automatic = if (DriveAutoBackupWorker.isEnabled(this))
+            tr("Daily automatic backup is enabled for unmetered networks.", "Ежедневное копирование включено для сетей без тарификации.")
+        else tr("Automatic backup is off. Manual uploads and restores are available.", "Автоматическое копирование выключено. Доступны ручная отправка и восстановление.")
+        val last = prefs.getString("last_status", null)
+        val lastMessage = prefs.getString("last_message", null)
+        val lastAt = prefs.getLong("last_at", 0L)
+        val lastLine = if (last == null) "" else "\n" + tr("Last automatic backup: ", "Последняя автоматическая копия: ") +
+            (if (last == "success") tr("success", "успешно") else tr("failed", "ошибка")) +
+            (if (lastMessage.isNullOrBlank()) "" else " ($lastMessage)") +
+            (if (lastAt > 0L) "\n" + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastAt)) else "")
+        return automatic + lastLine + "\n\n" +
+            tr("Backups are stored in InkWave's private Drive app folder, which is hidden from the normal Drive file list.", "Копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов Диска.")
+    }
 
     private fun authorize(action: Action) {
         pendingAction = action
@@ -205,6 +198,7 @@ class DriveBackupActivity : ComponentActivity() {
             return
         }
         showStatus(tr("Working with Google Drive…", "Работа с Google Диском…"))
+        working = true
         Thread {
             try {
                 when (action) {
@@ -340,16 +334,10 @@ class DriveBackupActivity : ComponentActivity() {
     }
 
     private fun showStatus(message: String) {
-        if (!::status.isInitialized) {
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            return
-        }
-        status.text = message
+        statusText = message
+        working = false
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
-    private fun tr(en: String, ru: String): String =
-        if (resources.configuration.locales[0]?.language == "ru") ru else en
 }
