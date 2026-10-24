@@ -91,9 +91,10 @@ private fun dirSize(f: File): Long { if (f.isFile) return f.length(); var t = 0L
 private fun sizeText(b: Long): String { val mb = b / 1048576.0; return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else String.format(java.util.Locale.US, "%d KB", b / 1024) }
 
 private class TabTint(val tile: Color, val blob: Color, val fg: Color, val badge: Color)
-private fun tabTint(h: Float, dark: Boolean): TabTint =
-    if (dark) TabTint(hsl(h, 0.28f, 0.20f), hsl(h, 0.30f, 0.27f), hsl(h, 0.75f, 0.88f), hsl(h, 0.30f, 0.31f))
-    else TabTint(hsl(h, 0.62f, 0.90f), hsl(h, 0.55f, 0.82f), hsl(h, 0.60f, 0.24f), hsl(h, 0.55f, 0.80f))
+private fun tabTint(h: Float, dark: Boolean): TabTint {
+    val t = inkTints(h, dark)
+    return TabTint(t.tile, t.blob, t.fg, t.badge)
+}
 
 private val BLOBS = arrayOf(
     floatArrayOf(0.05f, 0.60f, 0.20f, 0.18f, 0.55f, 0.02f, 0.88f, 0.22f, 1.02f, 0.62f, 0.80f, 0.98f, 0.35f, 1.02f),

@@ -415,9 +415,10 @@ private fun ScaledBox(scale: Float, modifier: Modifier = Modifier, content: @Com
 }
 
 private class ThemeTint(val tile: Color, val blob: Color, val fg: Color, val badge: Color)
-private fun themeTint(h: Float, dark: Boolean): ThemeTint =
-    if (dark) ThemeTint(hsl(h, 0.28f, 0.20f), hsl(h, 0.30f, 0.27f), hsl(h, 0.75f, 0.88f), hsl(h, 0.30f, 0.31f))
-    else ThemeTint(hsl(h, 0.62f, 0.90f), hsl(h, 0.55f, 0.82f), hsl(h, 0.60f, 0.24f), hsl(h, 0.55f, 0.80f))
+private fun themeTint(h: Float, dark: Boolean): ThemeTint {
+    val t = inkTints(h, dark)
+    return ThemeTint(t.tile, t.blob, t.fg, t.badge)
+}
 
 // ---------- InkWave's own look for the Theme tiles: soft ink waves inside, and the real choice shown ----------
 
