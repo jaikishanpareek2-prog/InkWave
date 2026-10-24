@@ -481,7 +481,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .heightIn(min = 56.dp)
+            .heightIn(min = 50.dp)
             .clip(Ink.shapes.button)
             .background(c.surface2)
             .padding(horizontal = 18.dp),
@@ -491,7 +491,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                InkText(tr("Search " + TOOLS.size + " tools", "Поиск среди " + TOOLS.size + " инструментов"), size = 15, color = c.subtle)
+                InkText(tr("Search tools, scans and settings", "Поиск инструментов, сканов и настроек"), size = 15, color = c.subtle)
             }
             BasicTextField(
                 value = query,
@@ -533,12 +533,12 @@ private fun Hero(onScan: () -> Unit) {
         Modifier
             .padding(horizontal = 18.dp)
             .fillMaxWidth()
-            .heightIn(min = 196.dp)
+            .heightIn(min = 170.dp)
             .clip(sh.hero)
             .background(c.primaryContainer)
     ) {
         InkWaveBackdrop(Modifier.matchParentSize(), single = true)
-        Column(Modifier.padding(22.dp)) {
+        Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 26, weight = FontWeight.Medium, color = c.onPrimaryContainer)
@@ -547,11 +547,11 @@ private fun Hero(onScan: () -> Unit) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(
-                    Modifier.size(76.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
+                    Modifier.size(66.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
                     contentAlignment = Alignment.Center
                 ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(36.dp)) }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 Modifier
                     .graphicsLayer { translationY = (bob?.value ?: 0f) * density }
@@ -571,6 +571,47 @@ private fun Hero(onScan: () -> Unit) {
 
 private class QuickItem(val title: String, val glyph: Int, val scan: Boolean, val onClick: () -> Unit)
 
+// Search also finds settings pages.
+private class SettingsHit(val en: String, val ru: String, val kw: String, val icon: IconKind, val go: (Context) -> Unit)
+
+private val SETTINGS_HITS: List<SettingsHit> = listOf(
+    SettingsHit("Make it yours", "Сделайте своим", "theme mode dark light colors color palette font shapes motion look style", IconKind.PALETTE) { ctx ->
+        ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java))
+    },
+    SettingsHit("App Lock", "Блокировка приложения", "lock pin fingerprint security password protect", IconKind.LOCK) { ctx ->
+        ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java))
+    },
+    SettingsHit("Backup and Restore", "Резервное копирование", "backup restore cloud recover save", IconKind.CLOUD) { ctx ->
+        ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java))
+    },
+    SettingsHit("Notifications", "Уведомления", "notifications alerts sound", IconKind.BELL) { ctx ->
+        ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java))
+    },
+    SettingsHit("Settings", "Настройки", "settings scanner printer print privacy about documents storage", IconKind.INFO) { ctx ->
+        ctx.startActivity(Intent(ctx, SettingsActivity::class.java))
+    }
+)
+
+@Composable
+private fun SettingsHitRow(h: SettingsHit, onClick: () -> Unit) {
+    val c = Ink.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 5.dp)
+            .inkClick(onClick = onClick)
+            .semantics { contentDescription = tr(h.en, h.ru) }
+            .clip(Ink.shapes.card)
+            .background(c.surface2)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CookieBadge(42.dp, c.primaryContainer) { InkIcon(h.icon, c.onPrimaryContainer, Modifier.size(22.dp)) }
+        Spacer(Modifier.width(14.dp))
+        InkText(tr(h.en, h.ru), size = 16, weight = FontWeight.Bold)
+    }
+}
+
 @Composable
 private fun QuickCard(item: QuickItem, index: Int) {
     val c = Ink.colors
@@ -578,20 +619,20 @@ private fun QuickCard(item: QuickItem, index: Int) {
     val shape: Shape = if (index % 2 == 0) sh.card else sh.cardAlt
     Column(
         Modifier
-            .width(108.dp)
-            .height(128.dp)
+            .width(98.dp)
+            .height(114.dp)
             .inkClick(onClick = item.onClick)
             .clip(shape)
             .background(c.surface2)
-            .padding(14.dp),
+            .padding(12.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        CookieBadge(48.dp, toneBg(index, c)) {
+        CookieBadge(44.dp, toneBg(index, c)) {
             if (item.scan) InkIcon(IconKind.SCAN, toneFg(index, c), Modifier.size(26.dp))
             else ToolGlyph(item.glyph, toneFg(index, c), 28.dp)
         }
-        Spacer(Modifier.height(12.dp))
-        InkText(item.title, size = 13, weight = FontWeight.Medium, maxLines = 2)
+        Spacer(Modifier.height(10.dp))
+        InkText(item.title, size = 14, weight = FontWeight.Bold, maxLines = 2)
     }
 }
 
@@ -601,12 +642,12 @@ private fun RecentCard(doc: RecentDoc, onClick: () -> Unit) {
     val sh = Ink.shapes
     Column(
         Modifier
-            .width(132.dp)
+            .width(120.dp)
             .inkClick(onClick = onClick)
             .semantics { contentDescription = doc.name }
     ) {
         Box(
-            Modifier.fillMaxWidth().height(164.dp).clip(sh.large).background(c.surface3),
+            Modifier.fillMaxWidth().height(146.dp).clip(sh.large).background(c.surface3),
             contentAlignment = Alignment.Center
         ) {
             val t = doc.thumb
@@ -688,12 +729,12 @@ private fun ToolTile(tool: Tool, onClick: () -> Unit, modifier: Modifier) {
             .semantics { contentDescription = tr(tool.en, tool.ru) }
             .clip(Ink.shapes.card)
             .background(c.surface2)
-            .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 14.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CookieBadge(if (compact) 44.dp else 56.dp, toneBg(tool.id, c)) { ToolGlyph(tool.id, toneFg(tool.id, c), if (compact) 26.dp else 32.dp) }
+        CookieBadge(if (compact) 40.dp else 50.dp, toneBg(tool.id, c)) { ToolGlyph(tool.id, toneFg(tool.id, c), if (compact) 24.dp else 29.dp) }
         Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
-        InkText(tr(tool.en, tool.ru), size = 13, weight = FontWeight.Medium, align = TextAlign.Center, maxLines = 2)
+        InkText(tr(tool.en, tool.ru), size = 13, weight = FontWeight.Bold, align = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -738,13 +779,20 @@ fun InkHome(a: HomeActions, refresh: Int) {
             val q = query.trim().lowercase()
             if (q.isNotEmpty()) {
                 val found = TOOLS.filter { it.en.lowercase().contains(q) || it.ru.lowercase().contains(q) }
+                val foundSettings = SETTINGS_HITS.filter { h -> (h.en + " " + h.kw).lowercase().contains(q) || h.ru.lowercase().contains(q) }
                 item { Spacer(Modifier.height(14.dp)) }
-                if (found.isEmpty()) {
+                if (found.isEmpty() && foundSettings.isEmpty()) {
                     item {
-                        InkText(tr("No tool with that name", "Такого инструмента нет"), modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp), size = 14, color = c.subtle)
+                        InkText(tr("Nothing found", "Ничего не найдено"), modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp), size = 14, color = c.subtle)
                     }
                 } else {
-                    toolRows(found) { a.tool(it) }
+                    if (found.isNotEmpty()) toolRows(found) { a.tool(it) }
+                    if (foundSettings.isNotEmpty()) {
+                        item { Spacer(Modifier.height(12.dp)) }
+                        item { SectionTitle(tr("Settings", "Настройки")) }
+                        item { Spacer(Modifier.height(6.dp)) }
+                        items(foundSettings) { h -> SettingsHitRow(h) { h.go(ctx) } }
+                    }
                 }
             } else {
                 item { Spacer(Modifier.height(18.dp)) }
@@ -798,7 +846,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
                     if (sec != -1 && sec != si) continue
                     val s = SECTIONS[si]
                     item {
-                        InkText(tr(s.first, s.second), modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 6.dp), size = 15, weight = FontWeight.Medium, color = c.subtle)
+                        InkText(tr(s.first, s.second), modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 6.dp), size = 18, weight = FontWeight.Bold, color = c.text)
                     }
                     toolRows(s.third.map { TOOLS[it] }) { a.tool(it) }
                 }

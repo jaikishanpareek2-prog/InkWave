@@ -225,7 +225,7 @@ private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, modi
             }
         }
         Spacer(Modifier.height(8.dp))
-        InkText(modeLabel(mode), size = 13, weight = if (selected) FontWeight.Medium else FontWeight.Normal, color = if (selected) c.primary else c.subtle, maxLines = 1)
+        InkText(modeLabel(mode), size = 15, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) c.primary else c.text, maxLines = 1)
     }
 }
 
@@ -243,6 +243,11 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
     }
     val t by animateFloatAsState(if (selected) 1f else 0f, m.bouncy<Float>(), label = "dot")
     val shape: Shape = MorphShape(IconShape.CIRCLE, IconShape.COOKIE, t)
+    val acc = InkAccents.find(item.id)
+    val pa = if (acc != null) hsl(acc.hue, (acc.sat * 0.8f).coerceIn(0f, 0.8f), 0.74f) else cols.primary
+    val pb = if (acc != null) hsl(acc.hue2, (acc.sat * 0.6f).coerceIn(0f, 0.7f), 0.80f) else cols.secondary
+    val pc = if (acc != null) hsl(acc.hue3, (acc.sat * 0.6f).coerceIn(0f, 0.7f), 0.86f) else cols.tertiary
+    val pm = if (acc != null) hsl(acc.bgHue, 0.30f, 0.95f) else cols.primaryContainer
     Column(
         modifier
             .inkClick(onClick = onClick)
@@ -252,18 +257,18 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(58.dp).clip(shape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(58.dp).clip(shape).border(1.dp, c.outline, shape), contentAlignment = Alignment.Center) {
             val b = item.brush
             if (b != null) {
                 Box(Modifier.fillMaxSize().background(b))
             } else {
                 Box(
                     Modifier.fillMaxSize().drawBehind {
-                        drawRect(cols.primaryContainer)
-                        drawArc(cols.primary, -90f, 120f, true)
-                        drawArc(cols.secondary, 30f, 120f, true)
-                        drawArc(cols.tertiary, 150f, 120f, true)
-                        drawCircle(cols.primaryContainer, radius = size.minDimension * 0.17f)
+                        drawRect(pm)
+                        drawArc(pa, -90f, 120f, true)
+                        drawArc(pb, 30f, 120f, true)
+                        drawArc(pc, 150f, 120f, true)
+                        drawCircle(pm, radius = size.minDimension * 0.17f)
                     }
                 )
             }
@@ -274,7 +279,7 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             }
         }
         Spacer(Modifier.height(6.dp))
-        InkText(item.label, size = 11, color = if (selected) c.text else c.subtle, align = TextAlign.Center, maxLines = 2)
+        InkText(item.label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -320,7 +325,7 @@ private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, m
             if (selected) InkText("✓", size = 18, weight = FontWeight.Bold, color = c.onPrimary)
         }
         Spacer(Modifier.height(6.dp))
-        InkText(label, size = 11, color = if (selected) c.text else c.subtle, align = TextAlign.Center, maxLines = 1)
+        InkText(label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -347,7 +352,7 @@ private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, modi
             if (selected) InkText("✓", size = 18, weight = FontWeight.Bold, color = c.onPrimary)
         }
         Spacer(Modifier.height(6.dp))
-        InkText(label, size = 11, color = if (selected) c.text else c.subtle, align = TextAlign.Center, maxLines = 1)
+        InkText(label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -373,7 +378,7 @@ private fun FontChoice(id: String, label: String, selected: Boolean, modifier: M
         Text("Aa", fontFamily = fam, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
         Text("Яя 123", fontFamily = fam, fontSize = 15.sp, color = fg.copy(alpha = 0.8f), maxLines = 1)
         Spacer(Modifier.height(8.dp))
-        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 13.sp, color = fg, maxLines = 1)
+        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
@@ -510,9 +515,9 @@ private fun ColorsLive() {
 }
 
 @Composable
-private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 112.dp, live: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) {
+private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 100.dp, live: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) {
     val c = Ink.colors
-    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.35f), c.text, c.surface2) else themeTint(hue, c.dark)
+    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.12f), c.text, c.surface2) else themeTint(hue, c.dark)
     val wave = LocalTileWave.current
     Column(
         modifier
@@ -522,11 +527,11 @@ private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: Str
             .background(t.tile)
             .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = 0.55f), wave(), variant) }
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .padding(18.dp),
+            .padding(15.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(48.dp).background(t.badge, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).background(t.badge, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
                 if (icon != null) InkIcon(icon, t.fg, Modifier.size(24.dp)) else InkText(glyph, size = 22, weight = FontWeight.Bold, color = t.fg)
             }
             Spacer(Modifier.weight(1f))
@@ -534,8 +539,8 @@ private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: Str
         }
         Spacer(Modifier.height(12.dp))
         Column {
-            InkText(label, size = 20, weight = FontWeight.Medium, color = t.fg, maxLines = 1)
-            InkText(value, size = 13, color = t.fg.copy(alpha = 0.8f), maxLines = 2)
+            InkText(label, size = 19, weight = FontWeight.Bold, color = t.fg, maxLines = 1)
+            InkText(value, size = 13, color = t.fg.copy(alpha = 0.85f), maxLines = 2)
         }
     }
 }
@@ -559,8 +564,7 @@ fun StudioScreen(
     fun openTab(t: StudioTab) { last = t; sheet = t }
     SideEffect { onBackHook { if (sheet != null) { sheet = null; true } else false } }
 
-    val standard = InkAccents.standard.map { PaletteItem(it.id, it.label, null) }
-    val premium = InkAccents.premium.map { PaletteItem(it.id, it.label, null) }
+    val standard = InkAccents.sorted.map { PaletteItem(it.id, it.label, null) }
     val special = ArrayList<PaletteItem>()
     if (dynamicOk) {
         special.add(PaletteItem("dynamic", tr("Phone colors", "Цвета телефона"), Brush.linearGradient(listOf(c.primary, c.secondary, c.tertiary))))
@@ -665,22 +669,22 @@ fun StudioScreen(
                 TileWaveHost {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Rise(1) {
-                            StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 112.dp, live = { _ -> ModeLive(cfg) }) { openTab(StudioTab.MODE) }
+                            StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 98.dp, live = { _ -> ModeLive(cfg) }) { openTab(StudioTab.MODE) }
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Rise(2, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), IconKind.DROP, "", 335f, 1, Modifier.fillMaxSize(), 150.dp, live = { _ -> ColorsLive() }) { openTab(StudioTab.COLORS) }
+                                StudioTile(shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), IconKind.DROP, "", 335f, 1, Modifier.fillMaxSize(), 132.dp, live = { _ -> ColorsLive() }) { openTab(StudioTab.COLORS) }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Rise(3) {
                                     StudioTile(
-                                        shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), IconKind.SPARK, "", 195f, 2, Modifier.fillMaxWidth(), 110.dp,
+                                        shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), IconKind.SPARK, "", 195f, 2, Modifier.fillMaxWidth(), 96.dp,
                                         live = { fg -> Text("Aa", fontFamily = InkFonts.family(cfg.font), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1) }
                                     ) { openTab(StudioTab.FONT) }
                                 }
                                 Rise(4) {
                                     StudioTile(
-                                        shortNames.getValue(StudioTab.SHAPES), tileValue.getValue(StudioTab.SHAPES), IconKind.SHAPES, "", 125f, 4, Modifier.fillMaxWidth(), 110.dp,
+                                        shortNames.getValue(StudioTab.SHAPES), tileValue.getValue(StudioTab.SHAPES), IconKind.SHAPES, "", 125f, 4, Modifier.fillMaxWidth(), 96.dp,
                                         live = { fg -> Box(Modifier.size(40.dp).background(fg.copy(alpha = 0.85f), PolarShape(cfg.iconShape))) }
                                     ) { openTab(StudioTab.SHAPES) }
                                 }
@@ -688,10 +692,10 @@ fun StudioScreen(
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Rise(5, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(shortNames.getValue(StudioTab.MOTION), tileValue.getValue(StudioTab.MOTION), IconKind.WAVE, "", 40f, 5, Modifier.fillMaxSize(), 112.dp) { openTab(StudioTab.MOTION) }
+                                StudioTile(shortNames.getValue(StudioTab.MOTION), tileValue.getValue(StudioTab.MOTION), IconKind.WAVE, "", 40f, 5, Modifier.fillMaxSize(), 98.dp) { openTab(StudioTab.MOTION) }
                             }
                             Rise(6, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(tr("Reset", "Сброс"), tr("Default look", "Как было"), null, "↺", -1f, 6, Modifier.fillMaxSize(), 112.dp) { onReset() }
+                                StudioTile(tr("Reset", "Сброс"), tr("Default look", "Как было"), null, "↺", -1f, 6, Modifier.fillMaxSize(), 98.dp) { onReset() }
                             }
                         }
                     }
@@ -756,7 +760,7 @@ fun StudioScreen(
                     Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    InkText(titles.getValue(last), size = 22, weight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
+                    InkText(titles.getValue(last), size = 24, weight = FontWeight.Bold, color = c.text, modifier = Modifier.weight(1f))
                     Box(
                         Modifier
                             .size(40.dp)
@@ -792,20 +796,13 @@ fun StudioScreen(
 
                                 StudioTab.COLORS -> {
                                     Rise(0) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            InkText(tr("Colors", "Цвета"), size = 13, color = c.subtle)
+                                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                             PaletteGrid(standard, cfg.accent) { pick(it) }
                                         }
                                     }
-                                    Rise(1) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            InkText(tr("Premium", "Премиум"), size = 13, color = c.subtle)
-                                            PaletteGrid(premium, cfg.accent) { pick(it) }
-                                        }
-                                    }
                                     Rise(2) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            InkText(tr("Special", "Особые"), size = 13, color = c.subtle)
+                                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            InkText(tr("Special", "Особые"), size = 17, weight = FontWeight.Bold, color = c.text)
                                             PaletteGrid(special, cfg.accent) { pick(it) }
                                         }
                                     }
@@ -815,7 +812,7 @@ fun StudioScreen(
                                         exit = if (m.animated) fadeOut() + shrinkVertically() else ExitTransition.None
                                     ) {
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            InkText(tr("My color", "Мой цвет"), size = 13, color = c.subtle)
+                                            InkText(tr("My color", "Мой цвет"), size = 17, weight = FontWeight.Bold, color = c.text)
                                             InkSlider(tr("Main color", "Основной цвет"), cfg.cHue, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue = it)) }
                                             InkSlider(tr("Second color", "Второй цвет"), cfg.cHue2, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue2 = it)) }
                                             InkSlider(tr("Third color", "Третий цвет"), cfg.cHue3, 0f, 360f, HUE_BRUSH) { onChange(cfg.copy(cHue3 = it)) }

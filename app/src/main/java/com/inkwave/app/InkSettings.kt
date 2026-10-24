@@ -128,7 +128,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     scale(k, k, Offset(size.width, size.height)) { drawPath(p, color) }
 }
 
-@Composable private fun HubTile(icon: IconKind, title: String, sub: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 140.dp, onClick: () -> Unit) {
+@Composable private fun HubTile(icon: IconKind, title: String, sub: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 118.dp, onClick: () -> Unit) {
     val c = Ink.colors
     val m = Ink.motion
     val t = tabTint(hue, c.dark)
@@ -136,10 +136,10 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     var shown by remember { mutableStateOf(!m.animated) }
     LaunchedEffect(Unit) { shown = true }
     val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "blob")
-    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }.padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Box(Modifier.size(48.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
+    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }.padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.size(46.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
         Spacer(Modifier.height(14.dp))
-        Column { InkText(title, size = 20, weight = FontWeight.Medium, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
+        Column { InkText(title, size = 18, weight = FontWeight.Bold, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
     }
 }
 @Composable private fun HubRow(content: @Composable RowScope.() -> Unit) {
@@ -217,12 +217,12 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                                 HubRow {
                                     HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), 195f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 4 }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 2, Modifier.fillMaxWidth(), 110.dp) { page = 1 }
-                                        HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 3, Modifier.fillMaxWidth(), 110.dp) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
+                                        HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 2, Modifier.fillMaxWidth(), 96.dp) { page = 1 }
+                                        HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 3, Modifier.fillMaxWidth(), 96.dp) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
                                     }
                                 }
                             }
-                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 4, Modifier.fillMaxWidth(), 120.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
+                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 4, Modifier.fillMaxWidth(), 104.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
                             Entrance(3) {
                                 HubRow {
                                     HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 5, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }

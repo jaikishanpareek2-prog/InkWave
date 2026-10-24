@@ -129,6 +129,16 @@ private object ExCrisp {
         floatArrayOf(-0.6f, -0.8f, 0.6f, -0.8f, 0.6f, 0.8f, -0.6f, 0.8f),
         perVertexRounding = listOf(CornerRounding(0.6f), CornerRounding(0.6f), CornerRounding(0.12f), CornerRounding(0.12f))
     )
+    // Round cookie shapes for the small icon badges, so every badge looks full and friendly.
+    val badgeList: List<Crisp> by lazy {
+        listOf(
+            Crisp(ExShapes.cookie9, false, 1f),
+            Crisp(ExShapes.sunny, false, 1f),
+            Crisp(ExShapes.cookie12, false, 1f),
+            Crisp(ExShapes.cookie7, false, 1f),
+            Crisp(ExShapes.cookie6, false, 1f)
+        )
+    }
     val list: List<Crisp> by lazy {
         listOf(
             Crisp(RoundedPolygon.star(8, innerRadius = 0.6f, rounding = CornerRounding(0.45f)), false, 1f),
@@ -164,6 +174,6 @@ internal fun DrawScope.drawCrispTile(variant: Int, color: Color, k: Float, phase
 
 // The same shape, small and upright, behind the icon.
 internal fun DrawScope.drawCrispBadge(variant: Int, color: Color) {
-    val cr = ExCrisp.list[variant % ExCrisp.list.size]
+    val cr = ExCrisp.badgeList[variant % ExCrisp.badgeList.size]
     drawCrisp(cr, size.width / 2f, size.height / 2f, size.minDimension / 2f * 0.98f, 0f, color)
 }

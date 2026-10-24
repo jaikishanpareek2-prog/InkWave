@@ -92,7 +92,13 @@ object InkAccents {
         std("amber", "Amber", "Янтарь", 42f, 0.95f),
         std("orange", "Orange", "Оранжевый", 25f, 0.95f),
         std("crimson", "Crimson", "Малиновый", 350f, 0.85f),
-        std("mono", "Monochrome", "Монохром", 0f, 0f)
+        std("mono", "Monochrome", "Монохром", 0f, 0f),
+        std("peach", "Peach", "Персик", 28f, 0.80f),
+        std("lavender", "Lavender", "Лаванда", 262f, 0.55f),
+        std("sky", "Sky", "Небо", 200f, 0.70f),
+        std("sage", "Sage", "Шалфей", 120f, 0.30f),
+        std("lilac", "Lilac", "Сирень", 295f, 0.50f),
+        std("butter", "Butter", "Сливочный", 48f, 0.75f)
     )
 
     val premium: List<Accent> = listOf(
@@ -109,6 +115,18 @@ object InkAccents {
     )
 
     val all: List<Accent> = standard + premium
+
+    // One list for the picker: soft colors first, deeper ones at the end.
+    private val pickOrder = listOf(
+        "peach", "lavender", "sky", "sage", "lilac", "butter", "mint", "aqua",
+        "rose", "pink", "coral", "amber", "orange", "teal", "purple", "violet",
+        "ocean", "arctic", "aurora", "rose_gold", "sunset", "forest", "emerald", "indigo",
+        "ink_blue", "deep_ocean", "violet_night", "cyber", "crimson", "midnight", "graphite", "mono"
+    )
+    val sorted: List<Accent> = all.sortedBy { a ->
+        val i = pickOrder.indexOf(a.id)
+        if (i < 0) 999 else i
+    }
 
     fun find(id: String): Accent? = all.firstOrNull { it.id == id }
 }
