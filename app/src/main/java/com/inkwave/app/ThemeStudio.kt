@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -64,13 +65,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Constraints
 
 // Look & feel (Theme Studio): theme cards, palettes, shapes, motion. Everything changes live.
 // Cancel keeps the old look. Apply saves it for every InkWave screen that uses InkWaveTheme.
 
 class ThemeStudioActivity : ComponentActivity() {
+    private var closeSheet: (() -> Boolean)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (closeSheet?.invoke() != true) finish()
+            }
+        })
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -87,7 +108,8 @@ class ThemeStudioActivity : ComponentActivity() {
                         ThemeStore.save(this@ThemeStudioActivity, draft)
                         finish()
                     },
-                    onCancel = { finish() }
+                    onCancel = { finish() },
+                    onBackHook = { closeSheet = it }
                 )
             }
         }
@@ -222,9 +244,15 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             if (b != null) {
                 Box(Modifier.fillMaxSize().background(b))
             } else {
-                Box(Modifier.fillMaxSize().background(cols.primaryContainer), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(36.dp).background(cols.primary, CircleShape))
-                }
+                Box(
+                    Modifier.fillMaxSize().drawBehind {
+                        drawRect(cols.primaryContainer)
+                        drawArc(cols.primary, -90f, 120f, true)
+                        drawArc(cols.secondary, 30f, 120f, true)
+                        drawArc(cols.tertiary, 150f, 120f, true)
+                        drawCircle(cols.primaryContainer, radius = size.minDimension * 0.17f)
+                    }
+                )
             }
             if (selected) {
                 Box(Modifier.size(28.dp).background(Color(0xCC000000), CircleShape), contentAlignment = Alignment.Center) {
@@ -313,33 +341,35 @@ private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, modi
 @Composable
 private fun FontChoice(id: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
-    val shape = Ink.shapes.medium
+    val shape = RoundedCornerShape(24.dp)
     val fam = InkFonts.family(id)
     val fg = if (selected) c.onPrimaryContainer else c.text
-    Row(
+    Column(
         modifier
+            .inkClick(onClick = onClick)
             .clip(shape)
             .background(if (selected) c.primaryContainer else c.surface2)
             .border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outline, shape)
-            .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
                 contentDescription = label
             }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 10.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 15.sp, color = fg, maxLines = 1, modifier = Modifier.weight(1f))
-        Text("Aa Яя 123", fontFamily = fam, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+        Text("Aa", fontFamily = fam, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+        Text("Яя 123", fontFamily = fam, fontSize = 15.sp, color = fg.copy(alpha = 0.8f), maxLines = 1)
+        Spacer(Modifier.height(8.dp))
+        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 13.sp, color = fg, maxLines = 1)
     }
 }
 
-// ---------- tabbed studio: preview on top, small tabs, one calm panel at a time ----------
+// ---------- studio: one calm page (it scrolls), small tiles, a small rounded window for each topic ----------
 
 private enum class StudioTab { MODE, COLORS, FONT, SHAPES, MOTION }
 
 @Composable
-private fun Rise(i: Int, content: @Composable () -> Unit) {
+private fun Rise(i: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val m = Ink.motion
     var shown by remember { mutableStateOf(!m.animated) }
     LaunchedEffect(Unit) { shown = true }
@@ -348,29 +378,44 @@ private fun Rise(i: Int, content: @Composable () -> Unit) {
         tween(320, delayMillis = if (m.animated) i * 45 else 0),
         label = "rise"
     )
-    Box(Modifier.graphicsLayer { alpha = k; translationY = (1f - k) * 40f }) { content() }
+    Box(modifier.graphicsLayer { alpha = k; translationY = (1f - k) * 40f }) { content() }
+}
+
+// Shows its content smaller (the preview) and takes only the smaller height.
+@Composable
+private fun ScaledBox(scale: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(
+        content = {
+            Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }) { content() }
+        },
+        modifier = modifier
+    ) { ms, cs ->
+        val fullW = (cs.maxWidth / scale).toInt()
+        val p = ms[0].measure(Constraints(minWidth = fullW, maxWidth = fullW, minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(cs.maxWidth, (p.height * scale).toInt()) { p.place(0, 0) }
+    }
 }
 
 @Composable
-private fun StudioTabPill(label: String, icon: IconKind, selected: Boolean, onClick: () -> Unit) {
-    val c = Ink.colors
-    val bg by animateColorAsState(if (selected) c.primary else c.bg.copy(alpha = 0.6f), label = "tabBg")
-    val fg by animateColorAsState(if (selected) c.onPrimary else c.onPrimaryContainer, label = "tabFg")
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
+private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier
             .inkClick(onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                this.selected = selected
-                contentDescription = label
-            }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .clip(shape)
+            .background(bg)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .heightIn(min = 112.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        InkIcon(icon, fg, Modifier.size(18.dp))
-        InkText(label, size = 14, weight = if (selected) FontWeight.Medium else FontWeight.Normal, color = fg, maxLines = 1)
+        Box(Modifier.size(42.dp).background(fg.copy(alpha = 0.14f), PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
+            if (icon != null) InkIcon(icon, fg, Modifier.size(22.dp)) else InkText(glyph, size = 20, weight = FontWeight.Bold, color = fg)
+        }
+        Column {
+            InkText(label, size = 15, weight = FontWeight.Medium, color = fg, maxLines = 1)
+            InkText(value, size = 12, color = fg.copy(alpha = 0.75f), maxLines = 1)
+        }
     }
 }
 
@@ -380,14 +425,18 @@ fun StudioScreen(
     onChange: (ThemeConfig) -> Unit,
     onReset: () -> Unit,
     onApply: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onBackHook: (() -> Boolean) -> Unit = {}
 ) {
     val c = Ink.colors
     val m = Ink.motion
     val ctx = LocalContext.current
     val dynamicOk = Build.VERSION.SDK_INT >= 31
     var classic by remember { mutableStateOf(HomePrefs.classic(ctx)) }
-    var tab by remember { mutableStateOf(StudioTab.MODE) }
+    var sheet by remember { mutableStateOf<StudioTab?>(null) }
+    var last by remember { mutableStateOf(StudioTab.MODE) }
+    fun openTab(t: StudioTab) { last = t; sheet = t }
+    SideEffect { onBackHook { if (sheet != null) { sheet = null; true } else false } }
 
     val standard = InkAccents.standard.map { PaletteItem(it.id, it.label, null) }
     val premium = InkAccents.premium.map { PaletteItem(it.id, it.label, null) }
@@ -426,14 +475,33 @@ fun StudioScreen(
         tr("Wavy", "Волна"), tr("Cut corner", "Срез"), tr("Sharp", "Строгая")
     )
     val autoHero = inkShapes(cfg.shape).hero
-
-    val tabInfo = listOf(
-        Triple(StudioTab.MODE, tr("Mode", "Режим"), IconKind.CONTRAST),
-        Triple(StudioTab.COLORS, tr("Colors", "Цвета"), IconKind.DROP),
-        Triple(StudioTab.FONT, tr("Font", "Шрифт"), IconKind.SPARK),
-        Triple(StudioTab.SHAPES, tr("Shapes", "Формы"), IconKind.SHAPES),
-        Triple(StudioTab.MOTION, tr("Motion", "Анимации"), IconKind.WAVE)
+    val styleNames = listOf(
+        tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
+        tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
     )
+    val motionNames = listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл"))
+    val fontIds = InkFonts.ids.toList()
+    val fontNames = listOf(tr("System", "Системный"), "Nunito", "Manrope", "Comfortaa")
+    val fontIndex = fontIds.indexOf(cfg.font)
+    val fontValue = if (fontIndex >= 0) fontNames.getOrElse(fontIndex) { cfg.font } else cfg.font
+
+    val titles = mapOf(
+        StudioTab.MODE to tr("Mode", "Режим"),
+        StudioTab.COLORS to tr("Colors", "Цвета"),
+        StudioTab.FONT to tr("Font", "Шрифт"),
+        StudioTab.SHAPES to tr("Shapes", "Формы"),
+        StudioTab.MOTION to tr("Motion and feel", "Анимации и отклик")
+    )
+    val shortNames = mapOf(
+        StudioTab.MODE to tr("Mode", "Режим"),
+        StudioTab.COLORS to tr("Colors", "Цвета"),
+        StudioTab.FONT to tr("Font", "Шрифт"),
+        StudioTab.SHAPES to tr("Shapes", "Формы"),
+        StudioTab.MOTION to tr("Motion", "Анимации")
+    )
+    val sheetBg = lerp(c.bg, c.primaryContainer, 0.55f)
+    val sheetShape = RoundedCornerShape(34.dp)
+    val maxSheet = LocalConfiguration.current.screenHeightDp.dp * 0.78f
 
     Box(
         Modifier
@@ -441,7 +509,15 @@ fun StudioScreen(
             .background(Brush.verticalGradient(listOf(c.primaryContainer, c.primaryContainer.copy(alpha = 0.7f))))
     ) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp, bottom = 16.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         Modifier.size(40.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
@@ -455,42 +531,127 @@ fun StudioScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) { MiniHome() }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    tabInfo.forEach { ti ->
-                        StudioTabPill(ti.second, ti.third, tab == ti.first) { tab = ti.first }
+                Spacer(Modifier.height(14.dp))
+                Rise(0) { ScaledBox(0.78f, Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) { MiniHome() } }
+                Spacer(Modifier.height(16.dp))
+                val tiles = listOf(
+                    listOf(
+                        Triple(StudioTab.MODE, IconKind.CONTRAST, Pair(c.primaryContainer, c.onPrimaryContainer)),
+                        Triple(StudioTab.COLORS, IconKind.DROP, Pair(c.secondaryContainer, c.text)),
+                        Triple(StudioTab.FONT, IconKind.SPARK, Pair(c.tertiaryContainer, c.text))
+                    ),
+                    listOf(
+                        Triple(StudioTab.SHAPES, IconKind.SHAPES, Pair(c.secondaryContainer, c.text)),
+                        Triple(StudioTab.MOTION, IconKind.WAVE, Pair(c.primaryContainer, c.onPrimaryContainer))
+                    )
+                )
+                val tileValue = mapOf(
+                    StudioTab.MODE to modeLabel(cfg.mode),
+                    StudioTab.COLORS to paletteName(cfg.accent),
+                    StudioTab.FONT to fontValue,
+                    StudioTab.SHAPES to styleNames.getOrElse(cfg.shape.ordinal) { "" },
+                    StudioTab.MOTION to motionNames.getOrElse(cfg.motion.ordinal) { "" }
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    tiles.forEachIndexed { ri, row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEachIndexed { ci, t ->
+                                Rise(ri * 3 + ci + 1, Modifier.weight(1f)) {
+                                    StudioTile(shortNames.getValue(t.first), tileValue.getValue(t.first), t.second, "", t.third.first, t.third.second, Modifier.fillMaxWidth()) { openTab(t.first) }
+                                }
+                            }
+                            if (ri == 1) {
+                                Rise(5, Modifier.weight(1f)) {
+                                    StudioTile(tr("Reset", "Сброс"), tr("Default look", "Как было"), null, "↺", c.surface3, c.text, Modifier.fillMaxWidth()) { onReset() }
+                                }
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
+                InkText(
+                    tr("Tap a square to change it. Your choice is saved on this phone and used by every InkWave screen.", "Нажмите на квадрат, чтобы изменить. Выбор сохраняется на этом телефоне и используется на всех экранах InkWave."),
+                    size = 13, color = c.onPrimaryContainer.copy(alpha = 0.75f)
+                )
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(c.bg)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                InkButton(tr("Cancel", "Отмена"), onCancel, Modifier.weight(1f), filled = false)
+                InkButton(tr("Apply", "Применить"), onApply, Modifier.weight(1f), filled = true, hap = Hap.SUCCESS)
+            }
+        }
 
+        // dim background, tap to close
+        AnimatedVisibility(
+            visible = sheet != null,
+            enter = if (m.animated) fadeIn(tween(220)) else EnterTransition.None,
+            exit = if (m.animated) fadeOut(tween(200)) else ExitTransition.None
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .pointerInput(Unit) { detectTapGestures { sheet = null } }
+            )
+        }
+
+        // the small rounded window
+        AnimatedVisibility(
+            visible = sheet != null,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = if (m.animated) slideInVertically(tween(380)) { it / 2 } + fadeIn(tween(260)) + scaleIn(tween(380), initialScale = 0.92f, transformOrigin = TransformOrigin(0.5f, 1f)) else EnterTransition.None,
+            exit = if (m.animated) slideOutVertically(tween(260)) { it / 2 } + fadeOut(tween(200)) + scaleOut(tween(260), targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 1f)) else ExitTransition.None
+        ) {
             Column(
                 Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(c.bg)
+                    .padding(horizontal = 10.dp)
+                    .navigationBarsPadding()
+                    .padding(bottom = 10.dp)
+                    .heightIn(max = maxSheet)
+                    .clip(sheetShape)
+                    .background(sheetBg)
+                    .border(1.dp, c.primary.copy(alpha = 0.18f), sheetShape)
+                    .pointerInput(Unit) { detectTapGestures { } }
             ) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    key(tab) {
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(50)).background(c.outline))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InkText(titles.getValue(last), size = 22, weight = FontWeight.Medium, color = c.text, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .inkClick { sheet = null }
+                            .background(c.primary.copy(alpha = 0.14f), CircleShape)
+                            .semantics { contentDescription = tr("Close", "Закрыть") },
+                        contentAlignment = Alignment.Center
+                    ) { InkText("✕", size = 16, weight = FontWeight.Bold, color = c.text) }
+                }
+                Box(Modifier.weight(1f, fill = false)) {
+                    key(last) {
                         Column(
                             Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 20.dp)
-                                .padding(top = 28.dp, bottom = 16.dp),
+                                .padding(top = 14.dp, bottom = 22.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            when (tab) {
+                            when (last) {
                                 StudioTab.MODE -> {
-                                    Rise(0) { InkText(tr("Mode", "Режим"), size = 22, weight = FontWeight.Medium, color = c.text) }
                                     ThemeMode.values().toList().chunked(3).forEachIndexed { ri, row ->
-                                        Rise(ri + 1) {
+                                        Rise(ri) {
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 row.forEach { md ->
                                                     ThemeCard(md, cfg, cfg.mode == md, Modifier.weight(1f)) { onChange(cfg.copy(mode = md)) }
@@ -502,20 +663,19 @@ fun StudioScreen(
                                 }
 
                                 StudioTab.COLORS -> {
-                                    Rise(0) { InkText(tr("Colors", "Цвета"), size = 22, weight = FontWeight.Medium, color = c.text) }
-                                    Rise(1) {
+                                    Rise(0) {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             InkText(tr("Colors", "Цвета"), size = 13, color = c.subtle)
                                             PaletteGrid(standard, cfg.accent) { pick(it) }
                                         }
                                     }
-                                    Rise(2) {
+                                    Rise(1) {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             InkText(tr("Premium", "Премиум"), size = 13, color = c.subtle)
                                             PaletteGrid(premium, cfg.accent) { pick(it) }
                                         }
                                     }
-                                    Rise(3) {
+                                    Rise(2) {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             InkText(tr("Special", "Особые"), size = 13, color = c.subtle)
                                             PaletteGrid(special, cfg.accent) { pick(it) }
@@ -544,27 +704,24 @@ fun StudioScreen(
                                 }
 
                                 StudioTab.FONT -> {
-                                    Rise(0) { InkText(tr("Font", "Шрифт"), size = 22, weight = FontWeight.Medium, color = c.text) }
-                                    val fontIds = InkFonts.ids
-                                    val fontNames = listOf(tr("System", "Системный"), "Nunito", "Manrope", "Comfortaa")
-                                    fontIds.forEachIndexed { i, fid ->
-                                        Rise(i + 1) {
-                                            FontChoice(fid, fontNames.getOrElse(i) { fid }, cfg.font == fid, Modifier.fillMaxWidth()) {
-                                                onChange(cfg.copy(font = fid))
+                                    fontIds.indices.chunked(2).forEachIndexed { ri, row ->
+                                        Rise(ri) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                row.forEach { i ->
+                                                    FontChoice(fontIds[i], fontNames.getOrElse(i) { fontIds[i] }, cfg.font == fontIds[i], Modifier.weight(1f)) {
+                                                        onChange(cfg.copy(font = fontIds[i]))
+                                                    }
+                                                }
+                                                for (k in row.size until 2) Spacer(Modifier.weight(1f))
                                             }
                                         }
                                     }
                                 }
 
                                 StudioTab.SHAPES -> {
-                                    Rise(0) { InkText(tr("Shapes", "Формы"), size = 22, weight = FontWeight.Medium, color = c.text) }
-                                    Rise(1) {
+                                    Rise(0) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             InkText(tr("Corner style", "Скругления"), size = 13, color = c.subtle)
-                                            val styleNames = listOf(
-                                                tr("Classic", "Классика"), tr("Soft", "Мягкая"), tr("Expressive", "Экспрессия"),
-                                                tr("Rounded", "Округлая"), tr("Pill", "Таблетка"), tr("Sharp", "Строгая")
-                                            )
                                             styleNames.indices.chunked(2).forEach { row ->
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     row.forEach { i ->
@@ -574,7 +731,7 @@ fun StudioScreen(
                                             }
                                         }
                                     }
-                                    Rise(2) {
+                                    Rise(1) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             InkText(tr("Icon shape", "Форма значков"), size = 13, color = c.subtle)
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -585,7 +742,7 @@ fun StudioScreen(
                                             }
                                         }
                                     }
-                                    Rise(3) {
+                                    Rise(2) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             InkText(tr("Scan card shape", "Форма карточки скана"), size = 13, color = c.subtle)
                                             heroKinds.indices.toList().chunked(3).forEach { row ->
@@ -603,14 +760,13 @@ fun StudioScreen(
                                 }
 
                                 StudioTab.MOTION -> {
-                                    Rise(0) { InkText(tr("Motion and feel", "Анимации и отклик"), size = 22, weight = FontWeight.Medium, color = c.text) }
-                                    Rise(1) {
+                                    Rise(0) {
                                         InkSegmented(
                                             listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
                                             cfg.motion.ordinal
                                         ) { onChange(cfg.copy(motion = MotionMode.values()[it])) }
                                     }
-                                    Rise(2) {
+                                    Rise(1) {
                                         InkGroup {
                                             InkToggleRow(
                                                 RowPos.FIRST, tr("Haptic feedback", "Вибро отклик"),
@@ -639,7 +795,7 @@ fun StudioScreen(
                                             ) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
                                         }
                                     }
-                                    Rise(3) {
+                                    Rise(2) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             InkText(tr("Performance", "Производительность"), size = 13, color = c.subtle)
                                             val perfNames = listOf(
@@ -655,7 +811,7 @@ fun StudioScreen(
                                             }
                                         }
                                     }
-                                    Rise(4) {
+                                    Rise(3) {
                                         InkGroup {
                                             InkToggleRow(
                                                 RowPos.ONLY, tr("Classic home screen", "Классический главный экран"),
@@ -667,39 +823,10 @@ fun StudioScreen(
                                             ) { InkIcon(IconKind.HOME, c.onPrimaryContainer, Modifier.size(24.dp)) }
                                         }
                                     }
-                                    Rise(5) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            InkButton(tr("Reset to defaults", "Сбросить по умолчанию"), onReset, Modifier.fillMaxWidth(), filled = false)
-                                            InkText(
-                                                tr("Your choice is saved on this phone and used by every new InkWave screen.", "Ваш выбор сохраняется на этом телефоне и используется всеми новыми экранами InkWave."),
-                                                size = 13, color = c.subtle
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
                     }
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 10.dp)
-                            .width(40.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(c.outline)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(c.bg)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    InkButton(tr("Cancel", "Отмена"), onCancel, Modifier.weight(1f), filled = false)
-                    InkButton(tr("Apply", "Применить"), onApply, Modifier.weight(1f), filled = true, hap = Hap.SUCCESS)
                 }
             }
         }
