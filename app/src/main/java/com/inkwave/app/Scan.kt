@@ -37,12 +37,14 @@ import kotlin.math.min
 
 class ScanPage(var raw: File, var corners: FloatArray?, var filter: Int, var rot: Int) {
     var auto = false
+    var smart = false
     val sigs = ArrayList<SigPlace>()
     val marks = ArrayList<MarkItem>()
 
     fun snap(): ScanPage {
         val n = ScanPage(raw, corners?.copyOf(), filter, rot)
         n.auto = auto
+        n.smart = smart
         n.sigs.addAll(sigs)
         n.marks.addAll(marks)
         return n

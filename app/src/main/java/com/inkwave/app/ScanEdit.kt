@@ -543,6 +543,7 @@ class ScanEditActivity : ComponentActivity() {
 
     private fun pickFilter(i: Int) {
         page().filter = i
+        page().smart = true
         updateSelection()
         render(false)
     }
@@ -559,10 +560,17 @@ class ScanEditActivity : ComponentActivity() {
         val pg = page()
         val snap = pg.snap()
         val needAuto = pg.corners == null && !pg.auto
+        val needSmart = SmartScan.enabled(this) && !pg.smart && pg.filter == 0
         exec.execute {
             if (needAuto) {
                 val small = ScanImg.decode(snap.raw, 900)
                 if (small != null) snap.corners = ScanImg.autoCorners(small)
+            }
+            var smartF = 0
+            if (needSmart) {
+                val sb = ScanImg.process(snap, 400, false)
+                if (sb != null) smartF = SmartScan.pickFilter(sb, if (snap.corners == null) 0.15f else 0f)
+                if (smartF > 0) snap.filter = smartF
             }
             val bmp = ScanImg.process(snap, 1500, true)
             ui.post {
@@ -570,6 +578,10 @@ class ScanEditActivity : ComponentActivity() {
                     if (needAuto && snap.corners != null && pg.corners == null) {
                         pg.corners = snap.corners
                         pg.auto = true
+                    }
+                    if (needSmart) {
+                        pg.smart = true
+                        if (smartF > 0 && pg.filter == 0) pg.filter = smartF
                     }
                     if (bmp != null) {
                         lastBmp = bmp

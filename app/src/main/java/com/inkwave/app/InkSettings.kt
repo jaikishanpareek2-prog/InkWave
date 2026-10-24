@@ -168,7 +168,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     InkGroup {
         InkToggleRow(
             RowPos.ONLY, tr("Smart helpers", "Умные помощники"),
-            tr("Names a new scan from its first words. Works on this phone, nothing is sent out.", "Называет новый скан по первым словам. Работает на телефоне, ничего не отправляется."),
+            tr("Names a new scan from its first words and picks a good filter for each page. Works on this phone, nothing is sent out.", "Называет новый скан по первым словам и подбирает фильтр для каждой страницы. Работает на телефоне, ничего не отправляется."),
             smart, { smart = it; SmartScan.setEnabled(ctx, it) }
         ) { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }

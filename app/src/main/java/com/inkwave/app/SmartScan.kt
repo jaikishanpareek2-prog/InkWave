@@ -66,4 +66,56 @@ object SmartScan {
         t.priority = Thread.MIN_PRIORITY
         t.start()
     }
+
+    // Looks at a small copy of the page and chooses a filter:
+    // 0 Original (colorful photo), 1 Lighten (dim page), 4 No shadow (uneven light), 3 Magic (normal document).
+    fun pickFilter(bmp: android.graphics.Bitmap, margin: Float): Int {
+        val w0 = bmp.width
+        val h0 = bmp.height
+        if (w0 < 16 || h0 < 16) return 3
+        val x0 = (w0 * margin).toInt()
+        val y0 = (h0 * margin).toInt()
+        val w = w0 - 2 * x0
+        val h = h0 - 2 * y0
+        if (w < 8 || h < 8) return 3
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, x0, y0, w, h)
+        val gx = 6
+        val gy = 6
+        val bs = DoubleArray(gx * gy)
+        val bc = IntArray(gx * gy)
+        var colorful = 0
+        var sum = 0.0
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val c = px[y * w + x]
+                val r = (c shr 16) and 255
+                val g = (c shr 8) and 255
+                val b = c and 255
+                val mx = maxOf(r, maxOf(g, b))
+                val mn = minOf(r, minOf(g, b))
+                val lum = 0.299 * r + 0.587 * g + 0.114 * b
+                sum += lum
+                if (mx > 64 && (mx - mn) * 100 > 40 * mx) colorful++
+                val bi = (y * gy / h) * gx + (x * gx / w)
+                bs[bi] += lum
+                bc[bi]++
+            }
+        }
+        val n = w * h
+        val mean = sum / n
+        if (colorful.toDouble() / n > 0.30) return 0
+        var lo = 255.0
+        var hi = 0.0
+        for (i in bs.indices) {
+            if (bc[i] > 0) {
+                val m = bs[i] / bc[i]
+                if (m < lo) lo = m
+                if (m > hi) hi = m
+            }
+        }
+        if (mean < 100) return 1
+        if (hi - lo > 45 && hi > 150) return 4
+        return 3
+    }
 }
