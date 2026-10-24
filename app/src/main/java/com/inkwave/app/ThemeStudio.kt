@@ -78,6 +78,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 
 // Look & feel (Theme Studio): theme cards, palettes, shapes, motion. Everything changes live.
 // Cancel keeps the old look. Apply saves it for every InkWave screen that uses InkWaveTheme.
@@ -396,25 +399,39 @@ private fun ScaledBox(scale: Float, modifier: Modifier = Modifier, content: @Com
     }
 }
 
+private class ThemeTint(val tile: Color, val blob: Color, val fg: Color, val badge: Color)
+private fun themeTint(h: Float, dark: Boolean): ThemeTint =
+    if (dark) ThemeTint(hsl(h, 0.28f, 0.20f), hsl(h, 0.30f, 0.27f), hsl(h, 0.75f, 0.88f), hsl(h, 0.30f, 0.31f))
+    else ThemeTint(hsl(h, 0.62f, 0.90f), hsl(h, 0.55f, 0.82f), hsl(h, 0.60f, 0.24f), hsl(h, 0.55f, 0.80f))
+
+// A tile in the same Material 3 Expressive style as the Settings tiles: own color, big shape in the corner, matching icon badge.
 @Composable
-private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
+private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 112.dp, onClick: () -> Unit) {
+    val c = Ink.colors
+    val m = Ink.motion
+    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.55f), c.text, c.surface2) else themeTint(hue, c.dark)
+    val phase = LocalShapeClock.current
+    var shown by remember { mutableStateOf(!m.animated) }
+    LaunchedEffect(Unit) { shown = true }
+    val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "tileShape")
     Column(
         modifier
+            .heightIn(min = minH)
             .inkClick(onClick = onClick)
-            .clip(shape)
-            .background(bg)
+            .clip(RoundedCornerShape(32.dp))
+            .background(t.tile)
+            .drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .heightIn(min = 112.dp)
-            .padding(14.dp),
+            .padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(Modifier.size(42.dp).background(fg.copy(alpha = 0.14f), PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
-            if (icon != null) InkIcon(icon, fg, Modifier.size(22.dp)) else InkText(glyph, size = 20, weight = FontWeight.Bold, color = fg)
+        Box(Modifier.size(48.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) {
+            if (icon != null) InkIcon(icon, t.fg, Modifier.size(24.dp)) else InkText(glyph, size = 22, weight = FontWeight.Bold, color = t.fg)
         }
+        Spacer(Modifier.height(12.dp))
         Column {
-            InkText(label, size = 15, weight = FontWeight.Medium, color = fg, maxLines = 1)
-            InkText(value, size = 12, color = fg.copy(alpha = 0.75f), maxLines = 1)
+            InkText(label, size = 20, weight = FontWeight.Medium, color = t.fg, maxLines = 1)
+            InkText(value, size = 13, color = t.fg.copy(alpha = 0.8f), maxLines = 2)
         }
     }
 }
@@ -506,7 +523,7 @@ fun StudioScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(c.primaryContainer, c.primaryContainer.copy(alpha = 0.7f))))
+            .background(Brush.verticalGradient(listOf(lerp(c.bg, c.primaryContainer, 0.7f), c.bg)))
     ) {
         Column(Modifier.fillMaxSize()) {
             Column(
@@ -532,19 +549,8 @@ fun StudioScreen(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Rise(0) { ScaledBox(0.78f, Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) { MiniHome() } }
+                Rise(0) { ScaledBox(0.74f, Modifier.fillMaxWidth()) { MiniHome() } }
                 Spacer(Modifier.height(16.dp))
-                val tiles = listOf(
-                    listOf(
-                        Triple(StudioTab.MODE, IconKind.CONTRAST, Pair(c.primaryContainer, c.onPrimaryContainer)),
-                        Triple(StudioTab.COLORS, IconKind.DROP, Pair(c.secondaryContainer, c.text)),
-                        Triple(StudioTab.FONT, IconKind.SPARK, Pair(c.tertiaryContainer, c.text))
-                    ),
-                    listOf(
-                        Triple(StudioTab.SHAPES, IconKind.SHAPES, Pair(c.secondaryContainer, c.text)),
-                        Triple(StudioTab.MOTION, IconKind.WAVE, Pair(c.primaryContainer, c.onPrimaryContainer))
-                    )
-                )
                 val tileValue = mapOf(
                     StudioTab.MODE to modeLabel(cfg.mode),
                     StudioTab.COLORS to paletteName(cfg.accent),
@@ -552,18 +558,30 @@ fun StudioScreen(
                     StudioTab.SHAPES to styleNames.getOrElse(cfg.shape.ordinal) { "" },
                     StudioTab.MOTION to motionNames.getOrElse(cfg.motion.ordinal) { "" }
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    tiles.forEachIndexed { ri, row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEachIndexed { ci, t ->
-                                Rise(ri * 3 + ci + 1, Modifier.weight(1f)) {
-                                    StudioTile(shortNames.getValue(t.first), tileValue.getValue(t.first), t.second, "", t.third.first, t.third.second, Modifier.fillMaxWidth()) { openTab(t.first) }
+                ShapeClockHost {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Rise(1) {
+                            StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 112.dp) { openTab(StudioTab.MODE) }
+                        }
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Rise(2, Modifier.weight(1f).fillMaxHeight()) {
+                                StudioTile(shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), IconKind.DROP, "", 335f, 1, Modifier.fillMaxSize(), 150.dp) { openTab(StudioTab.COLORS) }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Rise(3) {
+                                    StudioTile(shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), IconKind.SPARK, "", 195f, 2, Modifier.fillMaxWidth(), 110.dp) { openTab(StudioTab.FONT) }
+                                }
+                                Rise(4) {
+                                    StudioTile(shortNames.getValue(StudioTab.SHAPES), tileValue.getValue(StudioTab.SHAPES), IconKind.SHAPES, "", 125f, 4, Modifier.fillMaxWidth(), 110.dp) { openTab(StudioTab.SHAPES) }
                                 }
                             }
-                            if (ri == 1) {
-                                Rise(5, Modifier.weight(1f)) {
-                                    StudioTile(tr("Reset", "Сброс"), tr("Default look", "Как было"), null, "↺", c.surface3, c.text, Modifier.fillMaxWidth()) { onReset() }
-                                }
+                        }
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Rise(5, Modifier.weight(1f).fillMaxHeight()) {
+                                StudioTile(shortNames.getValue(StudioTab.MOTION), tileValue.getValue(StudioTab.MOTION), IconKind.WAVE, "", 40f, 5, Modifier.fillMaxSize(), 112.dp) { openTab(StudioTab.MOTION) }
+                            }
+                            Rise(6, Modifier.weight(1f).fillMaxHeight()) {
+                                StudioTile(tr("Reset", "Сброс"), tr("Default look", "Как было"), null, "↺", -1f, 6, Modifier.fillMaxSize(), 112.dp) { onReset() }
                             }
                         }
                     }
@@ -578,7 +596,7 @@ fun StudioScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(c.bg)
+                    .background(c.surface2)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
