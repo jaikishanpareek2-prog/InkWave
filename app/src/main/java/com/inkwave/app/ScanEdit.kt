@@ -179,6 +179,27 @@ class ScanEditActivity : ComponentActivity() {
                 ScRound(Modifier.align(Alignment.TopStart).padding(10.dp), tone = Ink.colors.bg, onClick = { deletePage() }) {
                     ScTrash(Ink.colors.text)
                 }
+                if (pg != null && pg.blur == 2 && !pg.blurOff && SmartScan.enabled(this@ScanEditActivity)) {
+                    Column(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 10.dp, end = 10.dp, start = 64.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Ink.colors.bg.copy(alpha = 0.94f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        InkText(tr("This page looks a bit blurry", "Эта страница немного размыта"), size = 14, color = Ink.colors.text, maxLines = 2)
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            ScChip(tr("Retake", "Переснять"), selected = true, hpad = 12, height = 34) { retake() }
+                            Spacer(Modifier.width(8.dp))
+                            ScChip(tr("Close", "Закрыть"), hpad = 12, height = 34) {
+                                pg.blurOff = true
+                                updateSelection()
+                            }
+                        }
+                    }
+                }
                 val um = undoMsg
                 if (um != null) {
                     Box(
@@ -561,6 +582,7 @@ class ScanEditActivity : ComponentActivity() {
         val snap = pg.snap()
         val needAuto = pg.corners == null && !pg.auto
         val needSmart = SmartScan.enabled(this) && !pg.smart && pg.filter == 0
+        val needBlur = SmartScan.enabled(this) && pg.blur == 0
         exec.execute {
             if (needAuto) {
                 val small = ScanImg.decode(snap.raw, 900)
@@ -572,8 +594,14 @@ class ScanEditActivity : ComponentActivity() {
                 if (sb != null) smartF = SmartScan.pickFilter(sb, if (snap.corners == null) 0.15f else 0f)
                 if (smartF > 0) snap.filter = smartF
             }
+            var blurry = 0
+            if (needBlur) {
+                val rb = ScanImg.decode(snap.raw, 1000)
+                if (rb != null) blurry = if (BlurCheck.isBlurry(rb)) 2 else 1
+            }
             val bmp = ScanImg.process(snap, 1500, true)
             ui.post {
+                if (blurry != 0 && pg.blur == 0) pg.blur = blurry
                 if (my == token) {
                     if (needAuto && snap.corners != null && pg.corners == null) {
                         pg.corners = snap.corners
