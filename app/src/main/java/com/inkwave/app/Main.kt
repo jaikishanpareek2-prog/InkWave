@@ -95,13 +95,14 @@ val TOOLS = listOf(
     Tool(12, "Markup", "Пометки", "Draw, type, highlight", "Рисуй и пиши", AQUA, ORCHID, true),
     Tool(13, "Print PDF", "Печать PDF", "Print a PDF document", "Распечатать PDF документ", SKY, AQUA, true),
     Tool(14, "Word & Excel", "Word и Excel", "Open files, save as PDF", "Открой файлы, сохрани в PDF", AQUA, SAFFRON, true),
-    Tool(15, "Delete pages", "Удалить страницы", "Remove pages you do not need", "Убери ненужные страницы", CORAL, ORCHID, true)
+    Tool(15, "Delete pages", "Удалить страницы", "Remove pages you do not need", "Убери ненужные страницы", CORAL, ORCHID, true),
+    Tool(16, "Edit PDF", "Править PDF", "Change text, add text and photos", "Меняй текст, добавляй текст и фото", AQUA, CORAL, true)
 )
 
 val SECTIONS = listOf(
     Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3, 15)),
     Triple("Convert", "Конвертировать", listOf(4, 5, 14)),
-    Triple("Edit", "Редактировать", listOf(6, 7, 8, 12)),
+    Triple("Edit", "Редактировать", listOf(16, 6, 7, 8, 12)),
     Triple("Protect", "Защита", listOf(9, 10, 11)),
     Triple("Print", "Печать", listOf(13))
 )
@@ -641,6 +642,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openTool(t: Tool) {
+        if (t.id == 16) {
+            startActivity(Intent(this, EditPdfActivity::class.java))
+            return
+        }
         if (t.id == 14) {
             officePicker.launch(OfficeKit.MIMES)
             return
