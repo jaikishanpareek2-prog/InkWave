@@ -98,10 +98,11 @@ fun ScChip(
     tone: Color? = null,
     leading: IconKind? = null,
     hpad: Int = 14,
+    height: Int = 38,
     onLong: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    ScPill(text, modifier.scTap(onLong = onLong, onClick = onClick), selected, tone, leading, hpad)
+    ScPill(text, modifier.scTap(onLong = onLong, onClick = onClick), selected, tone, leading, hpad, height)
 }
 
 @Composable
