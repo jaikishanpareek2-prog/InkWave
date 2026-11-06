@@ -62,8 +62,8 @@ object ScanSession {
     }
 }
 
-val FILTERS_EN = arrayOf("Original", "Lighten", "Enhance", "Magic", "No shadow", "B&W", "Eco", "Gray", "Invert", "Whiteboard", "Receipt", "Text boost", "Photo", "Warm", "Cool")
-val FILTERS_RU = arrayOf("Оригинал", "Светлее", "Чётче", "Магия", "Без теней", "Ч/Б", "Эко", "Серый", "Негатив", "Доска", "Чек", "Текст+", "Фото", "Тёплый", "Холодный")
+val FILTERS_EN = arrayOf("Original", "Whiteboard", "Receipt", "Text boost", "Photo", "Warm", "Cool")
+val FILTERS_RU = arrayOf("Оригинал", "Доска", "Чек", "Текст+", "Фото", "Тёплый", "Холодный")
 
 object ScanImg {
     fun rawDir(c: Context): File {
@@ -185,15 +185,7 @@ object ScanImg {
         try {
             return ScanFilters.apply(src, f)
         } catch (e: Throwable) {
-            // not enough memory or a surprise: fall back to the old filters below
-        }
-        when (f) {
-            1 -> return normalize(src, 11)
-            2 -> return normalize(src, 12)
-            3, 4, 5, 6 -> return normalize(src, f)
-            7 -> return normalize(src, 13)
-            8 -> return normalize(src, 14)
-            else -> return src
+            return src
         }
     }
 

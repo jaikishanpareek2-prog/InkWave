@@ -68,7 +68,7 @@ object SmartScan {
     }
 
     // Looks at a small copy of the page and chooses a filter:
-    // 0 Original (colorful photo), 1 Lighten (dim page), 4 No shadow (uneven light), 3 Magic (normal document).
+    // 0 Original (colorful photo), 3 Text boost (every normal document).
     fun pickFilter(bmp: android.graphics.Bitmap, margin: Float): Int {
         val w0 = bmp.width
         val h0 = bmp.height
@@ -114,8 +114,6 @@ object SmartScan {
                 if (m > hi) hi = m
             }
         }
-        if (mean < 100) return 1
-        if (hi - lo > 45 && hi > 150) return 4
         return 3
     }
 }

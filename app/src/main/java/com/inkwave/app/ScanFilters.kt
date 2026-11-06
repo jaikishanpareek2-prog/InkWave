@@ -11,22 +11,21 @@ import kotlin.math.min
 import kotlin.math.pow
 
 // Scan filters in plain Kotlin (no OpenCV).
-// Ids: 1 Lighten, 2 Enhance, 3 Magic, 4 No shadow, 5 B&W, 6 Eco, 7 Gray, 8 Negative,
-//      9 Whiteboard, 10 Receipt, 11 Text boost, 12 Photo, 13 Warm, 14 Cool
+// Ids: 1 Whiteboard, 2 Receipt, 3 Text boost, 4 Photo, 5 Warm, 6 Cool
 // Idea: estimate the paper color on a coarse grid (robust, ignores text and specks),
 // divide it out so the paper becomes even white, then set black and white points from the
 // picture itself, so every page gets the right contrast.
 object ScanFilters {
 
     fun apply(src: Bitmap, f: Int): Bitmap {
-        if (f == 13) return tint(src, 1.07f, 1.0f, 0.90f)
-        if (f == 14) return tint(src, 0.93f, 1.0f, 1.08f)
+        if (f == 5) return tint(src, 1.07f, 1.0f, 0.90f)
+        if (f == 6) return tint(src, 0.93f, 1.0f, 1.08f)
         val w = src.width
         val h = src.height
         if (w < 16 || h < 16) return src
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
-        if (f == 12) photo(px, w, h) else paper(px, w, h, f)
+        if (f == 4) photo(px, w, h) else paper(px, w, h, f)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         out.setPixels(px, 0, w, 0, 0, w, h)
         return out
@@ -276,29 +275,16 @@ object ScanFilters {
         var curve = 0f
         var sat = 1f
         var sharp = 0f
-        var mix = 0f
         var bw = false
-        var gray = false
-        var inv = false
-        var eco = false
         var bwOff = 0f
         var bwW = 0.12f
         when (f) {
-            1 -> { hi = 0.97f; gamma = 1.05f; mix = 0.2f; lo = lo * 0.3f }
-            2 -> { hi = 0.94f; gamma = 1.12f; sat = 1.12f; sharp = 0.25f }
-            3 -> { hi = 0.90f; gamma = 1.22f; sat = 1.28f; sharp = 0.3f; curve = 0.25f }
-            4 -> { hi = 0.98f; gamma = 1.08f; lo = lo * 0.3f }
-            5 -> { bw = true }
-            6 -> { gray = true; eco = true; hi = 0.93f; gamma = 1.1f }
-            7 -> { gray = true; hi = 0.95f; gamma = 1.3f; sharp = 0.3f }
-            8 -> { gray = true; inv = true; hi = 0.95f; gamma = 1.3f }
-            9 -> { hi = 0.84f; gamma = 1.05f; sat = 1.7f; sharp = 0.3f; lo = min(lo, 0.30f) }
-            10 -> { bw = true; bwOff = 0.08f; bwW = 0.07f }
-            11 -> { hi = 0.88f; gamma = 1.35f; curve = 0.45f; sharp = 0.45f; sat = 1.05f }
+            1 -> { hi = 0.84f; gamma = 1.05f; sat = 1.7f; sharp = 0.3f; lo = min(lo, 0.30f) }
+            2 -> { bw = true; bwOff = 0.08f; bwW = 0.07f }
+            3 -> { hi = 0.88f; gamma = 1.35f; curve = 0.45f; sharp = 0.45f; sat = 1.05f }
         }
         val bwT = min(0.85f, max(0.55f, otsu(hist) / 255f + bwOff))
         val lut = makeLut(lo, hi, gamma, curve)
-        val mixI = (mix * 100f).toInt()
 
         // pass 2: the picture
         for (y in 0 until h) {
@@ -319,14 +305,6 @@ object ScanFilters {
                     ir = v
                     ig = v
                     ib = v
-                } else if (gray) {
-                    val l = 0.3f * r + 0.59f * g + 0.11f * b
-                    var v = lut[min(255, (l * 255f).toInt())]
-                    if (eco) v = 255 - ((255 - v) * 6) / 10
-                    if (inv) v = 255 - v
-                    ir = v
-                    ig = v
-                    ib = v
                 } else {
                     ir = lut[(r * 255f).toInt()]
                     ig = lut[(g * 255f).toInt()]
@@ -336,11 +314,6 @@ object ScanFilters {
                         ir = (gr + (ir - gr) * sat).toInt().coerceIn(0, 255)
                         ig = (gr + (ig - gr) * sat).toInt().coerceIn(0, 255)
                         ib = (gr + (ib - gr) * sat).toInt().coerceIn(0, 255)
-                    }
-                    if (mixI > 0) {
-                        ir = (ir * (100 - mixI) + ((c shr 16) and 255) * mixI) / 100
-                        ig = (ig * (100 - mixI) + ((c shr 8) and 255) * mixI) / 100
-                        ib = (ib * (100 - mixI) + (c and 255) * mixI) / 100
                     }
                 }
                 px[base + x] = (255 shl 24) or (ir shl 16) or (ig shl 8) or ib
