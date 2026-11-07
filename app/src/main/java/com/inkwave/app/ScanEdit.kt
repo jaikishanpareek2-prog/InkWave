@@ -247,7 +247,7 @@ class ScanEditActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(fn.size) { i ->
-                    val on = pg != null && pg.filter == i
+                    val on = pg != null && pg.filter == i && rv >= 0
                     ScChip((if (on) "\u2713 " else "") + fn[i], selected = on) { pickFilter(i) }
                 }
             }
@@ -931,14 +931,20 @@ class ScanEditActivity : ComponentActivity() {
                 val dir = File(ScanImg.scansDir(this), id)
                 dir.mkdirs()
                 val outs = ArrayList<Bitmap>()
+                val side = if (snap.size <= 6) 3000 else if (snap.size <= 15) 2500 else 2000
                 for (p in snap) {
-                    val b = ScanImg.process(p, 2000, true)
+                    var b: Bitmap? = try {
+                        ScanImg.process(p, side, true)
+                    } catch (e: Throwable) {
+                        null
+                    }
+                    if (b == null && side > 2000) b = ScanImg.process(p, 2000, true)
                     if (b != null) outs.add(b)
                 }
                 if (outs.isEmpty()) throw Exception("no pages")
                 val finals: List<Bitmap> = if (idm) listOf(ScanImg.composeId(outs)) else outs
                 for ((i, b) in finals.withIndex()) {
-                    FileOutputStream(File(dir, "p" + i + ".jpg")).use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                    FileOutputStream(File(dir, "p" + i + ".jpg")).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                 }
                 val th = ScanImg.limit(finals[0], 260)
                 FileOutputStream(File(dir, "thumb.jpg")).use { th.compress(Bitmap.CompressFormat.JPEG, 80, it) }

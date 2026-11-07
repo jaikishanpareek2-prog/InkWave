@@ -644,7 +644,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startScan() {
         ScanSession.reset()
-        startActivity(Intent(this, MlScanActivity::class.java))
+        startActivity(Intent(this, CameraActivity::class.java))
     }
 
     private val officePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->

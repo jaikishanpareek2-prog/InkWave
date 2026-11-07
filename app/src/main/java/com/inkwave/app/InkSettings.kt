@@ -159,12 +159,8 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary) } })
 }
 @Composable private fun ScannerPage() {
-    val ctx = LocalContext.current; val c = Ink.colors; var engine by remember { mutableStateOf(ScannerPrefs.engine(ctx)) }
+    val ctx = LocalContext.current; val c = Ink.colors
     var smart by remember { mutableStateOf(SmartScan.enabled(ctx)) }
-    InkGroup {
-        ChoiceRow(RowPos.FIRST, IconKind.SCAN, tr("Smart scanner (Google)", "Умный сканер (Google)"), tr("Automatic capture, edges and shadow cleaning. Uses Google Play services on this phone.", "Автоснимок, края и очистка теней. Работает через сервисы Google Play на этом телефоне."), engine == "google") { engine = "google"; ScannerPrefs.set(ctx, "google") }
-        ChoiceRow(RowPos.LAST, IconKind.SPARK, tr("InkWave camera", "Камера InkWave"), tr("Live outline and auto capture in your theme. Works without Google.", "Живая рамка и автоснимок в вашей теме. Работает без Google."), engine == "inkwave") { engine = "inkwave"; ScannerPrefs.set(ctx, "inkwave") }
-    }
     InkGroup {
         InkToggleRow(
             RowPos.ONLY, tr("Smart helpers", "Умные помощники"),
@@ -224,7 +220,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                             Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
                                 HubRow {
-                                    HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), if (ScannerPrefs.engine(ctx) == "inkwave") tr("InkWave camera", "Камера InkWave") else tr("Smart scanner", "Умный сканер"), 195f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 4 }
+                                    HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), tr("InkWave camera", "Камера InkWave"), 195f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 4 }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 2, Modifier.fillMaxWidth(), 96.dp) { page = 1 }
                                         HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 3, Modifier.fillMaxWidth(), 96.dp) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
