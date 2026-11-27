@@ -1,6 +1,48 @@
 package com.inkwave.app
 
 import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import android.app.AlertDialog
@@ -138,7 +180,7 @@ class PageThumb(context: Context) : View(context) {
     }
 }
 
-class ToolActivity : Activity() {
+class ToolActivity : ComponentActivity() {
     private val docs = CopyOnWriteArrayList<Doc>()
     private val pages = ArrayList<PageRef>()
     private val exec = Executors.newSingleThreadExecutor()
@@ -149,13 +191,11 @@ class ToolActivity : Activity() {
     private var tool = 0
     private var busy: AlertDialog? = null
     private var outPdf: File? = null
-    private var grid: GridView? = null
-    private var adapter: PageAdapter? = null
-    private var countTv: TextView? = null
+    private var rev by mutableIntStateOf(0)
+    private var undoMsg by mutableStateOf<String?>(null)
+    private var dragIdx by mutableIntStateOf(-1)
     private val undoStack = ArrayList<List<PageRef>>()
-    private var undoBanner: TextView? = null
     private var hideUndo: Runnable? = null
-    private var dragIdx = -1
     private var dragMoved = false
     private val dens get() = resources.displayMetrics.density
     private val palette by lazy { nativeInkPalette(this) }
@@ -181,80 +221,20 @@ class ToolActivity : Activity() {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     }
 
-    inner class PageAdapter : BaseAdapter() {
-        override fun getCount(): Int = pages.size
-        override fun getItem(i: Int): Any = pages[i]
-        override fun getItemId(i: Int): Long = i.toLong()
-        override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
-            val v = (cv as? PageThumb) ?: PageThumb(this@ToolActivity)
-            val pr = pages[i]
-            v.num = i + 1
-            v.rot = pr.rot
-            v.sel = pr.sel
-            v.lift = (i == dragIdx)
-            v.cCard = palette.surface2
-            v.cRing = palette.primary
-            v.cOn = palette.onPrimary
-            v.cBadge = palette.surface
-            v.cBadgeText = palette.text
-            v.cLift = palette.text
-            v.bmp = thumb(pr)
-            v.invalidate()
-            return v
-        }
-    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         tool = intent.getIntExtra("tool", 0)
-        window.statusBarColor = palette.bg
-        window.navigationBarColor = palette.bg
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(palette.bg)
-
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(12), d(14), d(12))
-        val topBg = GradientDrawable()
-        topBg.setColor(palette.surface)
-        val rad = d(26).toFloat()
-        topBg.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, rad, rad, rad, rad)
-        top.background = topBg
-        val back = TextView(this)
-        back.text = "‹"
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        back.setTextColor(palette.text)
-        back.gravity = Gravity.CENTER
-        val bbg = GradientDrawable()
-        bbg.shape = GradientDrawable.OVAL
-        bbg.setColor(palette.surface2)
-        back.background = bbg
-        back.setOnClickListener { finish() }
-        top.addView(back, LinearLayout.LayoutParams(d(42), d(42)))
-        val tt = TextView(this)
-        tt.text = title()
-        tt.setTextColor(palette.text)
-        tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-        tt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        tt.setPadding(d(12), 0, 0, 0)
-        top.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val ct = TextView(this)
-        ct.setTextColor(palette.subtle)
-        ct.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        ct.setPadding(d(12), d(6), d(12), d(6))
-        val ctBg = GradientDrawable()
-        ctBg.setColor(palette.surface2)
-        ctBg.cornerRadius = d(16).toFloat()
-        ct.background = ctBg
-        ct.visibility = View.GONE
-        countTv = ct
-        top.addView(ct)
-        root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        if (isEditor()) buildEditor(root) else buildSimple(root)
-        setContentView(root)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act)) {
+                InkSystemBars()
+                ToolScreen()
+            }
+        }
         pick()
     }
 
@@ -281,128 +261,98 @@ class ToolActivity : Activity() {
         return dlg
     }
 
-    private fun chip(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(palette.text)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        t.gravity = Gravity.CENTER
-        t.setPadding(d(16), 0, d(16), 0)
-        val bg = GradientDrawable()
-        bg.setColor(palette.surface2)
-        bg.cornerRadius = d(20).toFloat()
-        bg.setStroke(d(1), palette.outline)
-        t.background = bg
-        t.setOnClickListener { f() }
-        return t
-    }
 
-    private fun bigButton(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(palette.onPrimary)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        t.gravity = Gravity.CENTER
-        val bg = GradientDrawable()
-        bg.setColor(palette.primary)
-        bg.cornerRadius = d(26).toFloat()
-        t.background = bg
-        t.setOnClickListener { f() }
-        return t
-    }
+    // ---------- screen (InkWave style, same logic as before) ----------
 
-    private fun buildEditor(root: LinearLayout) {
-        val g = GridView(this)
-        g.numColumns = 3
-        g.horizontalSpacing = d(12)
-        g.verticalSpacing = d(12)
-        g.setPadding(d(14), d(12), d(14), d(12))
-        g.clipToPadding = false
-        g.selector = ColorDrawable(Color.TRANSPARENT)
-        val ad = PageAdapter()
-        adapter = ad
-        g.adapter = ad
-        g.setOnItemClickListener { _, _, pos, _ ->
-            if (pos >= 0 && pos < pages.size) {
-                pages[pos].sel = !pages[pos].sel
-                ad.notifyDataSetChanged()
-                updateCount()
-            }
-        }
-        g.setOnItemLongClickListener { _, _, pos, _ ->
-            if (pos >= 0 && pos < pages.size) {
-                dragIdx = pos
-                dragMoved = false
-                ad.notifyDataSetChanged()
-                true
-            } else {
-                false
-            }
-        }
-        g.setOnTouchListener { _, e ->
-            if (dragIdx < 0) {
-                false
-            } else {
-                val act = e.actionMasked
-                if (act == MotionEvent.ACTION_MOVE) {
-                    val to = g.pointToPosition(e.x.toInt(), e.y.toInt())
-                    if (to >= 0 && to < pages.size && to != dragIdx) {
-                        if (!dragMoved) {
-                            pushUndo()
-                            dragMoved = true
-                        }
-                        val moved = pages.removeAt(dragIdx)
-                        pages.add(to, moved)
-                        dragIdx = to
-                        ad.notifyDataSetChanged()
-                    }
-                    val edge = d(70)
-                    if (e.y < edge) {
-                        g.scrollListBy(-d(24))
-                    } else if (e.y > g.height - edge) {
-                        g.scrollListBy(d(24))
-                    }
-                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
-                    dragIdx = -1
-                    ad.notifyDataSetChanged()
-                    updateCount()
+    @Composable
+    private fun ToolScreen() {
+        val rv = rev
+        val sel = pages.count { it.sel }
+        val c = Ink.colors
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(c.bg)
+                .systemBarsPadding()
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScRound(onClick = { finish() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
+                InkText(title(), Modifier.weight(1f).padding(start = 12.dp), size = 20, color = c.text, maxLines = 1)
+                if (pages.isNotEmpty()) {
+                    ScPill(pages.size.toString() + tr(" pages", " стр.") + (if (sel > 0) " · " + sel + " ✓" else ""), hpad = 12, height = 32)
                 }
-                true
             }
+            if (isEditor()) EditorBody(rv) else SimpleBody()
         }
-        grid = g
-        root.addView(g, LinearLayout.LayoutParams(MATCH, 0, 1f))
+    }
 
-        val ub = TextView(this)
-        ub.setTextColor(palette.onPrimary)
-        ub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        ub.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        ub.gravity = Gravity.CENTER
-        ub.setPadding(d(16), d(10), d(16), d(10))
-        val ubg = GradientDrawable()
-        ubg.setColor(palette.primary)
-        ubg.cornerRadius = d(20).toFloat()
-        ub.background = ubg
-        ub.visibility = View.GONE
-        ub.setOnClickListener { undo() }
-        undoBanner = ub
-        val ubp = LinearLayout.LayoutParams(MATCH, WRAP)
-        ubp.setMargins(d(14), d(2), d(14), d(6))
-        root.addView(ub, ubp)
+    @Composable
+    private fun ColumnScope.SimpleBody() {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            InkText(tr("Choose a PDF to start.", "Выбери PDF, чтобы начать."), size = 16, color = Ink.colors.text)
+            Spacer(Modifier.height(20.dp))
+            InkButton(tr("Choose PDF", "Выбрать PDF"), { pick() }, Modifier.fillMaxWidth().height(50.dp))
+        }
+    }
 
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.VERTICAL
-        bar.setPadding(d(14), d(14), d(14), d(14))
-        val barBg = GradientDrawable()
-        barBg.setColor(palette.surface)
-        val brad = d(26).toFloat()
-        barBg.cornerRadii = floatArrayOf(brad, brad, brad, brad, 0f, 0f, 0f, 0f)
-        bar.background = barBg
-        val hs = HorizontalScrollView(this)
-        hs.isHorizontalScrollBarEnabled = false
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
+    private fun hitIndex(gs: LazyGridState, p: Offset): Int {
+        for (info in gs.layoutInfo.visibleItemsInfo) {
+            val o = info.offset
+            val s = info.size
+            if (p.x >= o.x && p.x < o.x + s.width && p.y >= o.y && p.y < o.y + s.height) return info.index
+        }
+        return -1
+    }
+
+    private fun toggleSel(i: Int) {
+        if (i >= 0 && i < pages.size) {
+            pages[i].sel = !pages[i].sel
+            refresh()
+        }
+    }
+
+    private fun startDrag(i: Int) {
+        if (i >= 0 && i < pages.size) {
+            dragIdx = i
+            dragMoved = false
+            rev++
+        }
+    }
+
+    private fun dragTo(to: Int) {
+        val from = dragIdx
+        if (from < 0 || to < 0 || to >= pages.size || to == from) return
+        if (!dragMoved) {
+            pushUndo()
+            dragMoved = true
+        }
+        val moved = pages.removeAt(from)
+        pages.add(to, moved)
+        dragIdx = to
+        rev++
+    }
+
+    private fun endDrag() {
+        dragIdx = -1
+        rev++
+    }
+
+    @Composable
+    private fun ColumnScope.EditorBody(rv: Int) {
+        val c = Ink.colors
+        val gs = rememberLazyGridState()
         val names = ArrayList<String>()
         val acts = ArrayList<() -> Unit>()
         names.add(tr("All", "Все"))
@@ -429,47 +379,151 @@ class ToolActivity : Activity() {
             names.add("+ PDF")
             acts.add { pick() }
         }
-        for (i in 0 until names.size) {
-            val lp = LinearLayout.LayoutParams(WRAP, d(40))
-            lp.rightMargin = d(8)
-            row.addView(chip(names[i], acts[i]), lp)
-        }
-        hs.addView(row)
-        bar.addView(hs, LinearLayout.LayoutParams(MATCH, WRAP))
         val label = if (tool == 1) tr("Save selected pages", "Сохранить выбранные") else if (tool == 11) tr("Place signature ✍", "Поставить подпись ✍") else if (tool == 12) tr("Draw on the page ✏", "Рисовать на странице ✏") else tr("Save PDF", "Сохранить PDF")
-        val lpS = LinearLayout.LayoutParams(MATCH, d(50))
-        lpS.topMargin = d(10)
-        bar.addView(bigButton(label) { save() }, lpS)
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            state = gs,
+            userScrollEnabled = dragIdx < 0,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(dragIdx >= 0) {
+                    if (dragIdx >= 0) {
+                        val edge = 70.dp.toPx()
+                        val step = 24.dp.toPx()
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val ch = ev.changes.firstOrNull() ?: continue
+                                if (!ch.pressed || dragIdx < 0) {
+                                    endDrag()
+                                    break
+                                }
+                                dragTo(hitIndex(gs, ch.position))
+                                if (ch.position.y < edge) {
+                                    gs.dispatchRawDelta(-step)
+                                } else if (ch.position.y > size.height - edge) {
+                                    gs.dispatchRawDelta(step)
+                                }
+                                ch.consume()
+                            }
+                        }
+                    }
+                },
+            contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(pages.size) { i -> PageCell(i, rv) }
+        }
+        val um = undoMsg
+        if (um != null) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)
+                    .scTap { undo() }
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(c.primary)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                InkText(um, size = 14, color = c.onPrimary)
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .background(c.surface2)
+                .padding(14.dp)
+        ) {
+            LazyRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(names.size) { i ->
+                    ScChip(names[i], Modifier.height(40.dp), tone = c.surface3) { acts[i]() }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            InkButton(label, { save() }, Modifier.fillMaxWidth().height(50.dp))
+        }
     }
 
-    private fun buildSimple(root: LinearLayout) {
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.gravity = Gravity.CENTER
-        box.setPadding(d(30), d(30), d(30), d(30))
-        val tv = TextView(this)
-        tv.text = tr("Choose a PDF to start.", "Выбери PDF, чтобы начать.")
-        tv.setTextColor(palette.text)
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        tv.gravity = Gravity.CENTER
-        box.addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))
-        val lp = LinearLayout.LayoutParams(MATCH, d(50))
-        lp.topMargin = d(20)
-        box.addView(bigButton(tr("Choose PDF", "Выбрать PDF")) { pick() }, lp)
-        root.addView(box, LinearLayout.LayoutParams(MATCH, 0, 1f))
-    }
-
-    private fun updateCount() {
-        val sel = pages.count { it.sel }
-        val s = pages.size.toString() + tr(" pages", " стр.")
-        countTv?.text = if (sel > 0) s + " · " + sel + " ✓" else s
-        countTv?.visibility = View.VISIBLE
+    @Composable
+    private fun PageCell(i: Int, rv: Int) {
+        val pr = pages.getOrNull(i) ?: return
+        val c = Ink.colors
+        val bmp = thumb(pr)
+        val lifted = i == dragIdx
+        val sel = pr.sel
+        val rot = pr.rot
+        val shape = RoundedCornerShape(18.dp)
+        val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+        val ring = if (lifted) c.text else c.primary
+        val tint = c.primary.copy(alpha = 0.18f)
+        val dot = c.subtle.copy(alpha = 0.35f)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f / 1.38f)
+                .scTap(onLong = { startDrag(i) }) { toggleSel(i) }
+                .clip(shape)
+                .background(c.surface3)
+                .drawBehind {
+                    val w = size.width
+                    val h = size.height
+                    if (bmp != null) {
+                        drawIntoCanvas { cv ->
+                            val a = cv.nativeCanvas
+                            val pad = 8.dp.toPx()
+                            val aw = w - 2f * pad
+                            val ah = h - 2f * pad
+                            val swap = rot % 180 != 0
+                            val bw = if (swap) bmp.height.toFloat() else bmp.width.toFloat()
+                            val bh = if (swap) bmp.width.toFloat() else bmp.height.toFloat()
+                            val sc = min(aw / bw, ah / bh)
+                            a.save()
+                            a.translate(w / 2f, h / 2f)
+                            a.rotate(rot.toFloat())
+                            val dw = bmp.width * sc
+                            val dh = bmp.height * sc
+                            paint.color = Color.WHITE
+                            a.drawBitmap(bmp, null, RectF(-dw / 2f, -dh / 2f, dw / 2f, dh / 2f), paint)
+                            a.restore()
+                        }
+                    } else {
+                        drawCircle(dot, radius = 9.dp.toPx(), center = center)
+                    }
+                    if (sel) drawRect(tint)
+                }
+                .then(if (sel || lifted) Modifier.border(3.dp, ring, shape) else Modifier)
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.surface2)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) { InkText((i + 1).toString(), size = 12, color = c.text) }
+            if (sel) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(c.primary),
+                    contentAlignment = Alignment.Center
+                ) { InkText("✓", size = 13, color = c.onPrimary) }
+            }
+        }
     }
 
     private fun refresh() {
-        adapter?.notifyDataSetChanged()
-        updateCount()
+        rev++
     }
 
     private fun toggleAll() {
@@ -545,12 +599,10 @@ class ToolActivity : Activity() {
     }
 
     private fun showUndo(msg: String) {
-        val ub = undoBanner ?: return
-        ub.text = msg + "   ·   " + tr("Tap to undo", "Нажми, чтобы отменить")
-        ub.visibility = View.VISIBLE
+        undoMsg = msg + "   ·   " + tr("Tap to undo", "Нажми, чтобы отменить")
         val old = hideUndo
         if (old != null) ui.removeCallbacks(old)
-        val r = Runnable { ub.visibility = View.GONE }
+        val r = Runnable { undoMsg = null }
         hideUndo = r
         ui.postDelayed(r, 6000L)
     }
@@ -558,7 +610,7 @@ class ToolActivity : Activity() {
     private fun hideUndoBanner() {
         val old = hideUndo
         if (old != null) ui.removeCallbacks(old)
-        undoBanner?.visibility = View.GONE
+        undoMsg = null
     }
 
     private fun duplicateSel() {
@@ -604,7 +656,7 @@ class ToolActivity : Activity() {
         notifyQueued = true
         ui.postDelayed({
             notifyQueued = false
-            adapter?.notifyDataSetChanged()
+            rev++
         }, 120L)
     }
 
