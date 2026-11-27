@@ -14,9 +14,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -544,7 +542,6 @@ private fun m3Shapes(s: ShapeStyle): Shapes = when (s) {
 }
 
 // Wrap every Compose screen in this. Colors flow smoothly when the theme changes.
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
@@ -569,9 +566,8 @@ fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
         LocalInkMotion provides motion,
         LocalInkCfg provides cfg
     ) {
-        MaterialExpressiveTheme(
+        MaterialTheme(
             colorScheme = scheme,
-            motionScheme = MotionScheme.expressive(),
             shapes = m3Shapes(cfg.shape)
         ) {
             content()
