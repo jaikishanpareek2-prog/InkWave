@@ -518,7 +518,7 @@ private fun ColorsLive() {
 @Composable
 private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 100.dp, live: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) {
     val c = Ink.colors
-    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.12f), c.text, c.surface2) else themeTint(hue, c.dark)
+    val t = if (hue < 0f) ThemeTint(c.surface3, c.text.copy(alpha = 0.07f), c.text, c.surface2) else themeTint(hue, c.dark)
     val wave = LocalTileWave.current
     Column(
         modifier
@@ -541,7 +541,7 @@ private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: Str
         Spacer(Modifier.height(12.dp))
         Column {
             InkText(label, size = 19, weight = FontWeight.Bold, color = t.fg, maxLines = 1)
-            InkText(value, size = 13, color = t.fg.copy(alpha = 0.85f), maxLines = 2)
+            InkText(value, size = 13, color = t.fg.copy(alpha = 0.92f), maxLines = 2)
         }
     }
 }

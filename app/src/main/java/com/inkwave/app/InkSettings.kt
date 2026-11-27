@@ -140,7 +140,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }.padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Box(Modifier.size(46.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
         Spacer(Modifier.height(14.dp))
-        Column { InkText(title, size = 18, weight = FontWeight.Bold, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
+        Column { InkText(title, size = 18, weight = FontWeight.Bold, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.92f)) }
     }
 }
 @Composable private fun HubRow(content: @Composable RowScope.() -> Unit) {

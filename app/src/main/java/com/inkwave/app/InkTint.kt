@@ -13,11 +13,11 @@ internal fun inkTints(h: Float, dark: Boolean): InkTints {
     }
     // Warm hues (yellow, gold, orange) turn brown when dark, so they get a little more colour strength.
     val warm = h >= 25f && h <= 80f
-    val s = if (warm) 0.74f else 0.60f
+    val s = if (warm) 0.62f else 0.50f
     return InkTints(
-        hsl(h, s, 0.25f),
-        hsl(h, s + 0.06f, 0.31f),
-        hsl(h, 0.80f, 0.95f),
-        hsl(h, s + 0.08f, 0.35f)
+        hsl(h, s, 0.20f),
+        hsl(h, s + 0.04f, 0.25f),
+        hsl(h, 0.50f, 0.96f),
+        hsl(h, s + 0.06f, 0.31f)
     )
 }
