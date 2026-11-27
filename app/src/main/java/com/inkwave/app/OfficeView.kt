@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -208,15 +207,11 @@ private fun OfficeScreen(uri: Uri?, onBack: () -> Unit, onReady: (File, String) 
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .inkClick(onClick = onBack)
-                        .semantics { contentDescription = tr("Back", "Назад") },
-                    contentAlignment = Alignment.Center
-                ) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
-                Spacer(Modifier.width(6.dp))
-                InkText(name, modifier = Modifier.weight(1f), size = 22, weight = FontWeight.Medium, maxLines = 1)
+                ScRound(Modifier.semantics { contentDescription = tr("Back", "Назад") }, onClick = onBack) {
+                    InkIcon(IconKind.BACK, c.text, Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                InkText(name, modifier = Modifier.weight(1f), size = 24, weight = FontWeight.Bold, maxLines = 1)
             }
             val st = state
             if (st is OfState.Ready) {
@@ -227,7 +222,9 @@ private fun OfficeScreen(uri: Uri?, onBack: () -> Unit, onReady: (File, String) 
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    InkText(st.msg, align = TextAlign.Center)
+                    InkCard(shape = Ink.shapes.hero, color = c.secondaryContainer) {
+                        InkText(st.msg, size = 16, align = TextAlign.Center)
+                    }
                     Spacer(Modifier.height(20.dp))
                     InkButton(tr("Back", "Назад"), onBack, filled = true)
                 }
@@ -237,9 +234,9 @@ private fun OfficeScreen(uri: Uri?, onBack: () -> Unit, onReady: (File, String) 
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    CircularProgressIndicator(color = c.primary)
+                    ExWaveBar(Modifier.width(120.dp).height(28.dp))
                     Spacer(Modifier.height(16.dp))
-                    InkText(tr("Opening your file...", "Открываю файл..."), color = c.subtle)
+                    InkText(tr("Opening your file...", "Открываю файл..."), size = 16, weight = FontWeight.Medium, color = c.subtle)
                 }
             }
         }
@@ -294,21 +291,31 @@ private fun PagesView(st: OfState.Ready, modifier: Modifier, onSave: () -> Unit)
                             "Simple view. Complex layouts may look different from the original.",
                             "Упрощённый вид. Сложное оформление может отличаться от оригинала."
                         ),
-                        size = 12, color = c.subtle, modifier = Modifier.width(pageW.dp)
+                        size = 13, color = c.subtle, modifier = Modifier.width(pageW.dp)
                     )
                 }
                 items(holder.dims.size) { i -> PageItem(holder, i, pageW, density) }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Bottom bar: zoom as a toggle group, and a full width save button.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(c.surface2)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            val labels = listOf("100%", "160%", "240%")
-            for (i in 0 until 3) InkChip(labels[i], zoom == i, { zoom = i })
-            Spacer(Modifier.weight(1f))
-            InkButton(tr("Save as PDF", "Сохранить в PDF"), onSave, filled = true)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                val labels = listOf("100%", "160%", "240%")
+                for (i in 0 until 3) ExToggle(labels[i], zoom == i) { zoom = i }
+            }
+            Spacer(Modifier.height(12.dp))
+            InkButton(tr("Save as PDF", "Сохранить в PDF"), onSave, Modifier.fillMaxWidth(), filled = true)
         }
     }
 }
@@ -325,7 +332,7 @@ private fun PageItem(h: OfHolder, i: Int, wDp: Float, density: Float) {
         Modifier
             .width(wDp.dp)
             .height(hDp.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(androidx.compose.ui.graphics.Color.White)
     ) {
         val b = bmp

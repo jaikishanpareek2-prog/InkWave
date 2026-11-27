@@ -665,17 +665,17 @@ fun InkRow(
             .fillMaxWidth()
             .clip(rowShape(pos))
             .background(c.surface2)
-            .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 13.dp),
+            .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(if (compact) 40.dp else 46.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
+            Modifier.size(if (compact) 44.dp else 48.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
             contentAlignment = Alignment.Center
         ) { icon() }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            InkText(title, size = 16, weight = FontWeight.Medium)
-            if (sub.isNotEmpty()) InkText(sub, size = 13, color = c.subtle)
+            InkText(title, size = 16, weight = FontWeight.Bold)
+            if (sub.isNotEmpty()) InkText(sub, size = 14, color = c.subtle)
         }
         Spacer(Modifier.width(8.dp))
         trailing()

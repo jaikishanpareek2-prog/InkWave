@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -147,42 +150,34 @@ class BackupRestoreActivity : ComponentActivity() {
 @Composable
 internal fun BkHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-        InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(30.dp).inkClick(onClick = onBack))
-        Spacer(Modifier.size(10.dp))
-        InkText(title, size = 30)
+        ScRound(Modifier.semantics { contentDescription = tr("Back", "Назад") }, onClick = onBack) {
+            InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(24.dp))
+        }
+        Spacer(Modifier.size(12.dp))
+        InkText(title, Modifier.weight(1f), size = 28, weight = FontWeight.Bold, maxLines = 2)
     }
 }
 
+// Status card: a wavy progress line while working, then the result.
 @Composable
 internal fun BkStatus(working: Boolean, text: String) {
-    InkCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (working) {
-                CircularProgressIndicator(Modifier.size(22.dp), color = Ink.colors.primary, strokeWidth = 3.dp)
-                Spacer(Modifier.size(14.dp))
-            }
-            InkText(text, size = 15, color = Ink.colors.text)
+    InkCard(shape = Ink.shapes.hero, color = Ink.colors.secondaryContainer) {
+        if (working) {
+            ExWaveBar(Modifier.fillMaxWidth().height(24.dp))
+            Spacer(Modifier.size(10.dp))
         }
+        InkText(text, size = 16, weight = FontWeight.Medium, color = Ink.colors.text)
     }
 }
 
 @Composable
 internal fun BkConfirm(title: String, message: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onNo,
-        containerColor = Ink.colors.surface2,
-        shape = Ink.shapes.card,
-        title = { InkText(title, size = 20, weight = FontWeight.Medium) },
-        text = { InkText(message, size = 14, color = Ink.colors.subtle) },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onYes) {
-                InkText(yes, size = 15, weight = FontWeight.Medium, color = Ink.colors.primary)
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onNo) {
-                InkText(tr("Cancel", "Отмена"), size = 15, color = Ink.colors.subtle)
-            }
-        }
-    )
+    ScDialog(
+        title = title,
+        onDismiss = onNo,
+        confirm = { ScTextBtn(yes, onYes) },
+        dismiss = { ScTextBtn(tr("Cancel", "Отмена"), onNo) }
+    ) {
+        InkText(message, size = 15, color = Ink.colors.subtle)
+    }
 }
