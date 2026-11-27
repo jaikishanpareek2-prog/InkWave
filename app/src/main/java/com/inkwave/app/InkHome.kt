@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -420,7 +422,7 @@ fun Entrance(index: Int, content: @Composable () -> Unit) {
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     InkText(
         text, modifier = modifier.padding(horizontal = 22.dp),
-        size = 22, weight = FontWeight.Bold
+        size = 24, weight = FontWeight.Bold
     )
 }
 
@@ -613,19 +615,20 @@ private fun QuickCard(item: QuickItem, index: Int) {
     val shape: Shape = if (index % 2 == 0) sh.card else sh.cardAlt
     Column(
         Modifier
-            .width(98.dp)
-            .height(114.dp)
+            .width(116.dp)
+            .height(136.dp)
             .inkClick(onClick = item.onClick)
+            .semantics { contentDescription = item.title }
             .clip(shape)
             .background(c.surface2)
-            .padding(12.dp),
+            .padding(14.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        CookieBadge(44.dp, toneBg(index, c)) {
-            if (item.scan) InkIcon(IconKind.SCAN, toneFg(index, c), Modifier.size(26.dp))
-            else ToolGlyph(item.glyph, toneFg(index, c), 28.dp)
+        CookieBadge(48.dp, toneBg(index, c)) {
+            if (item.scan) InkIcon(IconKind.SCAN, toneFg(index, c), Modifier.size(28.dp))
+            else ToolGlyph(item.glyph, toneFg(index, c), 30.dp)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.weight(1f))
         InkText(item.title, size = 14, weight = FontWeight.Bold, maxLines = 2)
     }
 }
@@ -728,15 +731,15 @@ private fun ToolTile(tool: Tool, onClick: () -> Unit, modifier: Modifier) {
     ) {
         CookieBadge(if (compact) 40.dp else 50.dp, toneBg(tool.id, c)) { ToolGlyph(tool.id, toneFg(tool.id, c), if (compact) 24.dp else 29.dp) }
         Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
-        InkText(tr(tool.en, tool.ru), size = 13, weight = FontWeight.Bold, align = TextAlign.Center, maxLines = 2)
+        InkText(tr(tool.en, tool.ru), size = 14, weight = FontWeight.Bold, align = TextAlign.Center, maxLines = 2)
     }
 }
 
 private fun LazyListScope.toolRows(list: List<Tool>, onTool: (Int) -> Unit) {
     items(list.chunked(3)) { row ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 13.dp)) {
             row.forEach { t ->
-                ToolTile(t, { onTool(t.id) }, Modifier.weight(1f).padding(5.dp))
+                ToolTile(t, { onTool(t.id) }, Modifier.weight(1f).fillMaxHeight().padding(5.dp))
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(5.dp)) }
         }

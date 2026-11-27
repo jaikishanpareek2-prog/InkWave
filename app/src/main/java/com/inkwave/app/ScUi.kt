@@ -1,5 +1,6 @@
 package com.inkwave.app
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -46,7 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val sc by animateFloatAsState(if (pressed) 0.95f else 1f, label = "scTap")
+    val sc by animateFloatAsState(if (pressed && Ink.motion.animated) 0.94f else 1f, Ink.motion.fastSpatial<Float>(), label = "scTap")
     Modifier
         .graphicsLayer {
             scaleX = sc
@@ -69,14 +72,17 @@ fun ScPill(
     tone: Color? = null,
     leading: IconKind? = null,
     hpad: Int = 14,
-    height: Int = 38
+    height: Int = 40
 ) {
-    val bg = if (selected) Ink.colors.primary.copy(alpha = 0.22f) else (tone ?: Ink.colors.surface2)
-    val fg = if (selected) Ink.colors.primary else Ink.colors.text
+    val bg by animateColorAsState(
+        if (selected) Ink.colors.secondaryContainer else (tone ?: Ink.colors.surface3),
+        Ink.motion.effects<Color>(), label = "scPill"
+    )
+    val fg = Ink.colors.text
     Row(
         modifier
             .height(height.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(Ink.shapes.chip)
             .background(bg)
             .padding(horizontal = hpad.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -86,7 +92,7 @@ fun ScPill(
             InkIcon(leading, fg, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
-        InkText(text, size = 14, color = fg, maxLines = 1)
+        InkText(text, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
     }
 }
 
@@ -98,7 +104,7 @@ fun ScChip(
     tone: Color? = null,
     leading: IconKind? = null,
     hpad: Int = 14,
-    height: Int = 38,
+    height: Int = 40,
     onLong: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -108,7 +114,7 @@ fun ScChip(
 @Composable
 fun ScRound(
     modifier: Modifier = Modifier,
-    size: Int = 42,
+    size: Int = 48,
     tone: Color? = null,
     onClick: () -> Unit,
     content: @Composable () -> Unit
@@ -118,7 +124,7 @@ fun ScRound(
             .size(size.dp)
             .scTap(onClick = onClick)
             .clip(CircleShape)
-            .background(tone ?: Ink.colors.surface2),
+            .background(tone ?: Ink.colors.surface3),
         contentAlignment = Alignment.Center
     ) { content() }
 }
@@ -132,7 +138,7 @@ fun ScTopBar(title: String, trailing: String? = null, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         ScRound(onClick = onBack) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
-        InkText(title, Modifier.weight(1f).padding(start = 12.dp), size = 20, color = Ink.colors.text, maxLines = 1)
+        InkText(title, Modifier.weight(1f).padding(start = 12.dp), size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 1)
         if (trailing != null) InkText(trailing, size = 14, color = Ink.colors.subtle)
     }
 }
@@ -152,18 +158,19 @@ fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: M
         value = value,
         onValueChange = onChange,
         singleLine = true,
-        textStyle = TextStyle(color = Ink.colors.text, fontSize = 15.sp),
+        textStyle = TextStyle(color = Ink.colors.text, fontSize = 16.sp, fontFamily = InkFonts.family(Ink.cfg.font)),
         cursorBrush = SolidColor(Ink.colors.primary),
         modifier = modifier.focusRequester(fr),
         decorationBox = { inner ->
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(Ink.colors.bg)
-                    .padding(horizontal = 16.dp, vertical = 13.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
-                if (value.isEmpty()) InkText(hint, size = 15, color = Ink.colors.subtle)
+                if (value.isEmpty()) InkText(hint, size = 16, color = Ink.colors.subtle)
                 inner()
             }
         }
@@ -174,12 +181,12 @@ fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: M
 fun ScTextBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .height(40.dp)
+            .height(48.dp)
             .scTap(onClick = onClick)
-            .clip(RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp),
+            .clip(Ink.shapes.chip)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
-    ) { InkText(text, size = 15, color = Ink.colors.primary, maxLines = 1) }
+    ) { InkText(text, size = 16, weight = FontWeight.Bold, color = Ink.colors.primary, maxLines = 1) }
 }
 
 @Composable
@@ -187,11 +194,11 @@ fun ScRow(text: String, danger: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(56.dp)
             .scTap(onClick = onClick),
         contentAlignment = Alignment.CenterStart
     ) {
-        InkText(text, size = 16, color = if (danger) Color(0xFFE5484D) else Ink.colors.text, maxLines = 1)
+        InkText(text, size = 16, weight = FontWeight.Medium, color = if (danger) Color(0xFFE5484D) else Ink.colors.text, maxLines = 1)
     }
 }
 
@@ -209,11 +216,11 @@ fun ScDialog(
         confirmButton = confirm,
         dismissButton = dismiss,
         title = if (title != null) {
-            { InkText(title, size = 18, color = Ink.colors.text, maxLines = 2) }
+            { InkText(title, size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2) }
         } else null,
         text = content,
-        containerColor = Ink.colors.surface2,
-        shape = Ink.shapes.card,
+        containerColor = Ink.colors.surface3,
+        shape = Ink.shapes.sheet,
         properties = DialogProperties(dismissOnBackPress = cancelable, dismissOnClickOutside = cancelable)
     )
 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
@@ -159,7 +160,8 @@ class ScanEditActivity : ComponentActivity() {
                         .weight(1f)
                         .padding(start = 12.dp)
                         .scTap { dlg = ScanDlg.Rename },
-                    size = 16,
+                    size = 18,
+                    weight = FontWeight.Bold,
                     color = Ink.colors.text,
                     maxLines = 1
                 )
@@ -169,7 +171,7 @@ class ScanEditActivity : ComponentActivity() {
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
-                    .clip(Ink.shapes.card)
+                    .clip(Ink.shapes.hero)
                     .background(Ink.colors.surface2)
             ) {
                 val bmp = shownBmp
@@ -184,16 +186,16 @@ class ScanEditActivity : ComponentActivity() {
                         Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 10.dp, end = 10.dp, start = 64.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(Ink.colors.bg.copy(alpha = 0.94f))
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         InkText(tr("This page looks a bit blurry", "Эта страница немного размыта"), size = 14, color = Ink.colors.text, maxLines = 2)
                         Spacer(Modifier.height(8.dp))
                         Row {
-                            ScChip(tr("Retake", "Переснять"), selected = true, hpad = 12, height = 34) { retake() }
+                            ScChip(tr("Retake", "Переснять"), selected = true, hpad = 14, height = 40) { retake() }
                             Spacer(Modifier.width(8.dp))
-                            ScChip(tr("Close", "Закрыть"), hpad = 12, height = 34) {
+                            ScChip(tr("Close", "Закрыть"), hpad = 14, height = 40) {
                                 pg.blurOff = true
                                 updateSelection()
                             }
@@ -207,11 +209,11 @@ class ScanEditActivity : ComponentActivity() {
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 14.dp)
                             .scTap { undoDelete() }
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(Ink.colors.bg)
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
-                        InkText(um + "   ·   " + tr("Tap to undo", "Нажми, чтобы отменить"), size = 14, color = Ink.colors.primary)
+                        InkText(um + "   ·   " + tr("Tap to undo", "Нажми, чтобы отменить"), size = 14, weight = FontWeight.Bold, color = Ink.colors.primary)
                     }
                 }
             }
@@ -222,12 +224,26 @@ class ScanEditActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ScChip("◀", Modifier.width(46.dp)) { go(-1) }
-                Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
-                    InkText((idx + 1).toString() + " / " + total, size = 14, color = Ink.colors.text)
+                // Page switcher: one connected pill with previous, the page count and next.
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Ink.colors.surface3),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(48.dp).scTap { go(-1) },
+                        contentAlignment = Alignment.Center
+                    ) { InkText("◀", size = 15, color = Ink.colors.text) }
+                    Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {
+                        InkText((idx + 1).toString() + " / " + total, size = 14, weight = FontWeight.Bold, color = Ink.colors.text)
+                    }
+                    Box(
+                        Modifier.size(48.dp).scTap { go(1) },
+                        contentAlignment = Alignment.Center
+                    ) { InkText("▶", size = 15, color = Ink.colors.text) }
                 }
-                ScChip("▶", Modifier.width(46.dp)) { go(1) }
-                Spacer(Modifier.width(18.dp))
+                Spacer(Modifier.width(16.dp))
                 ScPill(
                     tr("Compare", "Сравнить"),
                     Modifier.pointerInput(Unit) {
@@ -236,7 +252,9 @@ class ScanEditActivity : ComponentActivity() {
                             tryAwaitRelease()
                             showOriginal(false)
                         })
-                    }
+                    },
+                    tone = Ink.colors.secondaryContainer,
+                    height = 48
                 )
             }
             LazyRow(
@@ -259,11 +277,11 @@ class ScanEditActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(toolNames.size) { i ->
-                    ScChip(toolNames[i], Modifier.height(40.dp)) { toolActs[i]() }
+                    ScChip(toolNames[i], height = 48) { toolActs[i]() }
                 }
             }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-                InkButton(tr("Save scan ✓", "Сохранить скан ✓"), { save() }, Modifier.fillMaxWidth().height(52.dp))
+                InkButton(tr("Save scan ✓", "Сохранить скан ✓"), { save() }, Modifier.fillMaxWidth().height(64.dp))
             }
         }
     }
@@ -278,7 +296,7 @@ class ScanEditActivity : ComponentActivity() {
                     .fillMaxWidth()
                     .padding(top = 18.dp, bottom = 10.dp),
                 contentAlignment = Alignment.Center
-            ) { InkText(tr("Drag the corners", "Перетащи углы"), size = 18, color = Ink.colors.text) }
+            ) { InkText(tr("Drag the corners", "Перетащи углы"), size = 22, weight = FontWeight.Bold, color = Ink.colors.text) }
             AndroidView(
                 factory = { ctx -> CropView(ctx).also { cropView = it } },
                 modifier = Modifier
@@ -304,8 +322,8 @@ class ScanEditActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ScChip(tr("Cancel", "Отмена"), Modifier.weight(1f), hpad = 6, height = 44) { closeCrop() }
-                ScChip(tr("All", "Всё"), Modifier.weight(1f), hpad = 6, height = 44) { cropAll() }
+                ScChip(tr("Cancel", "Отмена"), Modifier.weight(1f), hpad = 6, height = 56) { closeCrop() }
+                ScChip(tr("All", "Всё"), Modifier.weight(1f), hpad = 6, height = 56) { cropAll() }
                 InkButton(tr("Apply ✓", "Готово ✓"), { applyCrop() }, Modifier.weight(1.2f))
             }
         }

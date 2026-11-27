@@ -120,16 +120,16 @@ class CameraActivity : Activity() {
         top.gravity = Gravity.CENTER_VERTICAL
         top.setPadding(d(14), d(30), d(14), d(8))
         val close = pill("✕") { finish() }
-        top.addView(close, LinearLayout.LayoutParams(d(44), d(44)))
+        top.addView(close, LinearLayout.LayoutParams(d(48), d(48)))
         val hv = TextView(this)
         hv.setTextColor(tcol)
         hv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         hv.typeface = face
         hv.gravity = Gravity.CENTER
-        hv.setPadding(d(14), d(8), d(14), d(8))
+        hv.setPadding(d(16), d(10), d(16), d(10))
         val hbg = GradientDrawable()
         hbg.setColor(Color.argb(150, Color.red(surf), Color.green(surf), Color.blue(surf)))
-        hbg.cornerRadius = d(18).toFloat()
+        hbg.cornerRadius = d(24).toFloat()
         hv.background = hbg
         hint = hv
         val hlp = LinearLayout.LayoutParams(0, WRAP, 1f)
@@ -137,7 +137,7 @@ class CameraActivity : Activity() {
         top.addView(hv, hlp)
         val fl = pill("⚡") { toggleFlash() }
         flashBtn = fl
-        top.addView(fl, LinearLayout.LayoutParams(d(44), d(44)))
+        top.addView(fl, LinearLayout.LayoutParams(d(48), d(48)))
         root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
 
         val bottom = LinearLayout(this)
@@ -151,16 +151,17 @@ class CameraActivity : Activity() {
         modeRow.setPadding(d(4), d(4), d(4), d(4))
         val mbg = GradientDrawable()
         mbg.setColor(Color.argb(190, Color.red(surf), Color.green(surf), Color.blue(surf)))
-        mbg.cornerRadius = d(22).toFloat()
+        mbg.cornerRadius = d(28).toFloat()
         modeRow.background = mbg
         val names = arrayOf(tr("Single", "Один"), tr("Batch", "Серия"), tr("ID card", "Документ ID"))
         for (i in 0 until 3) {
             val c = TextView(this)
             c.text = names[i]
-            c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             c.typeface = face
             c.gravity = Gravity.CENTER
-            c.setPadding(d(16), d(8), d(16), d(8))
+            c.setPadding(d(18), d(10), d(18), d(10))
+            springTouch(c, 0.94f)
             c.setOnClickListener {
                 mode = i
                 updateUi()
@@ -178,39 +179,32 @@ class CameraActivity : Activity() {
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         val imp = pill(tr("Photos", "Фото")) { importPhotos() }
-        val ilp = LinearLayout.LayoutParams(0, d(48), 1f)
+        val ilp = LinearLayout.LayoutParams(0, d(56), 1f)
         ilp.rightMargin = d(14)
         row.addView(imp, ilp)
         val shutter = View(this)
         val ring = GradientDrawable()
         ring.shape = GradientDrawable.OVAL
         ring.setColor(Color.argb(0, 0, 0, 0))
-        ring.setStroke(d(5), accent)
+        ring.setStroke(d(6), accent)
         val core = GradientDrawable()
         core.shape = GradientDrawable.OVAL
         core.setColor(Color.WHITE)
         val sg = android.graphics.drawable.LayerDrawable(arrayOf(ring, core))
-        sg.setLayerInset(1, d(9), d(9), d(9), d(9))
+        sg.setLayerInset(1, d(11), d(11), d(11), d(11))
         shutter.background = sg
         shutter.contentDescription = tr("Take photo", "Сделать снимок")
-        shutter.setOnTouchListener { v, e ->
-            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-                v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
-            } else if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
-            }
-            false
-        }
+        springTouch(shutter, 0.88f)
         shutter.setOnClickListener { shoot() }
-        row.addView(shutter, LinearLayout.LayoutParams(d(76), d(76)))
+        row.addView(shutter, LinearLayout.LayoutParams(d(88), d(88)))
         val dn = pill("✓") { goEdit() }
         dn.setTextColor(onAccent)
         val dg = GradientDrawable()
         dg.setColor(accent)
-        dg.cornerRadius = d(24).toFloat()
+        dg.cornerRadius = d(28).toFloat()
         dn.background = dg
         doneBtn = dn
-        val dlp = LinearLayout.LayoutParams(0, d(48), 1f)
+        val dlp = LinearLayout.LayoutParams(0, d(56), 1f)
         dlp.leftMargin = d(14)
         row.addView(dn, dlp)
         val rp = LinearLayout.LayoutParams(MATCH, WRAP)
@@ -224,17 +218,33 @@ class CameraActivity : Activity() {
         }
     }
 
+    // Expressive press: dips quickly, then springs back with a small overshoot.
+    private fun springTouch(v: View, down: Float = 0.92f) {
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    view.animate().scaleX(down).scaleY(down).setDuration(90)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(340)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.4f)).start()
+            }
+            false
+        }
+    }
+
     private fun pill(text: String, f: () -> Unit): TextView {
         val t = TextView(this)
         t.text = text
         t.setTextColor(tcol)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         t.gravity = Gravity.CENTER
-        t.typeface = face
+        t.typeface = Typeface.create(face, Typeface.BOLD)
         val g = GradientDrawable()
-        g.setColor(Color.argb(170, Color.red(surf), Color.green(surf), Color.blue(surf)))
-        g.cornerRadius = d(24).toFloat()
+        g.setColor(Color.argb(190, Color.red(surf), Color.green(surf), Color.blue(surf)))
+        g.cornerRadius = d(28).toFloat()
         t.background = g
+        springTouch(t)
         t.setOnClickListener { f() }
         return t
     }
@@ -242,13 +252,15 @@ class CameraActivity : Activity() {
     private fun updateUi() {
         for (i in 0 until chips.size) {
             val g = GradientDrawable()
-            g.cornerRadius = d(16).toFloat()
+            g.cornerRadius = d(24).toFloat()
             if (i == mode) {
                 g.setColor(accent)
                 chips[i].setTextColor(onAccent)
+                chips[i].typeface = Typeface.create(face, Typeface.BOLD)
             } else {
                 g.setColor(Color.argb(0, 0, 0, 0))
                 chips[i].setTextColor(tcol)
+                chips[i].typeface = face
             }
             chips[i].background = g
         }
