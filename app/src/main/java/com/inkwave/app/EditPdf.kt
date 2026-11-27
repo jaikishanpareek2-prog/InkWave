@@ -87,11 +87,29 @@ class EPage(val src: Int) {
 object EditDraw {
     fun lum(c: Int): Int = Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)
 
+    private val faces = arrayOfNulls<Typeface>(12)
+
     fun face(font: Int, bold: Boolean, italic: Boolean): Typeface {
+        val fi = if (font == 1) 1 else if (font == 2) 2 else 0
+        val key = fi * 4 + (if (bold) 1 else 0) + (if (italic) 2 else 0)
+        val hit = faces[key]
+        if (hit != null) return hit
         val st = if (bold && italic) Typeface.BOLD_ITALIC else if (bold) Typeface.BOLD else if (italic) Typeface.ITALIC else Typeface.NORMAL
         val fam = if (font == 1) Typeface.SERIF else if (font == 2) Typeface.MONOSPACE else Typeface.SANS_SERIF
-        return Typeface.create(fam, st)
+        val tf = Typeface.create(fam, st)
+        faces[key] = tf
+        return tf
     }
+
+    // Paints are reused for every drawing call (one set per thread) so scrolling stays smooth.
+    private class Paints {
+        val img = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val fill = Paint()
+        val text = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rect = RectF()
+    }
+
+    private val tp: ThreadLocal<Paints> = ThreadLocal.withInitial { Paints() }
 
     fun fit(e: EItem) {
         if (e.kind != 1) return
@@ -106,31 +124,38 @@ object EditDraw {
     }
 
     fun drawItem(c: Canvas, e: EItem, imgs: Map<Int, Bitmap>) {
+        val ps = tp.get() ?: return
         if (e.kind == 2) {
             val b = imgs[e.imgId] ?: return
-            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            c.drawBitmap(b, null, RectF(e.x, e.y, e.x + e.w, e.y + e.h), p)
+            ps.rect.set(e.x, e.y, e.x + e.w, e.y + e.h)
+            c.drawBitmap(b, null, ps.rect, ps.img)
             return
         }
         if (e.kind == 0) {
-            val f = Paint()
-            f.style = Paint.Style.FILL
-            f.color = e.bg
-            c.drawRect(e.x - 1.2f, e.y - 1.2f, e.x + e.w + 1.2f, e.y + e.h + 1.2f, f)
+            ps.fill.style = Paint.Style.FILL
+            ps.fill.color = e.bg
+            c.drawRect(e.x - 1.2f, e.y - 1.2f, e.x + e.w + 1.2f, e.y + e.h + 1.2f, ps.fill)
         }
         if (e.deleted || e.text.isEmpty()) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val p = ps.text
         p.typeface = face(e.font, e.bold, e.italic)
         p.textSize = e.size
         p.color = e.color
-        val ls = e.text.split("\n")
         val lineH = e.size * 1.2f
-        for (i in ls.indices) {
-            val wd = p.measureText(ls[i])
-            val sx = if (e.align == 1) e.x + e.w / 2f - wd / 2f else if (e.align == 2) e.x + e.w - wd else e.x
-            val base = (if (e.kind == 0) e.base else e.y + e.size) + i * lineH
-            c.drawText(ls[i], sx, base, p)
+        val t = e.text
+        if (t.indexOf('\n') < 0) {
+            drawLine(c, e, t, 0, p, lineH)
+        } else {
+            val ls = t.split("\n")
+            for (i in ls.indices) drawLine(c, e, ls[i], i, p, lineH)
         }
+    }
+
+    private fun drawLine(c: Canvas, e: EItem, s: String, i: Int, p: Paint, lineH: Float) {
+        val wd = p.measureText(s)
+        val sx = if (e.align == 1) e.x + e.w / 2f - wd / 2f else if (e.align == 2) e.x + e.w - wd else e.x
+        val base = (if (e.kind == 0) e.base else e.y + e.size) + i * lineH
+        c.drawText(s, sx, base, p)
     }
 
     fun sampleBg(b: Bitmap, sc: Float, l: Float, t: Float, r: Float, bt: Float): Int {
@@ -209,6 +234,10 @@ class EditPageView(context: Context) : View(context) {
     private val dens = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val boxP = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rf = RectF()
+    private val edited = HashSet<Int>()
+    private var dashVs = -1f
+    private var dashFx: DashPathEffect? = null
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downX = 0f
     private var downY = 0f
@@ -226,7 +255,8 @@ class EditPageView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         val b = bmp
         if (b != null) {
-            c.drawBitmap(b, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), paint)
+            rf.set(0f, 0f, width.toFloat(), height.toFloat())
+            c.drawBitmap(b, null, rf, paint)
         } else {
             c.drawColor(Color.WHITE)
         }
@@ -234,24 +264,31 @@ class EditPageView(context: Context) : View(context) {
         val pg = page ?: return
         c.save()
         c.scale(vs, vs)
-        val edited = HashSet<Int>()
+        edited.clear()
         for (e in pg.items) if (e.kind == 0) edited.add(e.block)
         boxP.style = Paint.Style.STROKE
         boxP.strokeWidth = 1.2f * dens / vs
-        boxP.pathEffect = DashPathEffect(floatArrayOf(5f * dens / vs, 3.5f * dens / vs), 0f)
+        if (dashVs != vs) {
+            dashVs = vs
+            dashFx = DashPathEffect(floatArrayOf(5f * dens / vs, 3.5f * dens / vs), 0f)
+        }
+        boxP.pathEffect = dashFx
         boxP.color = Color.argb(210, 60, 130, 255)
         for (i in blocks.indices) {
             if (edited.contains(i)) continue
             val bl = blocks[i]
-            c.drawRoundRect(RectF(bl.x - 1.5f, bl.top() - 1f, bl.x2 + 1.5f, bl.bottom() + 1f), 2f, 2f, boxP)
+            rf.set(bl.x - 1.5f, bl.top() - 1f, bl.x2 + 1.5f, bl.bottom() + 1f)
+            c.drawRoundRect(rf, 2f, 2f, boxP)
         }
         for (e in pg.items) EditDraw.drawItem(c, e, imgs)
         boxP.color = Color.argb(220, 255, 140, 0)
         for (e in pg.items) {
             if (e.kind == 0) {
-                c.drawRoundRect(RectF(e.x - 1.5f, e.y - 1f, e.x + max(e.w, 4f) + 1.5f, e.y + e.h + 1f), 2f, 2f, boxP)
+                rf.set(e.x - 1.5f, e.y - 1f, e.x + max(e.w, 4f) + 1.5f, e.y + e.h + 1f)
+                c.drawRoundRect(rf, 2f, 2f, boxP)
             } else {
-                c.drawRoundRect(RectF(e.x - 2f, e.y - 2f, e.x + e.w + 2f, e.y + e.h + 2f), 2f, 2f, boxP)
+                rf.set(e.x - 2f, e.y - 2f, e.x + e.w + 2f, e.y + e.h + 2f)
+                c.drawRoundRect(rf, 2f, 2f, boxP)
             }
         }
         c.restore()
@@ -288,6 +325,10 @@ class EditPageView(context: Context) : View(context) {
         return -1
     }
 
+    override fun performClick(): Boolean {
+        return super.performClick()
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val vs = width / ptW
         val px = e.x / vs
@@ -322,6 +363,7 @@ class EditPageView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP -> {
                 if (!moved) {
+                    performClick()
                     if (addModeOn()) {
                         onEmpty?.invoke(pg, px, py)
                     } else {

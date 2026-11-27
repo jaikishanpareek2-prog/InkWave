@@ -1,6 +1,7 @@
 package com.inkwave.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -28,7 +29,8 @@ object InkNotify {
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    // Only sends when the category is on and InkWave is not on screen.
+    // Only sends when the category is on and InkWave is not on screen. The permission is checked by hasPermission().
+    @SuppressLint("MissingPermission")
     fun event(context: Context, category: String, title: String, text: String) {
         try {
             val app = context.applicationContext
