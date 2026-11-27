@@ -13,7 +13,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -25,6 +29,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -314,11 +319,34 @@ class InkMotion(val mode: MotionMode, val haptics: Boolean, val bgFx: Boolean) {
         MotionMode.OFF -> snap()
     }
 
-    fun <T> bouncy(): FiniteAnimationSpec<T> = when (mode) {
-        MotionMode.FULL -> spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
-        MotionMode.REDUCED -> tween(120)
+    // Material 3 Expressive motion. Spatial springs move things (size, position, shape) and may overshoot a little.
+    // Effects springs change color and fade and never overshoot.
+    fun <T> spatial(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 0.8f, stiffness = 380f)
+        MotionMode.REDUCED -> tween(140)
         MotionMode.OFF -> snap()
     }
+
+    fun <T> fastSpatial(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 0.6f, stiffness = 800f)
+        MotionMode.REDUCED -> tween(100)
+        MotionMode.OFF -> snap()
+    }
+
+    fun <T> slowSpatial(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 0.8f, stiffness = 200f)
+        MotionMode.REDUCED -> tween(200)
+        MotionMode.OFF -> snap()
+    }
+
+    fun <T> effects(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 1f, stiffness = 1600f)
+        MotionMode.REDUCED -> tween(90)
+        MotionMode.OFF -> snap()
+    }
+
+    // The old name, kept so every screen gets the new expressive spring.
+    fun <T> bouncy(): FiniteAnimationSpec<T> = fastSpatial()
 }
 
 private fun systemAnimationsOff(ctx: Context): Boolean {
@@ -433,7 +461,90 @@ private fun animatedInk(t: InkColors, m: InkMotion): InkColors = InkColors(
     success = ac(t.success, m)
 )
 
+// The full Material 3 color scheme, built from the InkWave colors, so stock Material parts match too.
+private fun inkScheme(c: InkColors): ColorScheme {
+    val lowest = if (c.dark) c.bg else c.surfaceTop
+    val highest = if (c.dark) c.surfaceTop else lerp(c.surface3, c.text, 0.06f)
+    val outlineVariant = c.outline.copy(alpha = c.outline.alpha * 0.6f)
+    return if (c.dark) {
+        darkColorScheme(
+            primary = c.primary, onPrimary = c.onPrimary,
+            primaryContainer = c.primaryContainer, onPrimaryContainer = c.onPrimaryContainer,
+            inversePrimary = c.primaryContainer,
+            secondary = c.secondary, onSecondary = c.onSecondary,
+            secondaryContainer = c.secondaryContainer, onSecondaryContainer = c.text,
+            tertiary = c.tertiary, onTertiary = c.onTertiary,
+            tertiaryContainer = c.tertiaryContainer, onTertiaryContainer = c.text,
+            background = c.bg, onBackground = c.text,
+            surface = c.surface, onSurface = c.text,
+            surfaceVariant = c.surface3, onSurfaceVariant = c.subtle,
+            surfaceTint = c.primary,
+            inverseSurface = c.text, inverseOnSurface = c.bg,
+            error = c.error, onError = Color(0xFF690005),
+            errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
+            outline = c.outline, outlineVariant = outlineVariant,
+            scrim = Color.Black,
+            surfaceBright = c.surfaceTop, surfaceDim = c.bg,
+            surfaceContainerLowest = lowest, surfaceContainerLow = c.surface,
+            surfaceContainer = c.surface2, surfaceContainerHigh = c.surface3,
+            surfaceContainerHighest = highest
+        )
+    } else {
+        lightColorScheme(
+            primary = c.primary, onPrimary = c.onPrimary,
+            primaryContainer = c.primaryContainer, onPrimaryContainer = c.onPrimaryContainer,
+            inversePrimary = c.primaryContainer,
+            secondary = c.secondary, onSecondary = c.onSecondary,
+            secondaryContainer = c.secondaryContainer, onSecondaryContainer = c.text,
+            tertiary = c.tertiary, onTertiary = c.onTertiary,
+            tertiaryContainer = c.tertiaryContainer, onTertiaryContainer = c.text,
+            background = c.bg, onBackground = c.text,
+            surface = c.surface, onSurface = c.text,
+            surfaceVariant = c.surface3, onSurfaceVariant = c.subtle,
+            surfaceTint = c.primary,
+            inverseSurface = c.text, inverseOnSurface = c.surface,
+            error = c.error, onError = Color.White,
+            errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
+            outline = c.outline, outlineVariant = outlineVariant,
+            scrim = Color.Black,
+            surfaceBright = c.surfaceTop, surfaceDim = c.bg,
+            surfaceContainerLowest = lowest, surfaceContainerLow = c.surface,
+            surfaceContainer = c.surface2, surfaceContainerHigh = c.surface3,
+            surfaceContainerHighest = highest
+        )
+    }
+}
+
+// The Material shape scale. Expressive follows the new Material 3 Expressive corner sizes.
+private fun m3Shapes(s: ShapeStyle): Shapes = when (s) {
+    ShapeStyle.EXPRESSIVE -> Shapes(
+        extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp),
+        large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(28.dp)
+    )
+    ShapeStyle.CLASSIC -> Shapes(
+        extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(6.dp), medium = RoundedCornerShape(8.dp),
+        large = RoundedCornerShape(12.dp), extraLarge = RoundedCornerShape(16.dp)
+    )
+    ShapeStyle.SOFT -> Shapes(
+        extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp),
+        large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(28.dp)
+    )
+    ShapeStyle.ROUNDED -> Shapes(
+        extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(32.dp)
+    )
+    ShapeStyle.PILL -> Shapes(
+        extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(24.dp),
+        large = RoundedCornerShape(32.dp), extraLarge = RoundedCornerShape(40.dp)
+    )
+    ShapeStyle.SHARP -> Shapes(
+        extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(2.dp), medium = RoundedCornerShape(4.dp),
+        large = RoundedCornerShape(4.dp), extraLarge = RoundedCornerShape(4.dp)
+    )
+}
+
 // Wrap every Compose screen in this. Colors flow smoothly when the theme changes.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
@@ -451,38 +562,18 @@ fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
         val base = inkShapes(cfg.shape)
         base.withHero(heroShapeOf(cfg.heroShape, base.hero))
     }
-    val scheme = if (dark) {
-        darkColorScheme(
-            primary = colors.primary, onPrimary = colors.onPrimary,
-            primaryContainer = colors.primaryContainer, onPrimaryContainer = colors.onPrimaryContainer,
-            secondary = colors.secondary, onSecondary = colors.onSecondary,
-            secondaryContainer = colors.secondaryContainer,
-            tertiary = colors.tertiary, onTertiary = colors.onTertiary,
-            tertiaryContainer = colors.tertiaryContainer,
-            background = colors.bg, onBackground = colors.text,
-            surface = colors.surface, onSurface = colors.text,
-            onSurfaceVariant = colors.subtle, outline = colors.outline, error = colors.error
-        )
-    } else {
-        lightColorScheme(
-            primary = colors.primary, onPrimary = colors.onPrimary,
-            primaryContainer = colors.primaryContainer, onPrimaryContainer = colors.onPrimaryContainer,
-            secondary = colors.secondary, onSecondary = colors.onSecondary,
-            secondaryContainer = colors.secondaryContainer,
-            tertiary = colors.tertiary, onTertiary = colors.onTertiary,
-            tertiaryContainer = colors.tertiaryContainer,
-            background = colors.bg, onBackground = colors.text,
-            surface = colors.surface, onSurface = colors.text,
-            onSurfaceVariant = colors.subtle, outline = colors.outline, error = colors.error
-        )
-    }
+    val scheme = inkScheme(colors)
     CompositionLocalProvider(
         LocalInkColors provides colors,
         LocalInkShapes provides shapes,
         LocalInkMotion provides motion,
         LocalInkCfg provides cfg
     ) {
-        MaterialTheme(colorScheme = scheme) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = m3Shapes(cfg.shape)
+        ) {
             content()
         }
     }

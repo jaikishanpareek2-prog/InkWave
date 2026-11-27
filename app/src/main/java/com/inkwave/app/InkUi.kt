@@ -193,13 +193,20 @@ fun InkWordmark(size: Int, modifier: Modifier = Modifier) {
     )
 }
 
-// Press feedback: springs down a little, springs back, small haptic.
+// Press feedback (Material 3 Expressive): springs down, springs back with a small overshoot, small haptic.
+// A screen can pass its own interaction source to read the pressed state, for example for a shape morph.
 @Composable
-fun Modifier.inkClick(hap: Hap = Hap.TICK, enabled: Boolean = true, onClick: () -> Unit): Modifier {
-    val src = remember { MutableInteractionSource() }
+fun Modifier.inkClick(
+    hap: Hap = Hap.TICK,
+    enabled: Boolean = true,
+    source: MutableInteractionSource? = null,
+    onClick: () -> Unit
+): Modifier {
+    val own = remember { MutableInteractionSource() }
+    val src = source ?: own
     val pressed by src.collectIsPressedAsState()
     val m = Ink.motion
-    val sc by animateFloatAsState(if (pressed && m.animated) 0.96f else 1f, m.bouncy<Float>(), label = "press")
+    val sc by animateFloatAsState(if (pressed && m.animated) 0.95f else 1f, m.fastSpatial<Float>(), label = "press")
     val view = LocalView.current
     return this
         .graphicsLayer {
@@ -210,6 +217,18 @@ fun Modifier.inkClick(hap: Hap = Hap.TICK, enabled: Boolean = true, onClick: () 
             InkHaptics.fire(view, m.haptics, hap)
             onClick()
         }
+}
+
+// Expressive shape morph: a pill relaxes into a softer rounded rectangle while pressed, then springs back.
+// Only the Expressive and Pill shape styles morph; the other styles keep their own shape.
+@Composable
+fun inkPressShape(pressed: Boolean, rest: Shape): Shape {
+    val s = Ink.cfg.shape
+    val m = Ink.motion
+    val morph = s == ShapeStyle.EXPRESSIVE || s == ShapeStyle.PILL
+    val t by animateFloatAsState(if (pressed && m.animated && morph) 1f else 0f, m.fastSpatial<Float>(), label = "morph")
+    if (!morph) return rest
+    return RoundedCornerShape(percent = (50f - 22f * t).roundToInt().coerceIn(0, 50))
 }
 
 @Composable
@@ -233,18 +252,51 @@ fun InkButton(
     hap: Hap = Hap.TICK
 ) {
     val c = Ink.colors
-    val bg = if (filled) c.primary else c.surface3
+    val m = Ink.motion
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val shape = inkPressShape(pressed, Ink.shapes.button)
+    val bg by animateColorAsState(if (filled) c.primary else c.secondaryContainer, m.effects<Color>(), label = "btnBg")
     val fg = if (filled) c.onPrimary else c.text
     Box(
         modifier = modifier
-            .inkClick(hap = hap, onClick = onClick)
-            .heightIn(min = 52.dp)
-            .clip(Ink.shapes.button)
+            .inkClick(hap = hap, source = src, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .clip(shape)
             .background(bg)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        InkText(text, size = 16, weight = FontWeight.Medium, color = fg, align = TextAlign.Center)
+        InkText(text, size = 16, weight = FontWeight.Bold, color = fg, align = TextAlign.Center)
+    }
+}
+
+// The big extended action button (Material 3 Expressive extended FAB): icon and label, springs and morphs when pressed.
+@Composable
+fun InkExtendedFab(
+    text: String,
+    icon: IconKind,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hap: Hap = Hap.STRONG
+) {
+    val c = Ink.colors
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val shape = inkPressShape(pressed, Ink.shapes.button)
+    Row(
+        modifier = modifier
+            .inkClick(hap = hap, source = src, onClick = onClick)
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(c.primary)
+            .padding(horizontal = 28.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        InkIcon(icon, c.onPrimary, Modifier.size(26.dp))
+        Spacer(Modifier.width(12.dp))
+        InkText(text, size = 18, weight = FontWeight.Bold, color = c.onPrimary)
     }
 }
 
@@ -252,16 +304,21 @@ fun InkButton(
 fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Ink.colors
     val m = Ink.motion
-    val bg by animateColorAsState(if (selected) c.primaryContainer else c.surface3, m.soft<Color>(220), label = "chip")
-    val fg = if (selected) c.onPrimaryContainer else c.text
+    val bg by animateColorAsState(if (selected) c.secondaryContainer else c.surface3, m.effects<Color>(), label = "chip")
+    val fg = c.text
+    // Expressive: the chip morphs from a soft rounded rectangle to a full pill when it is selected.
+    val style = Ink.cfg.shape
+    val morph = style == ShapeStyle.EXPRESSIVE || style == ShapeStyle.PILL
+    val pct by animateFloatAsState(if (selected) 50f else 30f, m.fastSpatial<Float>(), label = "chipShape")
+    val shape: Shape = if (morph) RoundedCornerShape(percent = pct.roundToInt().coerceIn(0, 50)) else Ink.shapes.chip
     Row(
         modifier = modifier
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) { this.selected = selected }
-            .heightIn(min = 44.dp)
-            .clip(Ink.shapes.chip)
+            .heightIn(min = 48.dp)
+            .clip(shape)
             .background(bg)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -269,7 +326,7 @@ fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
             InkText("✓", size = 14, weight = FontWeight.Bold, color = fg)
             Spacer(Modifier.width(6.dp))
         }
-        InkText(label, size = 14, color = fg, maxLines = 1)
+        InkText(label, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
     }
 }
 

@@ -406,11 +406,12 @@ fun Entrance(index: Int, content: @Composable () -> Unit) {
             shown = true
         }
     }
-    val a by animateFloatAsState(if (shown) 1f else 0f, m.soft<Float>(420), label = "enter")
+    val a by animateFloatAsState(if (shown) 1f else 0f, m.effects<Float>(), label = "enterFade")
+    val y by animateFloatAsState(if (shown) 0f else 1f, m.spatial<Float>(), label = "enterMove")
     Box(
         Modifier.graphicsLayer {
-            alpha = a
-            translationY = (1f - a) * 36f
+            alpha = a.coerceIn(0f, 1f)
+            translationY = y * 48f
         }
     ) { content() }
 }
@@ -419,7 +420,7 @@ fun Entrance(index: Int, content: @Composable () -> Unit) {
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     InkText(
         text, modifier = modifier.padding(horizontal = 22.dp),
-        size = 22, weight = FontWeight.Medium
+        size = 22, weight = FontWeight.Bold
     )
 }
 
@@ -437,7 +438,7 @@ private fun greeting(): String {
 private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(52.dp)
+            .size(56.dp)
             .inkClick(onClick = onClick)
             .semantics { contentDescription = desc }
             .background(bg, PolarShape(Ink.cfg.iconShape)),
@@ -450,10 +451,10 @@ private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, onCl
 @Composable
 private fun LabeledAction(kind: IconKind, label: String, bg: Color, fg: Color, onClick: () -> Unit) {
     val c = Ink.colors
-    Column(Modifier.width(68.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RoundAction(kind, label, bg, fg, onClick)
         Spacer(Modifier.height(4.dp))
-        InkText(label, size = 11, color = c.subtle, maxLines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        InkText(label, size = 12, weight = FontWeight.Medium, color = c.subtle, maxLines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -468,7 +469,7 @@ private fun HomeHeader(a: HomeActions) {
             InkWordmark(34)
             InkText(greeting(), size = 15, color = c.subtle)
         }
-        LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.surface3, c.text, a.settings)
+        LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.secondaryContainer, c.text, a.settings)
         Spacer(Modifier.width(8.dp))
         LabeledAction(IconKind.LIBRARY, tr("My scans", "Мои сканы"), c.primaryContainer, c.onPrimaryContainer, a.library)
     }
@@ -481,23 +482,23 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .heightIn(min = 50.dp)
+            .heightIn(min = 56.dp)
             .clip(Ink.shapes.button)
-            .background(c.surface2)
-            .padding(horizontal = 18.dp),
+            .background(c.surface3)
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        InkIcon(IconKind.SEARCH, c.subtle, Modifier.size(22.dp))
+        InkIcon(IconKind.SEARCH, c.subtle, Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                InkText(tr("Search tools, scans and settings", "Поиск инструментов, сканов и настроек"), size = 15, color = c.subtle)
+                InkText(tr("Search tools, scans and settings", "Поиск инструментов, сканов и настроек"), size = 16, color = c.subtle, maxLines = 1)
             }
             BasicTextField(
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = c.text, fontSize = 15.sp),
+                textStyle = TextStyle(color = c.text, fontSize = 16.sp, fontFamily = InkFonts.family(Ink.cfg.font)),
                 cursorBrush = SolidColor(c.primary),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -505,7 +506,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
         if (query.isNotEmpty()) {
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .inkClick(onClick = { onChange("") })
                     .semantics { contentDescription = tr("Clear", "Очистить") },
                 contentAlignment = Alignment.Center
@@ -541,30 +542,23 @@ private fun Hero(onScan: () -> Unit) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 26, weight = FontWeight.Medium, color = c.onPrimaryContainer)
+                    InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 28, weight = FontWeight.Bold, color = c.onPrimaryContainer)
                     Spacer(Modifier.height(4.dp))
                     InkText(tr("Point, hold steady, done.", "Наведите, держите ровно, готово."), size = 14, color = c.onPrimaryContainer.copy(alpha = 0.85f))
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(
-                    Modifier.size(66.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
+                    Modifier.size(72.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
                     contentAlignment = Alignment.Center
-                ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(36.dp)) }
+                ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(40.dp)) }
             }
             Spacer(Modifier.height(14.dp))
-            Row(
-                Modifier
-                    .graphicsLayer { translationY = (bob?.value ?: 0f) * density }
-                    .inkClick(hap = Hap.STRONG, onClick = onScan)
-                    .clip(sh.button)
-                    .background(c.primary)
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                InkIcon(IconKind.SCAN, c.onPrimary, Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                InkText(tr("Scan document", "Сканировать"), size = 17, weight = FontWeight.Medium, color = c.onPrimary)
-            }
+            InkExtendedFab(
+                text = tr("Scan document", "Сканировать"),
+                icon = IconKind.SCAN,
+                onClick = onScan,
+                modifier = Modifier.graphicsLayer { translationY = (bob?.value ?: 0f) * density }
+            )
         }
     }
 }
@@ -702,7 +696,7 @@ private fun EmptyWorkspace(onScan: () -> Unit) {
                     Modifier
                         .size(width = 70.dp, height = 90.dp)
                         .graphicsLayer { rotationZ = rots[i] + (sway?.value ?: 0f) * (i - 1) }
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(cols[i])
                 )
             }

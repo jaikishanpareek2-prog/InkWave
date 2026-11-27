@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.inkwave.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.inkwave.app"
@@ -79,7 +79,7 @@ dependencies {
     implementation(files("libs/bcprov-jdk15to18-1.72.jar"))
     implementation(files("libs/bcpkix-jdk15to18-1.72.jar"))
     implementation(files("libs/bcutil-jdk15to18-1.72.jar"))
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation(platform("androidx.compose:compose-bom:2025.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
