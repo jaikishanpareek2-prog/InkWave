@@ -332,32 +332,40 @@ fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
 
 @Composable
 fun InkSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    // Material 3 Expressive connected button group: the chosen button is a full pill, the others are soft rectangles
     val c = Ink.colors
     val m = Ink.motion
+    val n = options.size
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(Ink.shapes.button)
-            .background(c.surface3)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         options.forEachIndexed { i, label ->
             val sel = i == selected
-            val bg by animateColorAsState(if (sel) c.primary else Color.Transparent, m.soft<Color>(220), label = "seg")
+            val bg by animateColorAsState(if (sel) c.primary else c.surface3, m.effects<Color>(), label = "seg")
+            val outer = 50f
+            val inner = 16f
+            val ts by animateFloatAsState(if (sel || i == 0) outer else inner, m.fastSpatial<Float>(), label = "segTs")
+            val te by animateFloatAsState(if (sel || i == n - 1) outer else inner, m.fastSpatial<Float>(), label = "segTe")
+            val shape = RoundedCornerShape(
+                topStartPercent = ts.roundToInt().coerceIn(0, 50),
+                topEndPercent = te.roundToInt().coerceIn(0, 50),
+                bottomEndPercent = te.roundToInt().coerceIn(0, 50),
+                bottomStartPercent = ts.roundToInt().coerceIn(0, 50)
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .inkClick(onClick = { onSelect(i) })
                     .semantics(mergeDescendants = true) { this.selected = sel }
-                    .heightIn(min = 44.dp)
-                    .clip(Ink.shapes.button)
+                    .heightIn(min = 48.dp)
+                    .clip(shape)
                     .background(bg),
                 contentAlignment = Alignment.Center
             ) {
                 InkText(
                     label, size = 14,
-                    weight = if (sel) FontWeight.Medium else FontWeight.Normal,
+                    weight = if (sel) FontWeight.Bold else FontWeight.Medium,
                     color = if (sel) c.onPrimary else c.text,
                     align = TextAlign.Center, maxLines = 1
                 )
@@ -390,21 +398,7 @@ fun InkSwitchRow(title: String, sub: String, checked: Boolean, onChange: (Boolea
             if (sub.isNotEmpty()) InkText(sub, size = 13, color = c.subtle)
         }
         Spacer(Modifier.width(12.dp))
-        Box(
-            Modifier
-                .size(width = 52.dp, height = 30.dp)
-                .clip(RoundedCornerShape(50))
-                .background(track)
-                .padding(3.dp)
-        ) {
-            Box(
-                Modifier
-                    .offset(x = thumbX)
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(if (checked) c.onPrimary else c.subtle)
-            )
-        }
+        InkSwitch(checked)
     }
 }
 
@@ -415,12 +409,12 @@ fun InkSection(title: String, icon: IconKind? = null, content: @Composable Colum
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Box(
-                    Modifier.size(36.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
+                    Modifier.size(44.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
                     contentAlignment = Alignment.Center
                 ) { InkIcon(icon, c.onPrimaryContainer, Modifier.size(20.dp)) }
                 Spacer(Modifier.width(12.dp))
             }
-            InkText(title, size = 20, weight = FontWeight.Medium)
+            InkText(title, size = 22, weight = FontWeight.Bold)
         }
         content()
     }

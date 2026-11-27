@@ -129,7 +129,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     scale(k, k, Offset(size.width, size.height)) { drawPath(p, color) }
 }
 
-@Composable private fun HubTile(icon: IconKind, title: String, sub: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 118.dp, onClick: () -> Unit) {
+@Composable private fun HubTile(icon: IconKind, title: String, sub: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 124.dp, onClick: () -> Unit) {
     val c = Ink.colors
     val m = Ink.motion
     val t = tabTint(hue, c.dark)
@@ -137,10 +137,10 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     var shown by remember { mutableStateOf(!m.animated) }
     LaunchedEffect(Unit) { shown = true }
     val k by animateFloatAsState(if (shown) 1f else 0.55f, m.bouncy<Float>(), label = "blob")
-    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(32.dp)).background(t.tile).drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }.padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.heightIn(min = minH).inkClick(onClick = onClick).clip(RoundedCornerShape(36.dp)).background(t.tile).drawBehind { drawCrispTile(variant, t.blob, k, phase.value) }.padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Box(Modifier.size(46.dp).drawBehind { drawCrispBadge(variant, t.badge) }, contentAlignment = Alignment.Center) { InkIcon(icon, t.fg, Modifier.size(24.dp)) }
         Spacer(Modifier.height(14.dp))
-        Column { InkText(title, size = 18, weight = FontWeight.Bold, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
+        Column { InkText(title, size = 20, weight = FontWeight.Bold, color = t.fg); if (sub.isNotEmpty()) InkText(sub, size = 13, color = t.fg.copy(alpha = 0.8f)) }
     }
 }
 @Composable private fun HubRow(content: @Composable RowScope.() -> Unit) {
@@ -150,7 +150,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val c = Ink.colors
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") }, contentAlignment = Alignment.Center) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
-        Spacer(Modifier.width(6.dp)); InkText(title, size = 30, weight = FontWeight.Medium)
+        Spacer(Modifier.width(6.dp)); InkText(title, size = 32, weight = FontWeight.Bold)
     }
 }
 @Composable private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) { val c = Ink.colors; InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }) }

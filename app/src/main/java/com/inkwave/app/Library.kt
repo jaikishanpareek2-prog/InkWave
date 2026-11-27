@@ -36,6 +36,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +68,8 @@ sealed class LibDlg {
     class SearchLang(val si: ScanItem) : LibDlg()
     class Rename(val si: ScanItem) : LibDlg()
     class Delete(val si: ScanItem) : LibDlg()
+    object MoveMany : LibDlg()
+    object DeleteMany : LibDlg()
 }
 
 class LibraryActivity : ComponentActivity() {
@@ -82,6 +88,7 @@ class LibraryActivity : ComponentActivity() {
     private var curFolder by mutableStateOf<String?>(null)
     private var dlg by mutableStateOf<LibDlg?>(null)
     private var busyMsg by mutableStateOf<String?>(null)
+    private val sel = mutableStateListOf<String>()
 
     private fun toast(s: String) {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -119,85 +126,117 @@ class LibraryActivity : ComponentActivity() {
         return out
     }
 
+    private fun toggleSel(si: ScanItem) {
+        if (sel.contains(si.id)) sel.remove(si.id) else sel.add(si.id)
+    }
+
+    private fun favMany() {
+        val ids = sel.toList()
+        val allFav = ids.isNotEmpty() && ids.all { favs.contains(it) }
+        for (id in ids) {
+            if (allFav) favs.remove(id) else favs.add(id)
+        }
+        sel.clear()
+        saveLib()
+        rev++
+    }
+
     @Composable
     private fun Screen() {
         val rv = rev
         val shown = remember(rv, queryRaw, showFav, curFolder) { computeShown() }
-        Column(
+        BackHandler(enabled = sel.isNotEmpty()) { sel.clear() }
+        Box(
             Modifier
                 .fillMaxSize()
                 .background(Ink.colors.bg)
                 .systemBarsPadding()
         ) {
-            ScTopBar(tr("My scans", "Мои сканы"), all.size.toString()) { finish() }
-            ScField(
-                queryRaw,
-                { queryRaw = it },
-                tr("Search scans", "Поиск по сканам"),
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)
-            )
-            LazyRow(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item(key = "chip_all") {
-                    ScChip(tr("All", "Все"), selected = !showFav && curFolder == null) {
-                        showFav = false
-                        curFolder = null
-                    }
-                }
-                item(key = "chip_fav") {
-                    ScChip("★ " + tr("Favorites", "Избранное"), selected = showFav) {
-                        showFav = true
-                        curFolder = null
-                    }
-                }
-                items(folders.toList(), key = { "f_" + it }) { fo ->
-                    ScChip(
-                        fo,
-                        selected = !showFav && curFolder == fo,
-                        leading = IconKind.FOLDER,
-                        onLong = { dlg = LibDlg.FolderMenu(fo) }
-                    ) {
-                        showFav = false
-                        curFolder = fo
-                    }
-                }
-                item(key = "chip_new") {
-                    ScChip("+ " + tr("Folder", "Папка")) { dlg = LibDlg.FolderName(null, null) }
-                }
-            }
-            if (all.isEmpty() || shown.isEmpty()) {
-                Box(
+            Column(Modifier.fillMaxSize()) {
+                ExTitle(tr("My scans", "Мои сканы"), all.size.toString()) { finish() }
+                ExSearch(
+                    queryRaw,
+                    { queryRaw = it },
+                    tr("Search scans", "Поиск по сканам"),
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 30.dp, end = 30.dp, top = 40.dp),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    InkText(
-                        if (all.isEmpty()) tr("No scans yet. Tap Scan documents on the home screen", "Сканов пока нет. Нажми «Сканировать» на главном экране")
-                        else tr("Nothing here yet. Move scans here from the row menu", "Здесь пока пусто. Перенеси сюда сканы через меню строки"),
-                        size = 15,
-                        color = Ink.colors.subtle
-                    )
-                }
-            } else {
-                LazyColumn(
+                        .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 8.dp)
+                )
+                LazyRow(
                     Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(shown, key = { it.id }) { si ->
-                        ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id])
+                    item(key = "chip_all") {
+                        ExToggle(tr("All", "Все"), selected = !showFav && curFolder == null) {
+                            showFav = false
+                            curFolder = null
+                        }
+                    }
+                    item(key = "chip_fav") {
+                        ExToggle("★ " + tr("Favorites", "Избранное"), selected = showFav) {
+                            showFav = true
+                            curFolder = null
+                        }
+                    }
+                    items(folders.toList(), key = { "f_" + it }) { fo ->
+                        ExToggle(
+                            fo,
+                            selected = !showFav && curFolder == fo,
+                            leading = IconKind.FOLDER,
+                            onLong = { dlg = LibDlg.FolderMenu(fo) }
+                        ) {
+                            showFav = false
+                            curFolder = fo
+                        }
+                    }
+                    item(key = "chip_new") {
+                        ExToggle("+ " + tr("Folder", "Папка"), selected = false) { dlg = LibDlg.FolderName(null, null) }
                     }
                 }
+                if (all.isEmpty() || shown.isEmpty()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 30.dp, end = 30.dp, top = 40.dp),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        InkText(
+                            if (all.isEmpty()) tr("No scans yet. Tap Scan documents on the home screen", "Сканов пока нет. Нажми «Сканировать» на главном экране")
+                            else tr("Nothing here yet. Move scans here from the row menu", "Здесь пока пусто. Перенеси сюда сканы через меню строки"),
+                            size = 16,
+                            color = Ink.colors.subtle
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = if (sel.isEmpty()) 28.dp else 112.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(shown, key = { it.id }) { si ->
+                            ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id])
+                        }
+                    }
+                }
+            }
+            if (sel.isNotEmpty()) {
+                ExFloatingPill(
+                    sel.size,
+                    listOf(
+                        "★" to { favMany() },
+                        tr("Folder", "Папка") to { dlg = LibDlg.MoveMany },
+                        tr("Delete", "Удалить") to { dlg = LibDlg.DeleteMany }
+                    ),
+                    { sel.clear() },
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp)
+                )
             }
         }
         Dialogs()
@@ -208,44 +247,114 @@ class LibraryActivity : ComponentActivity() {
         val tb by produceState<Bitmap?>(thumbs.get(si.id), si.id) {
             value = withContext(Dispatchers.IO) { thumb(si) }
         }
+        val isSel = sel.contains(si.id)
         val meta = dateFmt.format(Date(si.created)) + "  ·  " + si.pages + tr(" pages", " стр.") + (if (folder != null) "  ·  " + folder else "")
         Row(
             Modifier
                 .fillMaxWidth()
-                .scTap { dlg = LibDlg.Actions(si) }
+                .scTap(onLong = { toggleSel(si) }) {
+                    if (sel.isNotEmpty()) toggleSel(si) else dlg = LibDlg.Actions(si)
+                }
                 .clip(Ink.shapes.card)
-                .background(Ink.colors.surface2)
-                .padding(12.dp),
+                .background(if (isSel) Ink.colors.primaryContainer else Ink.colors.surface2)
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
-                    .size(62.dp, 84.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(76.dp, 104.dp)
+                    .clip(Ink.shapes.medium)
                     .background(Ink.colors.bg)
             ) {
                 val bmp = tb
                 if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (isSel) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Ink.colors.primary),
+                        contentAlignment = Alignment.Center
+                    ) { InkText("✓", size = 15, weight = FontWeight.Bold, color = Ink.colors.onPrimary) }
+                }
             }
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = 16.dp)
             ) {
-                InkText((if (fav) "★ " else "") + name, size = 16, color = Ink.colors.text, maxLines = 2)
-                Spacer(Modifier.height(3.dp))
-                InkText(meta, size = 12, color = Ink.colors.subtle, maxLines = 2)
+                InkText((if (fav) "★ " else "") + name, size = 17, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                InkText(meta, size = 13, color = Ink.colors.subtle, maxLines = 2)
             }
-            ScRound(size = 44, tone = Ink.colors.bg, onClick = { printPdf(si) }) {
-                InkIcon(IconKind.PRINTER, Ink.colors.text, Modifier.size(20.dp))
+            if (sel.isEmpty()) {
+                ScRound(size = 46, tone = Ink.colors.bg, onClick = { printPdf(si) }) {
+                    InkIcon(IconKind.PRINTER, Ink.colors.text, Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .scTap { dlg = LibDlg.Actions(si) },
+                    contentAlignment = Alignment.Center
+                ) { InkText("⋮", size = 22, color = Ink.colors.text) }
             }
-            Spacer(Modifier.width(4.dp))
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .scTap { dlg = LibDlg.Actions(si) },
-                contentAlignment = Alignment.Center
-            ) { InkText("⋮", size = 22, color = Ink.colors.text) }
+        }
+    }
+
+    @Composable
+    private fun MoveManyDlg() {
+        ScDialog(
+            title = tr("Move to folder", "Переместить в папку"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ScRow(tr("No folder", "Без папки")) {
+                    for (id in sel.toList()) folderOf.remove(id)
+                    sel.clear()
+                    saveLib()
+                    dlg = null
+                    rev++
+                }
+                for (fo in folders.toList()) {
+                    ScRow(fo) {
+                        for (id in sel.toList()) folderOf[id] = fo
+                        sel.clear()
+                        saveLib()
+                        dlg = null
+                        rev++
+                    }
+                }
+                ScRow(tr("+ New folder...", "+ Новая папка...")) { dlg = LibDlg.FolderName(null, null) }
+            }
+        }
+    }
+
+    @Composable
+    private fun DeleteManyDlg() {
+        val n = sel.size
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Delete", "Удалить"), {
+                    for (id in sel.toList()) {
+                        File(ScanImg.scansDir(this@LibraryActivity), id).deleteRecursively()
+                        thumbs.remove(id)
+                        favs.remove(id)
+                        folderOf.remove(id)
+                    }
+                    sel.clear()
+                    saveLib()
+                    dlg = null
+                    load()
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(tr("Delete ", "Удалить ") + n + tr(" scans?", " сканов?"), size = 15, color = Ink.colors.text)
         }
     }
 
@@ -260,6 +369,8 @@ class LibraryActivity : ComponentActivity() {
             is LibDlg.SearchLang -> SearchLangDlg(d.si)
             is LibDlg.Rename -> RenameDlg(d.si)
             is LibDlg.Delete -> DeleteDlg(d.si)
+            is LibDlg.MoveMany -> MoveManyDlg()
+            is LibDlg.DeleteMany -> DeleteManyDlg()
             null -> {
             }
         }
@@ -267,7 +378,7 @@ class LibraryActivity : ComponentActivity() {
         if (bm != null) {
             ScDialog(onDismiss = {}, cancelable = false) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(28.dp), color = Ink.colors.primary)
+                    ExWaveBar(Modifier.size(width = 72.dp, height = 20.dp))
                     InkText(bm, Modifier.padding(start = 16.dp), size = 15, color = Ink.colors.text)
                 }
             }
