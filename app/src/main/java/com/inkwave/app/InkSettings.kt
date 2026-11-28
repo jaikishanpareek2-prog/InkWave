@@ -205,11 +205,12 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val version = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" } }
     BackHandler(enabled = page != 0) { page = 0 }
     Box(Modifier.fillMaxSize().background(c.bg)) {
+        val hubScroll = rememberScrollState()
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); else -> tr("Settings", "Настройки") }
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(if (p == 0) hubScroll else rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
                         1 -> DocumentsPage(usage)
                         2 -> PrivacyPage()
