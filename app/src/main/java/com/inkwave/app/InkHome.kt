@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected as semSelected
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -719,30 +720,62 @@ private fun EmptyWorkspace(onScan: () -> Unit) {
     }
 }
 
+private fun sectionHue(id: Int): Float {
+    return when (SECTIONS.indexOfFirst { it.third.contains(id) }) {
+        0 -> 40f
+        1 -> 150f
+        2 -> 215f
+        3 -> 330f
+        else -> 270f
+    }
+}
+
+// Each section has its own soft colour, so the boxes are clearly visible in light, dark and OLED mode.
 @Composable
 private fun ToolTile(tool: Tool, onClick: () -> Unit, modifier: Modifier) {
     val c = Ink.colors
     val compact = Ink.cfg.compact
+    val t = inkTints(sectionHue(tool.id), c.dark)
     Column(
         modifier
             .inkClick(onClick = onClick)
             .semantics { contentDescription = tr(tool.en, tool.ru) }
-            .clip(Ink.shapes.card)
-            .background(c.surface2)
+            .clip(RoundedCornerShape(28.dp))
+            .background(t.tile)
             .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CookieBadge(if (compact) 40.dp else 50.dp, toneBg(tool.id, c)) { ToolGlyph(tool.id, toneFg(tool.id, c), if (compact) 24.dp else 29.dp) }
+        CookieBadge(if (compact) 40.dp else 50.dp, t.badge) { ToolGlyph(tool.id, t.fg, if (compact) 24.dp else 29.dp) }
         Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
-        InkText(tr(tool.en, tool.ru), size = 13, weight = FontWeight.Bold, align = TextAlign.Center, maxLines = 2)
+        InkText(tr(tool.en, tool.ru), size = 13, weight = FontWeight.Bold, color = t.fg, align = TextAlign.Center, maxLines = 2)
+    }
+}
+
+// Filter chip: a round pill, the chosen one is rich and bold. No tick mark.
+@Composable
+private fun HomeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Ink.colors
+    val m = Ink.motion
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) c.primary else c.surface3, m.soft<Color>(220), label = "homeChip")
+    Box(
+        Modifier
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) { semSelected = selected }
+            .height(44.dp)
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        InkText(label, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) c.onPrimary else c.text, maxLines = 1)
     }
 }
 
 private fun LazyListScope.toolRows(list: List<Tool>, onTool: (Int) -> Unit) {
     items(list.chunked(3)) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp)) {
-            row.forEach { t ->
-                ToolTile(t, { onTool(t.id) }, Modifier.weight(1f).padding(5.dp))
+            row.forEachIndexed { ci, t ->
+                ToolTile(t, { onTool(t.id) }, Modifier.weight(1f).padding(5.dp).expEnter(ci))
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(5.dp)) }
         }
@@ -757,9 +790,12 @@ fun InkHome(a: HomeActions, refresh: Int) {
     val ctx = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var sec by rememberSaveable { mutableStateOf(-1) }
-    val data by produceState(RecentData(emptyList(), 0), refresh) {
-        value = withContext(Dispatchers.IO) { loadRecents(ctx, 12) }
+    // The old recent list stays while the new one loads, so the page does not jump back to the top.
+    var dataState by remember { mutableStateOf(RecentData(emptyList(), 0)) }
+    androidx.compose.runtime.LaunchedEffect(refresh) {
+        dataState = withContext(Dispatchers.IO) { loadRecents(ctx, 12) }
     }
+    val data = dataState
     val quick = listOf(
         QuickItem(tr("Scan", "Скан"), 0, true) { a.scan() },
         QuickItem(tr("Photos to PDF", "Фото в PDF"), 4, false) { a.tool(4) },
@@ -836,9 +872,9 @@ fun InkHome(a: HomeActions, refresh: Int) {
                         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        InkChip(tr("All", "Все"), sec == -1, { sec = -1 })
+                        HomeChip(tr("All", "Все"), sec == -1, { sec = -1 })
                         for (i in SECTIONS.indices) {
-                            InkChip(tr(SECTIONS[i].first, SECTIONS[i].second), sec == i, { sec = i })
+                            HomeChip(tr(SECTIONS[i].first, SECTIONS[i].second), sec == i, { sec = i })
                         }
                     }
                 }
