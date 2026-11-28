@@ -278,7 +278,7 @@ private fun AlLockScreen(canBio: Boolean, onUnlocked: () -> Unit, onBio: () -> U
             onOk = { submit() },
             header = {
                 Entrance(0) {
-                    InkText("InkWave", size = 36, weight = FontWeight.Medium, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    InkText("InkWave", size = 40, weight = FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             },
             footer = {
@@ -480,11 +480,11 @@ private fun AlHeader(title: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(48.dp).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") },
+            Modifier.size(48.dp).clip(CircleShape).background(c.surface2).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") },
             contentAlignment = Alignment.Center
         ) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
-        Spacer(Modifier.width(6.dp))
-        InkText(title, size = 30, weight = FontWeight.Medium)
+        Spacer(Modifier.width(12.dp))
+        InkText(title, size = 30, weight = FontWeight.Bold)
     }
 }
 
@@ -524,13 +524,13 @@ private fun AlEntry(
 private fun AlDots(count: Int) {
     val c = Ink.colors
     Row(
-        Modifier.height(24.dp),
+        Modifier.height(28.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (i in 0 until 6) {
             val on = i < count
-            val sz by animateDpAsState(if (on) 18.dp else 12.dp, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "pinDot")
+            val sz by animateDpAsState(if (on) 20.dp else 12.dp, spring(dampingRatio = 0.6f, stiffness = 800f), label = "pinDot")
             val col by animateColorAsState(if (on) c.primary else c.surface3, label = "pinDotColor")
             Box(Modifier.size(sz).background(col, CircleShape))
         }
@@ -546,15 +546,15 @@ private fun AlPad(onDigit: (String) -> Unit, onDelete: () -> Unit, onOk: () -> U
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (d in r) {
                     AlKey(Modifier.weight(1f), { onDigit(d) }, 0) {
-                        InkText(d, size = 26, weight = FontWeight.Medium)
+                        InkText(d, size = 28, weight = FontWeight.Bold)
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AlKey(Modifier.weight(1f), onDelete, 1) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
-            AlKey(Modifier.weight(1f), { onDigit("0") }, 0) { InkText("0", size = 26, weight = FontWeight.Medium) }
-            AlKey(Modifier.weight(1f), onOk, 2) { InkText("✓", size = 26, weight = FontWeight.Bold, color = c.onPrimary) }
+            AlKey(Modifier.weight(1f), { onDigit("0") }, 0) { InkText("0", size = 28, weight = FontWeight.Bold) }
+            AlKey(Modifier.weight(1f), onOk, 2) { InkText("OK", size = 22, weight = FontWeight.Bold, color = c.onPrimary) }
         }
     }
 }
@@ -568,7 +568,7 @@ private fun AlKey(modifier: Modifier, onClick: () -> Unit, tone: Int, content: @
         else -> c.surface2
     }
     Box(
-        modifier.height(62.dp).clip(RoundedCornerShape(30.dp)).background(fill).inkClick(onClick = onClick),
+        modifier.height(68.dp).clip(RoundedCornerShape(34.dp)).background(fill).inkClick(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

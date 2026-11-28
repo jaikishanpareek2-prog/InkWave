@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 
 object NotificationPrefs {
@@ -109,13 +111,16 @@ class NotificationSettingsActivity : ComponentActivity() {
 
 @Composable private fun NotificationHeader(onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-        InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(30.dp).inkClick(onClick = onBack))
-        Spacer(Modifier.size(10.dp))
-        InkText(tr("Notifications", "Уведомления"), size = 30)
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(Ink.colors.surface2).inkClick(onClick = onBack),
+            contentAlignment = Alignment.Center
+        ) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(26.dp)) }
+        Spacer(Modifier.size(12.dp))
+        InkText(tr("Notifications", "Уведомления"), size = 30, weight = androidx.compose.ui.text.font.FontWeight.Bold)
     }
 }
 
 @Composable private fun ToggleCard(title: String, sub: String, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.inkClick(onClick = onClick) else Modifier), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { androidx.compose.material3.Switch(checked = checked, enabled = enabled, onCheckedChange = { onClick() }) })
+    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.inkClick(onClick = onClick) else Modifier), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { InkSwitch(checked) })
 }
