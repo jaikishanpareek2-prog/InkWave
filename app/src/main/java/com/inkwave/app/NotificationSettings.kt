@@ -11,6 +11,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,6 +71,9 @@ class NotificationSettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         InkNotificationChannels.ensure(this)
         if (NotificationPrefs.master(this)) askPermission()
         setContent {
@@ -81,6 +87,7 @@ class NotificationSettingsActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(ctx)) {
                 InkSystemBars()
                 BackHandler { finish() }
+                Box(Modifier.fillMaxSize().background(Ink.colors.bg).systemBarsPadding()) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     NotificationHeader { finish() }
                     InkGroup {
@@ -93,6 +100,7 @@ class NotificationSettingsActivity : ComponentActivity() {
                     ToggleCard(tr("Backup completed", "Резервная копия завершена"), tr("Notify after local or cloud backup work", "Уведомлять после локального или облачного копирования"), backup, master) { backup = !backup; NotificationPrefs.set(ctx, "backup", backup) }
                     ToggleCard(tr("Errors", "Ошибки"), tr("Notify when a background operation fails", "Уведомлять о сбоях фоновых операций"), errors, master) { errors = !errors; NotificationPrefs.set(ctx, "errors", errors) }
                     InkRow(RowPos.LAST, tr("Android notification settings", "Настройки уведомлений Android"), tr("Control permission, sound and lock-screen behavior", "Управляйте разрешениями, звуком и экраном блокировки"), modifier = Modifier.inkClick { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply { putExtra(Settings.EXTRA_APP_PACKAGE, packageName) }) }, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
+                }
                 }
             }
         }

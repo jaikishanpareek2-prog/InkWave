@@ -313,14 +313,8 @@ fun inkShapes(s: ShapeStyle): InkShapes = when (s) {
 class InkMotion(val mode: MotionMode, val haptics: Boolean, val bgFx: Boolean) {
     val animated: Boolean get() = mode != MotionMode.OFF
 
-    fun <T> soft(ms: Int = 320): FiniteAnimationSpec<T> = when (mode) {
-        MotionMode.FULL -> tween(ms)
-        MotionMode.REDUCED -> tween(ms / 3)
-        MotionMode.OFF -> snap()
-    }
-
-    // Material 3 Expressive motion. Spatial springs move things (size, position, shape) and may overshoot a little.
-    // Effects springs change color and fade and never overshoot.
+    // Material 3 Expressive springs.
+    // spatial = movement and shape (a little life), fastSpatial = small playful changes, effects = colour and fade (no bounce).
     fun <T> spatial(): FiniteAnimationSpec<T> = when (mode) {
         MotionMode.FULL -> spring(dampingRatio = 0.8f, stiffness = 380f)
         MotionMode.REDUCED -> tween(140)
@@ -333,19 +327,25 @@ class InkMotion(val mode: MotionMode, val haptics: Boolean, val bgFx: Boolean) {
         MotionMode.OFF -> snap()
     }
 
+    fun <T> effects(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 1f, stiffness = 1600f)
+        MotionMode.REDUCED -> tween(100)
+        MotionMode.OFF -> snap()
+    }
+
+    fun <T> soft(ms: Int = 320): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 1f, stiffness = 1000f)
+        MotionMode.REDUCED -> tween(ms / 3)
+        MotionMode.OFF -> snap()
+    }
+
+    // Slow spatial spring for big, calm movements (Material 3 Expressive).
     fun <T> slowSpatial(): FiniteAnimationSpec<T> = when (mode) {
         MotionMode.FULL -> spring(dampingRatio = 0.8f, stiffness = 200f)
         MotionMode.REDUCED -> tween(200)
         MotionMode.OFF -> snap()
     }
 
-    fun <T> effects(): FiniteAnimationSpec<T> = when (mode) {
-        MotionMode.FULL -> spring(dampingRatio = 1f, stiffness = 1600f)
-        MotionMode.REDUCED -> tween(90)
-        MotionMode.OFF -> snap()
-    }
-
-    // The old name, kept so every screen gets the new expressive spring.
     fun <T> bouncy(): FiniteAnimationSpec<T> = fastSpatial()
 }
 

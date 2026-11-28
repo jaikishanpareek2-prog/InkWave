@@ -33,7 +33,7 @@ object OcrLayout {
             if (!api.init(base.absolutePath, langs.joinToString("+"))) return ""
             api.setVariable("user_defined_dpi", "300")
             api.setVariable("preserve_interword_spaces", "1")
-            api.setPageSegMode(3)
+            api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(page)
             return api.getHOCRText(0) ?: ""
         } finally {

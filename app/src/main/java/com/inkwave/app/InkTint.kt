@@ -11,13 +11,16 @@ internal fun inkTints(h: Float, dark: Boolean): InkTints {
     if (!dark) {
         return InkTints(hsl(h, 0.62f, 0.90f), hsl(h, 0.55f, 0.82f), hsl(h, 0.60f, 0.24f), hsl(h, 0.55f, 0.80f))
     }
-    // Warm hues (yellow, gold, orange) turn brown when dark, so they get a little more colour strength.
+    // Dark tiles like Orion: a lighter, richer colour, a slightly brighter big shape and badge of the same hue,
+    // and soft text tinted with the tile colour. Warm hues (yellow, gold, orange) are a little darker so the text stays easy to read.
     val warm = h >= 25f && h <= 80f
-    val s = if (warm) 0.74f else 0.60f
+    val green = h >= 95f && h <= 190f
+    val s = if (warm) 0.62f else if (green) 0.50f else 0.60f
+    val lt = if (warm) 0.22f else 0.25f
     return InkTints(
-        hsl(h, s, 0.25f),
-        hsl(h, s + 0.06f, 0.31f),
-        hsl(h, 0.80f, 0.95f),
-        hsl(h, s + 0.08f, 0.35f)
+        hsl(h, s, lt),
+        hsl(h, s, lt + 0.04f),
+        hsl(h, 0.85f, 0.92f),
+        hsl(h, s, lt + 0.07f)
     )
 }

@@ -10,6 +10,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -217,12 +218,6 @@ private fun ThemeCard(mode: ThemeMode, cfg: ThemeConfig, selected: Boolean, modi
             } else {
                 MiniPhone(dark, Modifier.fillMaxSize())
             }
-            if (selected) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).background(c.primary, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) { InkText("✓", size = 12, weight = FontWeight.Bold, color = c.onPrimary) }
-            }
         }
         Spacer(Modifier.height(8.dp))
         InkText(modeLabel(mode), size = 15, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) c.primary else c.text, maxLines = 1)
@@ -257,7 +252,7 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(58.dp).clip(shape).border(1.dp, c.outline, shape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(58.dp).clip(shape).border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outline, shape), contentAlignment = Alignment.Center) {
             val b = item.brush
             if (b != null) {
                 Box(Modifier.fillMaxSize().background(b))
@@ -271,11 +266,6 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
                         drawCircle(pm, radius = size.minDimension * 0.17f)
                     }
                 )
-            }
-            if (selected) {
-                Box(Modifier.size(28.dp).background(Color(0xCC000000), CircleShape), contentAlignment = Alignment.Center) {
-                    InkText("✓", size = 15, weight = FontWeight.Bold, color = Color.White)
-                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -305,7 +295,10 @@ private val HUE_BRUSH = Brush.horizontalGradient(
 @Composable
 private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
+    val m = Ink.motion
     val shape = PolarShape(kind)
+    val sc by animateFloatAsState(if (selected && m.animated) 1.12f else 1f, m.bouncy<Float>(), label = "iconSel")
+    val bg by animateColorAsState(if (selected) c.primary else c.primaryContainer, m.soft<Color>(220), label = "iconBg")
     Column(
         modifier
             .inkClick(onClick = onClick)
@@ -317,21 +310,24 @@ private fun IconShapeChoice(kind: IconShape, label: String, selected: Boolean, m
     ) {
         Box(
             Modifier
-                .size(52.dp)
-                .background(if (selected) c.primary else c.primaryContainer, shape)
-                .border(if (selected) 3.dp else 0.dp, if (selected) c.text else Color.Transparent, shape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) InkText("✓", size = 18, weight = FontWeight.Bold, color = c.onPrimary)
-        }
-        Spacer(Modifier.height(6.dp))
-        InkText(label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 1)
+                .size(56.dp)
+                .graphicsLayer {
+                    scaleX = sc
+                    scaleY = sc
+                }
+                .background(bg, shape)
+        )
+        Spacer(Modifier.height(8.dp))
+        InkText(label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) c.primary else c.text, align = TextAlign.Center, maxLines = 1)
     }
 }
 
 @Composable
 private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
+    val m = Ink.motion
+    val sc by animateFloatAsState(if (selected && m.animated) 1.05f else 1f, m.bouncy<Float>(), label = "heroSel")
+    val bg by animateColorAsState(if (selected) c.primary else c.primaryContainer, m.soft<Color>(220), label = "heroBg")
     Column(
         modifier
             .inkClick(onClick = onClick)
@@ -345,40 +341,45 @@ private fun HeroShapeChoice(shape: Shape, label: String, selected: Boolean, modi
             Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .background(if (selected) c.primary else c.primaryContainer, shape)
-                .border(if (selected) 3.dp else 0.dp, if (selected) c.text else Color.Transparent, shape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) InkText("✓", size = 18, weight = FontWeight.Bold, color = c.onPrimary)
-        }
-        Spacer(Modifier.height(6.dp))
-        InkText(label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 1)
+                .graphicsLayer {
+                    scaleX = sc
+                    scaleY = sc
+                }
+                .background(bg, shape)
+        )
+        Spacer(Modifier.height(8.dp))
+        InkText(label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) c.primary else c.text, align = TextAlign.Center, maxLines = 1)
     }
 }
 
+// All font boxes have exactly the same size. The chosen one turns rich and rounder.
 @Composable
 private fun FontChoice(id: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Ink.colors
-    val shape = RoundedCornerShape(24.dp)
+    val m = Ink.motion
     val fam = InkFonts.family(id)
-    val fg = if (selected) c.onPrimaryContainer else c.text
+    val radius by animateDpAsState(if (selected) 40.dp else 28.dp, m.bouncy<Dp>(), label = "fontRadius")
+    val bg by animateColorAsState(if (selected) c.primary else c.surface2, m.soft<Color>(220), label = "fontBg")
+    val fg = if (selected) c.onPrimary else c.text
+    val sh = RoundedCornerShape(radius)
     Column(
         modifier
+            .height(136.dp)
             .inkClick(onClick = onClick)
-            .clip(shape)
-            .background(if (selected) c.primaryContainer else c.surface2)
-            .border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outline, shape)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
                 contentDescription = label
             }
-            .padding(horizontal = 10.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .clip(sh)
+            .background(bg)
+            .then(if (selected) Modifier else Modifier.border(1.dp, c.outline, sh)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text("Aa", fontFamily = fam, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-        Text("Яя 123", fontFamily = fam, fontSize = 15.sp, color = fg.copy(alpha = 0.8f), maxLines = 1)
+        Text("Aa", fontFamily = fam, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+        Text("Яя 123", fontFamily = fam, fontSize = 15.sp, lineHeight = 20.sp, color = fg.copy(alpha = 0.8f), maxLines = 1)
         Spacer(Modifier.height(8.dp))
-        Text((if (selected) "✓ " else "") + label, fontFamily = fam, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+        Text(label, fontFamily = fam, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
@@ -518,7 +519,7 @@ private fun ColorsLive() {
 @Composable
 private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 100.dp, live: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) {
     val c = Ink.colors
-    val t = if (hue < 0f) ThemeTint(c.surface3, c.outline.copy(alpha = 0.12f), c.text, c.surface2) else themeTint(hue, c.dark)
+    val t = if (hue < 0f) ThemeTint(c.surface3, c.text.copy(alpha = 0.07f), c.text, c.surface2) else themeTint(hue, c.dark)
     val wave = LocalTileWave.current
     Column(
         modifier
@@ -526,7 +527,7 @@ private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: Str
             .inkClick(onClick = onClick)
             .clip(RoundedCornerShape(32.dp))
             .background(t.tile)
-            .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = 0.55f), wave(), variant) }
+            .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = if (hue < 0f) 0.05f else 0.55f), wave(), variant) }
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(15.dp),
         verticalArrangement = Arrangement.SpaceBetween
@@ -541,7 +542,7 @@ private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: Str
         Spacer(Modifier.height(12.dp))
         Column {
             InkText(label, size = 19, weight = FontWeight.Bold, color = t.fg, maxLines = 1)
-            InkText(value, size = 13, color = t.fg.copy(alpha = 0.85f), maxLines = 2)
+            InkText(value, size = 13, color = t.fg.copy(alpha = 0.92f), maxLines = 2)
         }
     }
 }
@@ -848,13 +849,7 @@ fun StudioScreen(
                                     Rise(0) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             InkText(tr("Corner style", "Скругления"), size = 13, color = c.subtle)
-                                            styleNames.indices.chunked(2).forEach { row ->
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    row.forEach { i ->
-                                                        InkChip(styleNames[i], cfg.shape.ordinal == i, { onChange(cfg.copy(shape = ShapeStyle.values()[i])) }, Modifier.weight(1f))
-                                                    }
-                                                }
-                                            }
+                                            ExpToggleGroup(styleNames, cfg.shape.ordinal, 2) { onChange(cfg.copy(shape = ShapeStyle.values()[it])) }
                                         }
                                     }
                                     Rise(1) {
@@ -887,9 +882,10 @@ fun StudioScreen(
 
                                 StudioTab.MOTION -> {
                                     Rise(0) {
-                                        InkSegmented(
+                                        ExpToggleGroup(
                                             listOf(tr("Full", "Полные"), tr("Reduced", "Сниженные"), tr("Off", "Выкл")),
-                                            cfg.motion.ordinal
+                                            cfg.motion.ordinal,
+                                            3
                                         ) { onChange(cfg.copy(motion = MotionMode.values()[it])) }
                                     }
                                     Rise(1) {
@@ -928,13 +924,7 @@ fun StudioScreen(
                                                 tr("Quality", "Качество"), tr("Balanced", "Баланс"),
                                                 tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
                                             )
-                                            perfNames.indices.chunked(2).forEach { row ->
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    row.forEach { i ->
-                                                        InkChip(perfNames[i], cfg.perf.ordinal == i, { onChange(cfg.copy(perf = PerfMode.values()[i])) }, Modifier.weight(1f))
-                                                    }
-                                                }
-                                            }
+                                            ExpToggleGroup(perfNames, cfg.perf.ordinal, 2) { onChange(cfg.copy(perf = PerfMode.values()[it])) }
                                         }
                                     }
                                     Rise(3) {

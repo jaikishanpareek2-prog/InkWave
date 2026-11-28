@@ -30,6 +30,51 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.Color as CColor
 
 // Markup: pen, highlighter, text, arrow, box, circle, eraser. Coordinates are 0..1 of the page.
 class MarkItem(val kind: Int, val color: Int, val width: Float, val pts: FloatArray, val text: String, val size: Float)
@@ -327,62 +372,53 @@ class MarkView(context: Context) : View(context) {
     }
 }
 
-class MarkupActivity : Activity() {
-    private val dens get() = resources.displayMetrics.density
+// Multi line text field for the Markup text dialog (InkWave style).
+@Composable
+private fun MkTextField(value: String, onChange: (String) -> Unit, hint: String) {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        try {
+            fr.requestFocus()
+        } catch (e: Exception) {
+        }
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        maxLines = 4,
+        textStyle = TextStyle(color = Ink.colors.text, fontSize = 16.sp),
+        cursorBrush = SolidColor(Ink.colors.primary),
+        modifier = Modifier.fillMaxWidth().focusRequester(fr),
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.colors.bg)
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+            ) {
+                if (value.isEmpty()) InkText(hint, size = 16, color = Ink.colors.subtle)
+                inner()
+            }
+        }
+    )
+}
+
+class MarkupActivity : ComponentActivity() {
     private var mv: MarkView? = null
-    private val toolChips = ArrayList<TextView>()
-    private val toolIds = ArrayList<Int>()
-    private val swatches = ArrayList<View>()
-    private var undoBtn: TextView? = null
-    private var redoBtn: TextView? = null
+    private var hist by mutableIntStateOf(0)
+    private var curTool by mutableIntStateOf(MarkKit.PEN)
+    private var colorIdx by mutableIntStateOf(1)
+    private var textAt by mutableStateOf<FloatArray?>(null)
+    private var leaveAsk by mutableStateOf(false)
     private val palette = intArrayOf(
         Color.rgb(25, 25, 25), Color.rgb(230, 40, 40), Color.rgb(30, 90, 220),
         Color.rgb(30, 160, 80), Color.rgb(255, 214, 0), Color.rgb(255, 140, 0), Color.rgb(150, 60, 200)
     )
 
-    private fun d(v: Int): Int = (v * dens).toInt()
-
-    private fun styleChip(t: TextView, on: Boolean) {
-        val g = if (on) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(CORAL, SAFFRON)) else GradientDrawable()
-        if (!on) g.setColor(Color.rgb(48, 43, 118))
-        g.cornerRadius = d(14).toFloat()
-        t.background = g
-        t.setTextColor(if (on) INDIGO else Color.WHITE)
-    }
-
-    private fun makeChip(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        t.gravity = Gravity.CENTER
-        t.setPadding(d(6), 0, d(6), 0)
-        t.maxLines = 1
-        styleChip(t, false)
-        t.setOnClickListener { f() }
-        return t
-    }
-
-    private fun refreshHistory() {
-        val v = mv ?: return
-        undoBtn?.alpha = if (v.canUndo()) 1f else 0.4f
-        redoBtn?.alpha = if (v.canRedo()) 1f else 0.4f
-    }
-
-    private fun refreshTools() {
-        val v = mv ?: return
-        for (i in 0 until toolChips.size) styleChip(toolChips[i], toolIds[i] == v.tool)
-    }
-
     private fun pickColor(i: Int) {
-        val v = mv ?: return
-        v.color = palette[i]
-        for (k in 0 until swatches.size) {
-            val sv = swatches[k]
-            if (sv is SwatchView) {
-                sv.on = (k == i)
-                sv.invalidate()
-            }
-        }
+        colorIdx = i
+        mv?.color = palette[i]
     }
 
     private fun pickTool(t: Int) {
@@ -393,28 +429,12 @@ class MarkupActivity : Activity() {
             pickColor(1)
         }
         v.tool = t
-        refreshTools()
+        curTool = t
     }
 
-    private fun askText(v: MarkView, nx: Float, ny: Float) {
-        val et = EditText(this)
-        et.hint = tr("Type your text", "Напиши текст")
-        et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        et.maxLines = 4
-        val box = LinearLayout(this)
-        box.setPadding(d(22), d(8), d(22), 0)
-        box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        val dlg = AlertDialog.Builder(this)
-            .setTitle(tr("Text on the page", "Текст на странице"))
-            .setView(box)
-            .setPositiveButton("OK") { _, _ ->
-                val s = et.text.toString().trim()
-                if (s.isNotEmpty()) v.addText(nx, ny, s)
-            }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .create()
-        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-        dlg.show()
+    private fun leave() {
+        val v = mv
+        if (v != null && v.changed) leaveAsk = true else finish()
     }
 
     override fun onCreate(b: Bundle?) {
@@ -429,144 +449,153 @@ class MarkupActivity : Activity() {
             finish()
             return
         }
-        window.statusBarColor = Color.rgb(42, 27, 110)
-        window.navigationBarColor = INDIGO
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(INDIGO)
-
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(12), d(14), d(10))
-        top.setBackgroundColor(Color.rgb(42, 27, 110))
-        val back = TextView(this)
-        back.text = "‹"
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        back.setTextColor(Color.WHITE)
-        back.gravity = Gravity.CENTER
-        val bbg = GradientDrawable()
-        bbg.shape = GradientDrawable.OVAL
-        bbg.setColor(Color.argb(40, 255, 255, 255))
-        back.background = bbg
-        back.setOnClickListener { onBackPressed() }
-        top.addView(back, LinearLayout.LayoutParams(d(42), d(42)))
-        val tt = TextView(this)
-        tt.text = tr("Markup", "Пометки")
-        tt.setTextColor(Color.WHITE)
-        tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-        tt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        tt.setPadding(d(12), 0, 0, 0)
-        top.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
-        root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val v = MarkView(this)
-        v.bmp = pageBmp
-        v.items = ArrayList(MarkKit.initial)
-        v.setBackgroundColor(Color.rgb(12, 11, 34))
-        v.onTextTap = { nx, ny -> askText(v, nx, ny) }
-        v.onHistory = { refreshHistory() }
-        mv = v
-        root.addView(v, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.VERTICAL
-        bar.setPadding(d(12), d(8), d(12), d(12))
-        bar.setBackgroundColor(Color.rgb(28, 25, 76))
-
-        val rowA = LinearLayout(this)
-        rowA.orientation = LinearLayout.HORIZONTAL
-        val rowB = LinearLayout(this)
-        rowB.orientation = LinearLayout.HORIZONTAL
-        val labels = arrayOf(tr("✏ Pen", "✏ Ручка"), tr("Highlight", "Маркер"), tr("T Text", "T Текст"), tr("➜ Arrow", "➜ Стрелка"), tr("▭ Box", "▭ Рамка"), tr("◯ Circle", "◯ Круг"), tr("⌫ Eraser", "⌫ Ластик"))
-        val ids = intArrayOf(MarkKit.PEN, MarkKit.HI, MarkKit.TEXT, MarkKit.ARROW, MarkKit.BOX, MarkKit.OVAL, MarkKit.ERASE)
-        for (i in 0 until labels.size) {
-            val ch = makeChip(labels[i]) { pickTool(ids[i]) }
-            toolChips.add(ch)
-            toolIds.add(ids[i])
-            val lp = LinearLayout.LayoutParams(0, d(42), 1f)
-            lp.setMargins(d(3), d(3), d(3), d(3))
-            if (i < 4) rowA.addView(ch, lp) else rowB.addView(ch, lp)
-        }
-        bar.addView(rowA, LinearLayout.LayoutParams(MATCH, WRAP))
-        bar.addView(rowB, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val sw = LinearLayout(this)
-        sw.orientation = LinearLayout.HORIZONTAL
-        sw.gravity = Gravity.CENTER
-        for (i in 0 until palette.size) {
-            val dot = SwatchView(this)
-            dot.fill = palette[i]
-            dot.setOnClickListener { pickColor(i) }
-            swatches.add(dot)
-            val lp = LinearLayout.LayoutParams(d(38), d(38))
-            lp.setMargins(d(5), d(8), d(5), d(8))
-            sw.addView(dot, lp)
-        }
-        bar.addView(sw, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val sizeRow = LinearLayout(this)
-        sizeRow.orientation = LinearLayout.HORIZONTAL
-        sizeRow.gravity = Gravity.CENTER_VERTICAL
-        val lb = TextView(this)
-        lb.text = tr("Size", "Размер")
-        lb.setTextColor(Color.WHITE)
-        lb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        sizeRow.addView(lb, LinearLayout.LayoutParams(d(60), WRAP))
-        val sk = SeekBar(this)
-        sk.max = 19
-        sk.progress = 5
-        v.level = 6
-        sk.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                v.level = p + 1
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                leave()
             }
-
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
         })
-        sizeRow.addView(sk, LinearLayout.LayoutParams(0, WRAP, 1f))
-        bar.addView(sizeRow, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val btnRow = LinearLayout(this)
-        btnRow.orientation = LinearLayout.HORIZONTAL
-        val ub = makeChip("↶ " + tr("Undo", "Назад")) { v.undo() }
-        undoBtn = ub
-        val u1 = LinearLayout.LayoutParams(0, d(48), 1f)
-        u1.setMargins(d(4), d(8), d(4), 0)
-        btnRow.addView(ub, u1)
-        val rb = makeChip("↷ " + tr("Redo", "Вперёд")) { v.redo() }
-        redoBtn = rb
-        val u2 = LinearLayout.LayoutParams(0, d(48), 1f)
-        u2.setMargins(d(4), d(8), d(4), 0)
-        btnRow.addView(rb, u2)
-        val ok = makeChip(tr("Done ✓", "Готово ✓")) {
-            MarkKit.result = ArrayList(v.items)
-            setResult(RESULT_OK, Intent())
-            finish()
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act)) {
+                InkSystemBars()
+                MarkScreen(pageBmp)
+            }
         }
-        styleChip(ok, true)
-        val u3 = LinearLayout.LayoutParams(0, d(48), 1f)
-        u3.setMargins(d(4), d(8), d(4), 0)
-        btnRow.addView(ok, u3)
-        bar.addView(btnRow, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-        setContentView(root)
-        pickColor(1)
-        refreshTools()
-        refreshHistory()
     }
 
-    override fun onBackPressed() {
-        val v = mv
-        if (v != null && v.changed) {
-            AlertDialog.Builder(this)
-                .setMessage(tr("Leave without saving your drawing?", "Выйти без сохранения рисунка?"))
-                .setPositiveButton(tr("Leave", "Выйти")) { _, _ -> finish() }
-                .setNegativeButton(tr("Stay", "Остаться"), null)
-                .show()
-        } else {
-            finish()
+    @Composable
+    private fun MarkScreen(pageBmp: Bitmap) {
+        val c = Ink.colors
+        val histNow = hist
+        var sizeV by remember { mutableFloatStateOf(6f) }
+        val labels = arrayOf(
+            tr("✏ Pen", "✏ Ручка"), tr("Highlight", "Маркер"), tr("T Text", "T Текст"), tr("➜ Arrow", "➜ Стрелка"),
+            tr("▭ Box", "▭ Рамка"), tr("◯ Circle", "◯ Круг"), tr("⌫ Eraser", "⌫ Ластик")
+        )
+        val ids = intArrayOf(MarkKit.PEN, MarkKit.HI, MarkKit.TEXT, MarkKit.ARROW, MarkKit.BOX, MarkKit.OVAL, MarkKit.ERASE)
+        val canU = histNow >= 0 && mv?.canUndo() == true
+        val canR = histNow >= 0 && mv?.canRedo() == true
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(c.bg)
+                .systemBarsPadding()
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                ScTopBar(tr("Markup", "Пометки")) { leave() }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(c.surface3)
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            val v = MarkView(ctx)
+                            v.bmp = pageBmp
+                            v.items = ArrayList(MarkKit.initial)
+                            v.color = palette[1]
+                            v.level = 6
+                            v.onTextTap = { nx, ny -> textAt = floatArrayOf(nx, ny) }
+                            v.onHistory = { hist++ }
+                            mv = v
+                            v
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(c.surface2)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (i in 0 until 4) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 42) { pickTool(ids[i]) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (i in 4 until 7) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 42) { pickTool(ids[i]) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        for (i in 0 until palette.size) {
+                            val on = colorIdx == i
+                            Box(
+                                Modifier
+                                    .size(38.dp)
+                                    .scTap { pickColor(i) }
+                                    .clip(CircleShape)
+                                    .background(CColor(palette[i]))
+                                    .border(if (on) 3.dp else 1.dp, if (on) c.text else c.outline, CircleShape)
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        InkText(tr("Size", "Размер"), Modifier.width(64.dp), size = 14, color = c.text)
+                        Slider(
+                            value = sizeV,
+                            onValueChange = {
+                                sizeV = it
+                                mv?.level = it.toInt()
+                            },
+                            valueRange = 1f..20f,
+                            steps = 18,
+                            modifier = Modifier.weight(1f),
+                            colors = SliderDefaults.colors(
+                                thumbColor = c.primary,
+                                activeTrackColor = c.primary,
+                                inactiveTrackColor = c.surface3
+                            )
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SgBigButton("↶ " + tr("Undo", "Назад"), Modifier.weight(1f).alpha(if (canU) 1f else 0.4f)) { if (canU) mv?.undo() }
+                        SgBigButton("↷ " + tr("Redo", "Вперёд"), Modifier.weight(1f).alpha(if (canR) 1f else 0.4f)) { if (canR) mv?.redo() }
+                        SgBigButton(tr("Done ✓", "Готово ✓"), Modifier.weight(1f), primary = true) {
+                            val v = mv
+                            if (v != null) MarkKit.result = ArrayList(v.items)
+                            setResult(RESULT_OK, Intent())
+                            finish()
+                        }
+                    }
+                }
+            }
+            MarkDialogs()
+        }
+    }
+
+    @Composable
+    private fun MarkDialogs() {
+        val ta = textAt
+        if (ta != null) {
+            var s by remember { mutableStateOf("") }
+            ScDialog(
+                title = tr("Text on the page", "Текст на странице"),
+                onDismiss = { textAt = null },
+                confirm = {
+                    ScTextBtn("OK", {
+                        val t = s.trim()
+                        if (t.isNotEmpty()) mv?.addText(ta[0], ta[1], t)
+                        textAt = null
+                    })
+                },
+                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { textAt = null }) }
+            ) { MkTextField(s, { s = it }, tr("Type your text", "Напиши текст")) }
+        }
+        if (leaveAsk) {
+            ScDialog(
+                onDismiss = { leaveAsk = false },
+                confirm = { ScTextBtn(tr("Leave", "Выйти"), { finish() }) },
+                dismiss = { ScTextBtn(tr("Stay", "Остаться"), { leaveAsk = false }) }
+            ) { InkText(tr("Leave without saving your drawing?", "Выйти без сохранения рисунка?"), size = 16, color = Ink.colors.text) }
         }
     }
 }

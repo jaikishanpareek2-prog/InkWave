@@ -53,6 +53,36 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 
 // Edit PDF: tap text to change it, add text, add pictures, move or delete pages.
 // Edited pages are redrawn as pictures (old text is really gone), other pages stay untouched.
@@ -87,11 +117,29 @@ class EPage(val src: Int) {
 object EditDraw {
     fun lum(c: Int): Int = Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)
 
+    private val faces = arrayOfNulls<Typeface>(12)
+
     fun face(font: Int, bold: Boolean, italic: Boolean): Typeface {
+        val fi = if (font == 1) 1 else if (font == 2) 2 else 0
+        val key = fi * 4 + (if (bold) 1 else 0) + (if (italic) 2 else 0)
+        val hit = faces[key]
+        if (hit != null) return hit
         val st = if (bold && italic) Typeface.BOLD_ITALIC else if (bold) Typeface.BOLD else if (italic) Typeface.ITALIC else Typeface.NORMAL
         val fam = if (font == 1) Typeface.SERIF else if (font == 2) Typeface.MONOSPACE else Typeface.SANS_SERIF
-        return Typeface.create(fam, st)
+        val tf = Typeface.create(fam, st)
+        faces[key] = tf
+        return tf
     }
+
+    // Paints are reused for every drawing call (one set per thread) so scrolling stays smooth.
+    private class Paints {
+        val img = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val fill = Paint()
+        val text = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rect = RectF()
+    }
+
+    private val tp: ThreadLocal<Paints> = ThreadLocal.withInitial { Paints() }
 
     fun fit(e: EItem) {
         if (e.kind != 1) return
@@ -106,31 +154,38 @@ object EditDraw {
     }
 
     fun drawItem(c: Canvas, e: EItem, imgs: Map<Int, Bitmap>) {
+        val ps = tp.get() ?: return
         if (e.kind == 2) {
             val b = imgs[e.imgId] ?: return
-            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            c.drawBitmap(b, null, RectF(e.x, e.y, e.x + e.w, e.y + e.h), p)
+            ps.rect.set(e.x, e.y, e.x + e.w, e.y + e.h)
+            c.drawBitmap(b, null, ps.rect, ps.img)
             return
         }
         if (e.kind == 0) {
-            val f = Paint()
-            f.style = Paint.Style.FILL
-            f.color = e.bg
-            c.drawRect(e.x - 1.2f, e.y - 1.2f, e.x + e.w + 1.2f, e.y + e.h + 1.2f, f)
+            ps.fill.style = Paint.Style.FILL
+            ps.fill.color = e.bg
+            c.drawRect(e.x - 1.2f, e.y - 1.2f, e.x + e.w + 1.2f, e.y + e.h + 1.2f, ps.fill)
         }
         if (e.deleted || e.text.isEmpty()) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val p = ps.text
         p.typeface = face(e.font, e.bold, e.italic)
         p.textSize = e.size
         p.color = e.color
-        val ls = e.text.split("\n")
         val lineH = e.size * 1.2f
-        for (i in ls.indices) {
-            val wd = p.measureText(ls[i])
-            val sx = if (e.align == 1) e.x + e.w / 2f - wd / 2f else if (e.align == 2) e.x + e.w - wd else e.x
-            val base = (if (e.kind == 0) e.base else e.y + e.size) + i * lineH
-            c.drawText(ls[i], sx, base, p)
+        val t = e.text
+        if (t.indexOf('\n') < 0) {
+            drawLine(c, e, t, 0, p, lineH)
+        } else {
+            val ls = t.split("\n")
+            for (i in ls.indices) drawLine(c, e, ls[i], i, p, lineH)
         }
+    }
+
+    private fun drawLine(c: Canvas, e: EItem, s: String, i: Int, p: Paint, lineH: Float) {
+        val wd = p.measureText(s)
+        val sx = if (e.align == 1) e.x + e.w / 2f - wd / 2f else if (e.align == 2) e.x + e.w - wd else e.x
+        val base = (if (e.kind == 0) e.base else e.y + e.size) + i * lineH
+        c.drawText(s, sx, base, p)
     }
 
     fun sampleBg(b: Bitmap, sc: Float, l: Float, t: Float, r: Float, bt: Float): Int {
@@ -209,6 +264,10 @@ class EditPageView(context: Context) : View(context) {
     private val dens = context.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val boxP = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rf = RectF()
+    private val edited = HashSet<Int>()
+    private var dashVs = -1f
+    private var dashFx: DashPathEffect? = null
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downX = 0f
     private var downY = 0f
@@ -226,7 +285,8 @@ class EditPageView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         val b = bmp
         if (b != null) {
-            c.drawBitmap(b, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), paint)
+            rf.set(0f, 0f, width.toFloat(), height.toFloat())
+            c.drawBitmap(b, null, rf, paint)
         } else {
             c.drawColor(Color.WHITE)
         }
@@ -234,24 +294,31 @@ class EditPageView(context: Context) : View(context) {
         val pg = page ?: return
         c.save()
         c.scale(vs, vs)
-        val edited = HashSet<Int>()
+        edited.clear()
         for (e in pg.items) if (e.kind == 0) edited.add(e.block)
         boxP.style = Paint.Style.STROKE
         boxP.strokeWidth = 1.2f * dens / vs
-        boxP.pathEffect = DashPathEffect(floatArrayOf(5f * dens / vs, 3.5f * dens / vs), 0f)
+        if (dashVs != vs) {
+            dashVs = vs
+            dashFx = DashPathEffect(floatArrayOf(5f * dens / vs, 3.5f * dens / vs), 0f)
+        }
+        boxP.pathEffect = dashFx
         boxP.color = Color.argb(210, 60, 130, 255)
         for (i in blocks.indices) {
             if (edited.contains(i)) continue
             val bl = blocks[i]
-            c.drawRoundRect(RectF(bl.x - 1.5f, bl.top() - 1f, bl.x2 + 1.5f, bl.bottom() + 1f), 2f, 2f, boxP)
+            rf.set(bl.x - 1.5f, bl.top() - 1f, bl.x2 + 1.5f, bl.bottom() + 1f)
+            c.drawRoundRect(rf, 2f, 2f, boxP)
         }
         for (e in pg.items) EditDraw.drawItem(c, e, imgs)
         boxP.color = Color.argb(220, 255, 140, 0)
         for (e in pg.items) {
             if (e.kind == 0) {
-                c.drawRoundRect(RectF(e.x - 1.5f, e.y - 1f, e.x + max(e.w, 4f) + 1.5f, e.y + e.h + 1f), 2f, 2f, boxP)
+                rf.set(e.x - 1.5f, e.y - 1f, e.x + max(e.w, 4f) + 1.5f, e.y + e.h + 1f)
+                c.drawRoundRect(rf, 2f, 2f, boxP)
             } else {
-                c.drawRoundRect(RectF(e.x - 2f, e.y - 2f, e.x + e.w + 2f, e.y + e.h + 2f), 2f, 2f, boxP)
+                rf.set(e.x - 2f, e.y - 2f, e.x + e.w + 2f, e.y + e.h + 2f)
+                c.drawRoundRect(rf, 2f, 2f, boxP)
             }
         }
         c.restore()
@@ -288,6 +355,10 @@ class EditPageView(context: Context) : View(context) {
         return -1
     }
 
+    override fun performClick(): Boolean {
+        return super.performClick()
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val vs = width / ptW
         val px = e.x / vs
@@ -322,6 +393,7 @@ class EditPageView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_UP -> {
                 if (!moved) {
+                    performClick()
                     if (addModeOn()) {
                         onEmpty?.invoke(pg, px, py)
                     } else {
@@ -344,7 +416,7 @@ class EditPageView(context: Context) : View(context) {
     }
 }
 
-class EditPdfActivity : Activity() {
+class EditPdfActivity : ComponentActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val exec = Executors.newSingleThreadExecutor()
     private val palette by lazy { nativeInkPalette(this) }
@@ -363,10 +435,13 @@ class EditPdfActivity : Activity() {
     private val undoStack = ArrayList<List<EPage>>()
     private var list: ListView? = null
     private var adapter: PageAdapter? = null
-    private var undoBtn: TextView? = null
-    private var hint: TextView? = null
     private var addMode = false
-    private var busy: AlertDialog? = null
+    private var undoOn by mutableStateOf(false)
+    private var hintOn by mutableStateOf(false)
+    private var busyMsg by mutableStateOf<String?>(null)
+    private var leaveAsk by mutableStateOf(false)
+    private var imgDlg by mutableStateOf<Pair<EPage, EItem>?>(null)
+    private var pagesDlg by mutableStateOf<Int?>(null)
     private var outFile: File? = null
 
     private fun d(v: Int): Int = (v * dens).toInt()
@@ -435,89 +510,141 @@ class EditPdfActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         PDFBoxResourceLoader.init(applicationContext)
-        window.statusBarColor = palette.bg
-        window.navigationBarColor = palette.bg
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(palette.bg)
-
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(12), d(14), d(10))
-        top.setBackgroundColor(palette.surface)
-        val back = TextView(this)
-        back.text = "‹"
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-        back.setTextColor(palette.text)
-        back.gravity = Gravity.CENTER
-        val bbg = GradientDrawable()
-        bbg.shape = GradientDrawable.OVAL
-        bbg.setColor(palette.surface2)
-        back.background = bbg
-        back.setOnClickListener { onBackPressed() }
-        top.addView(back, LinearLayout.LayoutParams(d(42), d(42)))
-        val tt = TextView(this)
-        tt.text = tr("Edit PDF", "Править PDF")
-        tt.setTextColor(palette.text)
-        tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-        tt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        tt.setPadding(d(12), 0, 0, 0)
-        top.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val ub = chipView("↶", false) { undo() }
-        undoBtn = ub
-        ub.alpha = 0.4f
-        val ulp = LinearLayout.LayoutParams(d(46), d(40))
-        ulp.rightMargin = d(8)
-        top.addView(ub, ulp)
-        val sv = chipView("✓ " + tr("Save", "Сохранить"), true) { save() }
-        top.addView(sv, LinearLayout.LayoutParams(WRAP, d(40)))
-        root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val lv = ListView(this)
-        lv.divider = ColorDrawable(Color.TRANSPARENT)
-        lv.dividerHeight = d(12)
-        lv.setPadding(d(10), d(10), d(10), d(10))
-        lv.clipToPadding = false
-        lv.selector = ColorDrawable(Color.TRANSPARENT)
-        val ad = PageAdapter()
-        adapter = ad
-        lv.adapter = ad
-        list = lv
-        root.addView(lv, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val hn = TextView(this)
-        hn.setTextColor(palette.subtle)
-        hn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        hn.gravity = Gravity.CENTER
-        hn.setPadding(d(12), d(6), d(12), d(6))
-        hn.setBackgroundColor(palette.surface)
-        hn.text = tr("Tap any text with a dotted box to change it", "Нажми на текст в рамке, чтобы изменить его")
-        hn.visibility = View.GONE
-        hint = hn
-        root.addView(hn, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.HORIZONTAL
-        bar.setPadding(d(12), d(8), d(12), d(12))
-        bar.setBackgroundColor(palette.surface)
-        val hs = HorizontalScrollView(this)
-        hs.isHorizontalScrollBarEnabled = false
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        val names = arrayOf(tr("Add text", "Добавить текст"), tr("Add image", "Добавить фото"), tr("Pages", "Страницы"))
-        val acts = arrayOf<() -> Unit>({ startAddText() }, { pickImage() }, { showPagesDialog() })
-        for (i in names.indices) {
-            val lp = LinearLayout.LayoutParams(WRAP, d(44))
-            lp.rightMargin = d(8)
-            val f = acts[i]
-            row.addView(chipView(names[i], false) { f() }, lp)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                askLeave()
+            }
+        })
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act)) {
+                InkSystemBars()
+                EditScreen()
+            }
         }
-        hs.addView(row)
-        bar.addView(hs, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
-        setContentView(root)
         pickPdf()
+    }
+
+    @Composable
+    private fun EditScreen() {
+        val c = Ink.colors
+        val names = listOf(tr("Add text", "Добавить текст"), tr("Add image", "Добавить фото"), tr("Pages", "Страницы"))
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(c.bg)
+                .systemBarsPadding()
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ScRound(onClick = { askLeave() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
+                    InkText(tr("Edit PDF", "Править PDF"), Modifier.weight(1f).padding(start = 12.dp), size = 20, color = c.text, maxLines = 1)
+                    ScChip("↶", Modifier.alpha(if (undoOn) 1f else 0.4f), height = 44) { if (undoOn) undo() }
+                    Spacer(Modifier.width(8.dp))
+                    EpBigButton(tr("Save", "Сохранить"), primary = true) { save() }
+                }
+                AndroidView(
+                    factory = { ctx ->
+                        val lv = ListView(ctx)
+                        lv.divider = ColorDrawable(Color.TRANSPARENT)
+                        lv.dividerHeight = d(12)
+                        lv.setPadding(d(10), d(10), d(10), d(10))
+                        lv.clipToPadding = false
+                        lv.selector = ColorDrawable(Color.TRANSPARENT)
+                        val ad = PageAdapter()
+                        adapter = ad
+                        lv.adapter = ad
+                        list = lv
+                        lv
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+                if (hintOn) {
+                    InkText(
+                        tr("Tap any text with a dotted box to change it", "Нажми на текст в рамке, чтобы изменить его"),
+                        Modifier.fillMaxWidth().background(c.surface2).padding(horizontal = 12.dp, vertical = 8.dp),
+                        size = 13,
+                        color = c.subtle,
+                        align = TextAlign.Center
+                    )
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(c.surface)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ScChip(names[0], Modifier.weight(1f), height = 48) { startAddText() }
+                    ScChip(names[1], Modifier.weight(1f), height = 48) { pickImage() }
+                    ScChip(names[2], Modifier.weight(1f), height = 48) { showPagesDialog() }
+                }
+            }
+            EditDialogs()
+        }
+    }
+
+    @Composable
+    private fun EditDialogs() {
+        val c = Ink.colors
+        val bm = busyMsg
+        if (bm != null) {
+            ScDialog(onDismiss = {}, cancelable = false) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = c.primary, strokeWidth = 3.dp)
+                    Spacer(Modifier.width(16.dp))
+                    InkText(bm, size = 16, color = c.text)
+                }
+            }
+        }
+        if (leaveAsk) {
+            ScDialog(
+                title = tr("Leave without saving?", "Выйти без сохранения?"),
+                onDismiss = { leaveAsk = false },
+                confirm = { ScTextBtn(tr("Leave", "Выйти"), { finish() }) },
+                dismiss = { ScTextBtn(tr("Stay", "Остаться"), { leaveAsk = false }) }
+            ) { InkText(tr("Your changes will be lost.", "Изменения будут потеряны."), size = 16, color = c.text) }
+        }
+        val im = imgDlg
+        if (im != null) {
+            ScDialog(
+                title = tr("Picture", "Фото"),
+                onDismiss = { imgDlg = null },
+                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { imgDlg = null }) }
+            ) {
+                Column {
+                    ScRow(tr("Bigger", "Больше")) { imgDlg = null; imageAction(im.first, im.second, 0) }
+                    ScRow(tr("Smaller", "Меньше")) { imgDlg = null; imageAction(im.first, im.second, 1) }
+                    ScRow(tr("Remove picture", "Убрать фото"), danger = true) { imgDlg = null; imageAction(im.first, im.second, 2) }
+                }
+            }
+        }
+        val pc = pagesDlg
+        if (pc != null) {
+            ScDialog(
+                title = tr("Page ", "Страница ") + (pc + 1) + " / " + pages.size,
+                onDismiss = { pagesDlg = null },
+                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { pagesDlg = null }) }
+            ) {
+                Column {
+                    ScRow(tr("Move up", "Выше")) { pagesDlg = null; pageAction(pc, 0) }
+                    ScRow(tr("Move down", "Ниже")) { pagesDlg = null; pageAction(pc, 1) }
+                    ScRow(tr("Delete this page", "Удалить страницу"), danger = true) { pagesDlg = null; pageAction(pc, 2) }
+                }
+            }
+        }
+    }
+
+    private fun askLeave() {
+        if (undoStack.isEmpty()) finish() else leaveAsk = true
     }
 
     private fun pickPdf() {
@@ -552,8 +679,7 @@ class EditPdfActivity : Activity() {
     }
 
     private fun showBusy(msg: String) {
-        busy?.dismiss()
-        busy = AlertDialog.Builder(this).setMessage(msg).setCancelable(false).show()
+        busyMsg = msg
     }
 
     private fun loadPdf(u: Uri) {
@@ -589,7 +715,7 @@ class EditPdfActivity : Activity() {
                 ok = false
             }
             ui.post {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not open this PDF. If it has a password, use Unlock first.", "Не удалось открыть PDF. Если у него есть пароль, сначала сними его."))
                     if (pages.isEmpty()) finish()
@@ -599,7 +725,7 @@ class EditPdfActivity : Activity() {
                     undoStack.clear()
                     pages = ArrayList()
                     for (i in 0 until sizes.size) pages.add(EPage(i))
-                    hint?.visibility = View.VISIBLE
+                    hintOn = true
                     refreshList()
                 }
             }
@@ -732,7 +858,7 @@ class EditPdfActivity : Activity() {
     }
 
     private fun updateUndo() {
-        undoBtn?.alpha = if (undoStack.isEmpty()) 0.4f else 1f
+        undoOn = undoStack.isNotEmpty()
     }
 
     private fun refreshList() {
@@ -914,7 +1040,7 @@ class EditPdfActivity : Activity() {
             e.y = min(max(0f, e.y), max(0f, sz[1] - e.h))
             pg.items.add(e)
         }
-        hint?.visibility = View.GONE
+        hintOn = false
         refreshList()
     }
 
@@ -931,32 +1057,29 @@ class EditPdfActivity : Activity() {
             val st = TS(blk.fs, blk.bold, blk.italic, Color.BLACK, 0, blk.font)
             pg.items.add(blockItem(pg, blk, bi, "", st, true))
         }
-        hint?.visibility = View.GONE
+        hintOn = false
         refreshList()
     }
 
     private fun showImageDialog(pg: EPage, e: EItem) {
-        val names = arrayOf(tr("Bigger", "Больше"), tr("Smaller", "Меньше"), tr("Remove picture", "Убрать фото"))
-        AlertDialog.Builder(this)
-            .setTitle(tr("Picture", "Фото"))
-            .setItems(names) { _, w ->
-                pushUndo()
-                if (w == 2) {
-                    pg.items.remove(e)
-                } else {
-                    val f = if (w == 0) 1.2f else 0.83f
-                    val sz = sizes[pg.src]
-                    val cx = e.x + e.w / 2f
-                    val cy = e.y + e.h / 2f
-                    e.w = min(max(10f, e.w * f), sz[0])
-                    e.h = min(max(10f, e.h * f), sz[1])
-                    e.x = min(max(0f, cx - e.w / 2f), max(0f, sz[0] - e.w))
-                    e.y = min(max(0f, cy - e.h / 2f), max(0f, sz[1] - e.h))
-                }
-                refreshList()
-            }
-            .setNegativeButton(tr("Close", "Закрыть"), null)
-            .show()
+        imgDlg = Pair(pg, e)
+    }
+
+    private fun imageAction(pg: EPage, e: EItem, w: Int) {
+        pushUndo()
+        if (w == 2) {
+            pg.items.remove(e)
+        } else {
+            val f = if (w == 0) 1.2f else 0.83f
+            val sz = sizes[pg.src]
+            val cx = e.x + e.w / 2f
+            val cy = e.y + e.h / 2f
+            e.w = min(max(10f, e.w * f), sz[0])
+            e.h = min(max(10f, e.h * f), sz[1])
+            e.x = min(max(0f, cx - e.w / 2f), max(0f, sz[0] - e.w))
+            e.y = min(max(0f, cy - e.h / 2f), max(0f, sz[1] - e.h))
+        }
+        refreshList()
     }
 
     private fun addImage(u: Uri) {
@@ -1009,7 +1132,7 @@ class EditPdfActivity : Activity() {
                     imgs[id] = b
                     pushUndo()
                     pg.items.add(EItem(2, -1, (sz[0] - w) / 2f, (sz[1] - h) / 2f, w, h, "", 0f, false, false, 0, 0, 0, id, false, Color.WHITE, 0f))
-                    hint?.visibility = View.GONE
+                    hintOn = false
                     refreshList()
                 }
             }
@@ -1018,33 +1141,29 @@ class EditPdfActivity : Activity() {
 
     private fun showPagesDialog() {
         if (pages.isEmpty()) return
-        val cur = currentPage()
-        val names = arrayOf(tr("Move up", "Выше"), tr("Move down", "Ниже"), tr("Delete this page", "Удалить страницу"))
-        AlertDialog.Builder(this)
-            .setTitle(tr("Page ", "Страница ") + (cur + 1) + " / " + pages.size)
-            .setItems(names) { _, w ->
-                if (w == 0 && cur > 0) {
-                    pushUndo()
-                    java.util.Collections.swap(pages, cur, cur - 1)
-                    refreshList()
-                    list?.setSelection(cur - 1)
-                } else if (w == 1 && cur < pages.size - 1) {
-                    pushUndo()
-                    java.util.Collections.swap(pages, cur, cur + 1)
-                    refreshList()
-                    list?.setSelection(cur + 1)
-                } else if (w == 2) {
-                    if (pages.size <= 1) {
-                        toast(tr("A PDF needs at least one page", "В PDF должна остаться хотя бы одна страница"))
-                    } else {
-                        pushUndo()
-                        pages.removeAt(cur)
-                        refreshList()
-                    }
-                }
+        pagesDlg = currentPage()
+    }
+
+    private fun pageAction(cur: Int, w: Int) {
+        if (w == 0 && cur > 0) {
+            pushUndo()
+            java.util.Collections.swap(pages, cur, cur - 1)
+            refreshList()
+            list?.setSelection(cur - 1)
+        } else if (w == 1 && cur < pages.size - 1) {
+            pushUndo()
+            java.util.Collections.swap(pages, cur, cur + 1)
+            refreshList()
+            list?.setSelection(cur + 1)
+        } else if (w == 2) {
+            if (pages.size <= 1) {
+                toast(tr("A PDF needs at least one page", "В PDF должна остаться хотя бы одна страница"))
+            } else {
+                pushUndo()
+                pages.removeAt(cur)
+                refreshList()
             }
-            .setNegativeButton(tr("Close", "Закрыть"), null)
-            .show()
+        }
     }
 
     private fun save() {
@@ -1064,7 +1183,7 @@ class EditPdfActivity : Activity() {
                 false
             }
             ui.post {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not make the PDF", "Не получилось создать PDF"))
                 } else {
@@ -1188,7 +1307,7 @@ class EditPdfActivity : Activity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not save", "Не получилось сохранить"))
                 } else {
@@ -1197,19 +1316,6 @@ class EditPdfActivity : Activity() {
                 }
             }
         }.start()
-    }
-
-    override fun onBackPressed() {
-        if (undoStack.isEmpty()) {
-            super.onBackPressed()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle(tr("Leave without saving?", "Выйти без сохранения?"))
-            .setMessage(tr("Your changes will be lost.", "Изменения будут потеряны."))
-            .setPositiveButton(tr("Leave", "Выйти")) { _, _ -> finish() }
-            .setNegativeButton(tr("Stay", "Остаться"), null)
-            .show()
     }
 
     override fun onDestroy() {
@@ -1228,4 +1334,20 @@ class EditPdfActivity : Activity() {
         } catch (t: Throwable) {
         }
     }
+}
+
+// Big rounded button (InkWave style, follows the theme).
+@Composable
+private fun EpBigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
+    val bg = if (primary) Ink.colors.primary else Ink.colors.surface3
+    val fg = if (primary) Ink.colors.onPrimary else Ink.colors.text
+    Box(
+        modifier
+            .height(44.dp)
+            .scTap(onClick = onClick)
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center
+    ) { InkText(text, size = 15, weight = FontWeight.Bold, color = fg, maxLines = 1) }
 }

@@ -2,5 +2,13 @@
 <resources>
     <style name="Theme.InkWave.Window" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFF4F2FA</item>
+        <item name="android:windowAnimationStyle">@style/InkWindowAnim</item>
+    </style>
+    <!-- Screen to screen motion: a soft slide and fade, like Material 3 Expressive -->
+    <style name="InkWindowAnim" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/ink_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/ink_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/ink_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/ink_close_exit</item>
     </style>
 </resources>
