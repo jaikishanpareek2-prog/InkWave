@@ -947,7 +947,7 @@ class MainActivity : ComponentActivity() {
                     if (o1 > 0) {
                         val a = String.format(Locale.US, "%.1f", o1 / 1048576.0)
                         val b = String.format(Locale.US, "%.1f", n1 / 1048576.0)
-                        Toast.makeText(this, a + " MB → " + b + " MB ✓", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, a + " MB → " + b + " MB", Toast.LENGTH_LONG).show()
                     }
                     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                     val i = Intent(Intent.ACTION_CREATE_DOCUMENT)

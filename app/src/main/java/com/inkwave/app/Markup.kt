@@ -559,7 +559,7 @@ class MarkupActivity : ComponentActivity() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SgBigButton("↶ " + tr("Undo", "Назад"), Modifier.weight(1f).alpha(if (canU) 1f else 0.4f)) { if (canU) mv?.undo() }
                         SgBigButton("↷ " + tr("Redo", "Вперёд"), Modifier.weight(1f).alpha(if (canR) 1f else 0.4f)) { if (canR) mv?.redo() }
-                        SgBigButton(tr("Done ✓", "Готово ✓"), Modifier.weight(1f), primary = true) {
+                        SgBigButton(tr("Done", "Готово"), Modifier.weight(1f), primary = true) {
                             val v = mv
                             if (v != null) MarkKit.result = ArrayList(v.items)
                             setResult(RESULT_OK, Intent())

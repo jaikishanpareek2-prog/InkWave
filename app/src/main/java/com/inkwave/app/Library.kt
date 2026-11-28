@@ -640,7 +640,7 @@ class LibraryActivity : ComponentActivity() {
                         ok = false
                     }
                     runOnUiThread {
-                        toast(if (ok) tr("Saved ✓", "Сохранено ✓") else tr("Could not save", "Не получилось сохранить"))
+                        toast(if (ok) tr("Saved", "Сохранено") else tr("Could not save", "Не получилось сохранить"))
                     }
                 }.start()
             }
@@ -683,7 +683,7 @@ class LibraryActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
-                toast(if (ok) tr("Saved ✓", "Сохранено ✓") else tr("Could not save", "Не получилось сохранить"))
+                toast(if (ok) tr("Saved", "Сохранено") else tr("Could not save", "Не получилось сохранить"))
             }
         }.start()
     }

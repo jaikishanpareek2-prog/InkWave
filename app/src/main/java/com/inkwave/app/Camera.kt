@@ -203,7 +203,7 @@ class CameraActivity : Activity() {
         }
         shutter.setOnClickListener { shoot() }
         row.addView(shutter, LinearLayout.LayoutParams(d(76), d(76)))
-        val dn = pill("✓") { goEdit() }
+        val dn = pill(tr("Done", "Готово")) { goEdit() }
         dn.setTextColor(onAccent)
         val dg = GradientDrawable()
         dg.setColor(accent)
@@ -258,7 +258,7 @@ class CameraActivity : Activity() {
             1 -> tr("Batch: take as many as you like", "Серия: снимай сколько нужно")
             else -> if (n == 0) tr("ID card: front side", "Документ: лицевая сторона") else tr("ID card: back side", "Документ: обратная сторона")
         }
-        doneBtn?.text = if (mode != 0 && n > 0) "✓ " + n else ""
+        doneBtn?.text = if (mode != 0 && n > 0) tr("Done ", "Готово ") + n else ""
         doneBtn?.visibility = if (mode != 0 && n > 0) View.VISIBLE else View.INVISIBLE
         flashBtn?.visibility = if (hasFlash) View.VISIBLE else View.INVISIBLE
         flashBtn?.text = if (flashOn) "⚡ ON" else "⚡"
@@ -315,7 +315,7 @@ class CameraActivity : Activity() {
     private fun showProblem() {
         if (problemShown || isFinishing) return
         problemShown = true
-        AlertDialog.Builder(this)
+        val pb = InkDlg.builder(this)
             .setMessage(tr("The camera is not ready. You can use your phone camera app or import photos.", "Камера не готова. Можно использовать камеру телефона или выбрать фото."))
             .setPositiveButton(tr("Phone camera", "Камера телефона")) { _, _ ->
                 problemShown = false
@@ -327,7 +327,7 @@ class CameraActivity : Activity() {
             }
             .setNegativeButton(tr("Close", "Закрыть")) { _, _ -> finish() }
             .setCancelable(false)
-            .show()
+        InkDlg.show(pb, this)
     }
 
     private fun openCamera() {
