@@ -58,6 +58,19 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -442,6 +455,7 @@ class EditPdfActivity : ComponentActivity() {
     private var leaveAsk by mutableStateOf(false)
     private var imgDlg by mutableStateOf<Pair<EPage, EItem>?>(null)
     private var pagesDlg by mutableStateOf<Int?>(null)
+    private var textDlg by mutableStateOf<TextDlgData?>(null)
     private var outFile: File? = null
 
     private fun d(v: Int): Int = (v * dens).toInt()
@@ -595,6 +609,8 @@ class EditPdfActivity : ComponentActivity() {
     @Composable
     private fun EditDialogs() {
         val c = Ink.colors
+        val td = textDlg
+        if (td != null) TextDialog(td)
         val bm = busyMsg
         if (bm != null) {
             ScDialog(onDismiss = {}, cancelable = false) {
@@ -908,97 +924,82 @@ class EditPdfActivity : ComponentActivity() {
             st = TS(14f, false, false, Color.BLACK, 0, 0)
             startText = ""
         }
-        val et = EditText(this)
-        et.setText(startText)
-        et.setSelection(et.text.length)
-        et.hint = tr("Type your text", "Напиши текст")
-        et.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        et.maxLines = 5
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(d(20), d(8), d(20), 0)
-        box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val sizeTv = TextView(this)
-        sizeTv.setTextColor(palette.text)
-        sizeTv.gravity = Gravity.CENTER
-        sizeTv.minWidth = d(36)
-        sizeTv.text = st.size.toInt().toString()
-        val row1 = LinearLayout(this)
-        row1.orientation = LinearLayout.HORIZONTAL
-        row1.gravity = Gravity.CENTER_VERTICAL
-        val l1 = LinearLayout.LayoutParams(WRAP, d(40))
-        l1.rightMargin = d(8)
-        l1.topMargin = d(10)
-        row1.addView(chipView("B", st.bold) { t -> st.bold = !st.bold; setChipOn(t, st.bold) }, l1)
-        row1.addView(chipView("I", st.italic) { t -> st.italic = !st.italic; setChipOn(t, st.italic) }, l1)
-        val fontNames = arrayOf("Sans", "Serif", "Mono")
-        row1.addView(chipView(fontNames[st.font], false) { t -> st.font = (st.font + 1) % 3; t.text = fontNames[st.font] }, l1)
-        row1.addView(chipView("A−", false) { st.size = max(4f, st.size - 1f); sizeTv.text = st.size.toInt().toString() }, l1)
-        row1.addView(sizeTv, LinearLayout.LayoutParams(WRAP, d(40)))
-        row1.addView(chipView("A+", false) { st.size = min(120f, st.size + 1f); sizeTv.text = st.size.toInt().toString() }, l1)
-        val hs1 = HorizontalScrollView(this)
-        hs1.isHorizontalScrollBarEnabled = false
-        hs1.addView(row1)
-        box.addView(hs1, LinearLayout.LayoutParams(MATCH, WRAP))
-
         val cols = intArrayOf(defColor, Color.rgb(20, 20, 20), Color.rgb(220, 40, 40), Color.rgb(30, 90, 220), Color.rgb(30, 150, 80), Color.rgb(255, 140, 0), Color.rgb(150, 60, 200), Color.rgb(120, 120, 120), Color.WHITE)
-        val row2 = LinearLayout(this)
-        row2.orientation = LinearLayout.HORIZONTAL
-        row2.gravity = Gravity.CENTER_VERTICAL
-        val sws = ArrayList<View>()
-        for (i in cols.indices) {
-            val sw = swatch(cols[i], cols[i] == st.color)
-            sws.add(sw)
-            val sl = LinearLayout.LayoutParams(d(34), d(34))
-            sl.rightMargin = d(8)
-            sw.setOnClickListener {
-                st.color = cols[i]
-                for (k in sws.indices) sws[k].background = swatch(cols[k], cols[k] == st.color).background
-            }
-            row2.addView(sw, sl)
-        }
-        val hs2 = HorizontalScrollView(this)
-        hs2.isHorizontalScrollBarEnabled = false
-        hs2.addView(row2)
-        val l2 = LinearLayout.LayoutParams(MATCH, WRAP)
-        l2.topMargin = d(12)
-        box.addView(hs2, l2)
-
-        val row3 = LinearLayout(this)
-        row3.orientation = LinearLayout.HORIZONTAL
-        val an = arrayOf(tr("Left", "Влево"), tr("Center", "Центр"), tr("Right", "Вправо"))
-        val achips = ArrayList<TextView>()
-        for (i in 0 until 3) {
-            val c = chipView(an[i], st.align == i) { _ ->
-                st.align = i
-                for (k in achips.indices) setChipOn(achips[k], k == i)
-            }
-            achips.add(c)
-            val al = LinearLayout.LayoutParams(WRAP, d(40))
-            al.rightMargin = d(8)
-            row3.addView(c, al)
-        }
-        val l3 = LinearLayout.LayoutParams(MATCH, WRAP)
-        l3.topMargin = d(12)
-        box.addView(row3, l3)
-
         val title = if (existing == null && blk == null) tr("New text", "Новый текст") else tr("Change text", "Изменить текст")
-        val b = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(box)
-            .setPositiveButton("OK") { _, _ ->
-                applyText(pg, existing, bi, blk, nx, ny, et.text.toString(), st, defColor)
-            }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-        if (existing != null || blk != null) {
-            b.setNeutralButton(tr("Remove text", "Убрать текст")) { _, _ ->
-                removeText(pg, existing, bi, blk)
+        textDlg = TextDlgData(pg, existing, bi, blk, nx, ny, defColor, st, startText, title, existing != null || blk != null, cols)
+    }
+
+    private class TextDlgData(
+        val pg: EPage, val existing: EItem?, val bi: Int, val blk: EBlock?, val nx: Float, val ny: Float,
+        val defColor: Int, val st: TS, val startText: String, val title: String, val canRemove: Boolean, val cols: IntArray
+    )
+
+    @Composable
+    private fun TextDialog(td: TextDlgData) {
+        val c = Ink.colors
+        var text by remember(td) { mutableStateOf(td.startText) }
+        var bold by remember(td) { mutableStateOf(td.st.bold) }
+        var italic by remember(td) { mutableStateOf(td.st.italic) }
+        var font by remember(td) { mutableStateOf(td.st.font) }
+        var fsize by remember(td) { mutableStateOf(td.st.size) }
+        var color by remember(td) { mutableStateOf(td.st.color) }
+        var align by remember(td) { mutableStateOf(td.st.align) }
+        val fontNames = listOf("Sans", "Serif", "Mono")
+        val an = listOf(tr("Left", "Влево"), tr("Center", "Центр"), tr("Right", "Вправо"))
+        ScDialog(
+            title = td.title,
+            onDismiss = { textDlg = null },
+            confirm = {
+                ScTextBtn("OK", {
+                    val st = TS(fsize, bold, italic, color, align, font)
+                    textDlg = null
+                    applyText(td.pg, td.existing, td.bi, td.blk, td.nx, td.ny, text, st, td.defColor)
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { textDlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                EpTextField(text, { text = it }, tr("Type your text", "Напиши текст"))
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ScChip("B", selected = bold, height = 44) { bold = !bold }
+                    ScChip("I", selected = italic, height = 44) { italic = !italic }
+                    ScChip(fontNames[font], height = 44) { font = (font + 1) % 3 }
+                    ScChip("A−", height = 44) { fsize = max(4f, fsize - 1f) }
+                    InkText(fsize.toInt().toString(), Modifier.width(36.dp), size = 15, color = c.text, align = TextAlign.Center)
+                    ScChip("A+", height = 44) { fsize = min(120f, fsize + 1f) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (col in td.cols) {
+                        val on = color == col
+                        Box(
+                            Modifier
+                                .size(36.dp)
+                                .scTap { color = col }
+                                .clip(CircleShape)
+                                .background(androidx.compose.ui.graphics.Color(col))
+                                .border(if (on) 3.dp else 1.dp, if (on) c.primary else c.outline, CircleShape)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 0 until 3) ScChip(an[i], Modifier.weight(1f), selected = align == i, height = 44) { align = i }
+                }
+                if (td.canRemove) {
+                    Spacer(Modifier.height(8.dp))
+                    ScRow(tr("Remove text", "Убрать текст"), danger = true) {
+                        textDlg = null
+                        removeText(td.pg, td.existing, td.bi, td.blk)
+                    }
+                }
             }
         }
-        val dlg = b.create()
-        dlg.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-        dlg.show()
     }
 
     private fun blockItem(pg: EPage, blk: EBlock, bi: Int, txt: String, st: TS, deleted: Boolean): EItem {
@@ -1350,4 +1351,36 @@ private fun EpBigButton(text: String, modifier: Modifier = Modifier, primary: Bo
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) { InkText(text, size = 15, weight = FontWeight.Bold, color = fg, maxLines = 1) }
+}
+
+// Multi line text field for the Edit PDF text dialog (InkWave style).
+@Composable
+private fun EpTextField(value: String, onChange: (String) -> Unit, hint: String) {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        try {
+            fr.requestFocus()
+        } catch (e: Exception) {
+        }
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        maxLines = 5,
+        textStyle = TextStyle(color = Ink.colors.text, fontSize = 16.sp),
+        cursorBrush = SolidColor(Ink.colors.primary),
+        modifier = Modifier.fillMaxWidth().focusRequester(fr),
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.colors.bg)
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+            ) {
+                if (value.isEmpty()) InkText(hint, size = 16, color = Ink.colors.subtle)
+                inner()
+            }
+        }
+    )
 }
