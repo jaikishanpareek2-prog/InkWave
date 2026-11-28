@@ -28,6 +28,51 @@ import java.io.FileOutputStream
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.Color as CColor
 
 class SigPlace(var file: File, var cx: Float, var cy: Float, var w: Float, var rot: Float)
 
@@ -313,6 +358,7 @@ class SigPlaceView(context: Context) : View(context) {
     var cy = 0.78f
     var sw = 0.35f
     var rot = 0f
+    var frame = AQUA
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
     private val dp = resources.displayMetrics.density
@@ -342,7 +388,7 @@ class SigPlaceView(context: Context) : View(context) {
         c.drawBitmap(s, null, r, p)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.5f * dp
-        p.color = AQUA
+        p.color = frame
         c.drawRect(r, p)
         p.style = Paint.Style.FILL
         c.restore()
@@ -362,25 +408,23 @@ class SigPlaceView(context: Context) : View(context) {
     }
 }
 
-class SignPlaceActivity : Activity() {
-    private val dens get() = resources.displayMetrics.density
+// Big rounded button shared by the Sign and Markup screens (InkWave style, follows the theme).
+@Composable
+internal fun SgBigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
+    val bg = if (primary) Ink.colors.primary else Ink.colors.surface3
+    val fg = if (primary) Ink.colors.onPrimary else Ink.colors.text
+    Box(
+        modifier
+            .height(52.dp)
+            .scTap(onClick = onClick)
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) { InkText(text, size = 16, weight = FontWeight.Bold, color = fg, maxLines = 1) }
+}
 
-    private fun d(v: Int): Int = (v * dens).toInt()
-
-    private fun chip(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(Color.WHITE)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        t.gravity = Gravity.CENTER
-        t.setPadding(d(12), 0, d(12), 0)
-        val g = GradientDrawable()
-        g.setColor(Color.rgb(48, 43, 118))
-        g.cornerRadius = d(14).toFloat()
-        t.background = g
-        t.setOnClickListener { f() }
-        return t
-    }
+class SignPlaceActivity : ComponentActivity() {
+    private var placeView: SigPlaceView? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -396,99 +440,106 @@ class SignPlaceActivity : Activity() {
             finish()
             return
         }
-        window.statusBarColor = Color.rgb(42, 27, 110)
-        window.navigationBarColor = INDIGO
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(INDIGO)
-        val top = TextView(this)
-        top.text = tr("Drag the signature to the right place", "Перетащи подпись на нужное место")
-        top.setTextColor(Color.WHITE)
-        top.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        top.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        top.gravity = Gravity.CENTER
-        top.setPadding(d(14), d(20), d(14), d(12))
-        top.setBackgroundColor(Color.rgb(42, 27, 110))
-        root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-        val v = SigPlaceView(this)
-        v.page = pageBmp
-        v.sig = sigBmp
-        root.addView(v, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val ctl = LinearLayout(this)
-        ctl.orientation = LinearLayout.VERTICAL
-        ctl.setPadding(d(14), d(8), d(14), d(12))
-        ctl.setBackgroundColor(Color.rgb(28, 25, 76))
-        val sizeRow = LinearLayout(this)
-        sizeRow.orientation = LinearLayout.HORIZONTAL
-        sizeRow.gravity = Gravity.CENTER_VERTICAL
-        val lb = TextView(this)
-        lb.text = tr("Size", "Размер")
-        lb.setTextColor(Color.WHITE)
-        lb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        sizeRow.addView(lb, LinearLayout.LayoutParams(d(60), WRAP))
-        val sb = SeekBar(this)
-        sb.max = 80
-        sb.progress = 25
-        v.sw = (10 + sb.progress) / 100f
-        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                v.sw = (10 + p) / 100f
-                v.invalidate()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act)) {
+                InkSystemBars()
+                PlaceScreen(pageBmp, sigBmp)
             }
-
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        sizeRow.addView(sb, LinearLayout.LayoutParams(0, WRAP, 1f))
-        ctl.addView(sizeRow, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val rotRow = LinearLayout(this)
-        rotRow.orientation = LinearLayout.HORIZONTAL
-        rotRow.gravity = Gravity.CENTER
-        val rl = LinearLayout.LayoutParams(0, d(40), 1f)
-        rl.setMargins(d(4), d(8), d(4), 0)
-        rotRow.addView(chip("↺ 5°") {
-            v.rot = v.rot - 5f
-            v.invalidate()
-        }, rl)
-        val rl2 = LinearLayout.LayoutParams(0, d(40), 1f)
-        rl2.setMargins(d(4), d(8), d(4), 0)
-        rotRow.addView(chip(tr("Straight", "Ровно")) {
-            v.rot = 0f
-            v.invalidate()
-        }, rl2)
-        val rl3 = LinearLayout.LayoutParams(0, d(40), 1f)
-        rl3.setMargins(d(4), d(8), d(4), 0)
-        rotRow.addView(chip("↻ 5°") {
-            v.rot = v.rot + 5f
-            v.invalidate()
-        }, rl3)
-        ctl.addView(rotRow, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        val btnRow = LinearLayout(this)
-        btnRow.orientation = LinearLayout.HORIZONTAL
-        val c1 = LinearLayout.LayoutParams(0, d(48), 1f)
-        c1.setMargins(d(4), d(12), d(4), 0)
-        btnRow.addView(chip(tr("Cancel", "Отмена")) { finish() }, c1)
-        val c2 = LinearLayout.LayoutParams(0, d(48), 1f)
-        c2.setMargins(d(4), d(12), d(4), 0)
-        val ok = chip(tr("Apply ✓", "Готово ✓")) {
-            val i = intent
-            i.putExtra("cx", v.cx)
-            i.putExtra("cy", v.cy)
-            i.putExtra("w", v.sw)
-            i.putExtra("rot", v.rot)
-            setResult(RESULT_OK, i)
-            finish()
         }
-        val og = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(CORAL, SAFFRON))
-        og.cornerRadius = d(14).toFloat()
-        ok.background = og
-        ok.setTextColor(INDIGO)
-        btnRow.addView(ok, c2)
-        ctl.addView(btnRow, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(ctl, LinearLayout.LayoutParams(MATCH, WRAP))
-        setContentView(root)
+    }
+
+    private fun applyResult() {
+        val v = placeView
+        val i = intent
+        i.putExtra("cx", v?.cx ?: 0.5f)
+        i.putExtra("cy", v?.cy ?: 0.78f)
+        i.putExtra("w", v?.sw ?: 0.35f)
+        i.putExtra("rot", v?.rot ?: 0f)
+        setResult(RESULT_OK, i)
+        finish()
+    }
+
+    @Composable
+    private fun PlaceScreen(pageBmp: Bitmap, sigBmp: Bitmap) {
+        val c = Ink.colors
+        var sizeV by remember { mutableFloatStateOf(35f) }
+        var rotV by remember { mutableFloatStateOf(0f) }
+        val frame = c.primary.toArgb()
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(c.bg)
+                .systemBarsPadding()
+        ) {
+            ScTopBar(tr("Signature", "Подпись")) { finish() }
+            InkText(
+                tr("Drag the signature to the right place", "Перетащи подпись на нужное место"),
+                Modifier.padding(horizontal = 20.dp),
+                size = 14,
+                color = c.subtle
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(14.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(c.surface3)
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        val v = SigPlaceView(ctx)
+                        v.page = pageBmp
+                        v.sig = sigBmp
+                        placeView = v
+                        v
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    update = {
+                        it.sw = sizeV / 100f
+                        it.rot = rotV
+                        it.frame = frame
+                        it.invalidate()
+                    }
+                )
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(c.surface2)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    InkText(tr("Size", "Размер"), Modifier.width(64.dp), size = 14, color = c.text)
+                    Slider(
+                        value = sizeV,
+                        onValueChange = { sizeV = it },
+                        valueRange = 10f..90f,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = c.primary,
+                            activeTrackColor = c.primary,
+                            inactiveTrackColor = c.surface3
+                        )
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChip("↺ 5°", Modifier.weight(1f), height = 44) { rotV -= 5f }
+                    ScChip(tr("Straight", "Ровно"), Modifier.weight(1f), height = 44) { rotV = 0f }
+                    ScChip("↻ 5°", Modifier.weight(1f), height = 44) { rotV += 5f }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SgBigButton(tr("Cancel", "Отмена"), Modifier.weight(1f)) { finish() }
+                    SgBigButton(tr("Apply ✓", "Готово ✓"), Modifier.weight(1f), primary = true) { applyResult() }
+                }
+            }
+        }
     }
 }
