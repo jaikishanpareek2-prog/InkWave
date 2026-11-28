@@ -40,6 +40,34 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -404,7 +432,10 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
 class MainActivity : ComponentActivity() {
     private lateinit var secBox: LinearLayout
     private var tmpPdf: File? = null
-    private var busy: AlertDialog? = null
+    private var busyMsg by mutableStateOf<String?>(null)
+    private var levelDlg by mutableStateOf<Uri?>(null)
+    private var pwDlg by mutableStateOf<Uri?>(null)
+    private var savedDlg by mutableStateOf<Uri?>(null)
     private var query = ""
     private val dens get() = resources.displayMetrics.density
 
@@ -730,12 +761,108 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun askLevel(src: Uri) {
-        val names = arrayOf(tr("Small file", "Маленький файл"), tr("Balanced", "Баланс"), tr("Best quality", "Лучшее качество"))
-        AlertDialog.Builder(this)
-            .setTitle(tr("Compress the PDF", "Сжать PDF"))
-            .setItems(names) { _, w -> runCompress(src, w) }
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .show()
+        levelDlg = src
+    }
+
+    // Dialogs for this screen (compress level, password, busy, saved) in InkWave style.
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        val act = this
+        val cv = ComposeView(this)
+        cv.setContent { InkWaveTheme(ThemeStore.load(act)) { MainDialogs() } }
+        addContentView(cv, ViewGroup.LayoutParams(1, 1))
+    }
+
+    @Composable
+    private fun MainDialogs() {
+        val c = Ink.colors
+        val bm = busyMsg
+        if (bm != null) {
+            ScDialog(onDismiss = {}, cancelable = false) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = c.primary, strokeWidth = 3.dp)
+                    Spacer(Modifier.width(16.dp))
+                    InkText(bm, size = 16, color = c.text)
+                }
+            }
+        }
+        val lv = levelDlg
+        if (lv != null) {
+            val names = listOf(tr("Small file", "Маленький файл"), tr("Balanced", "Баланс"), tr("Best quality", "Лучшее качество"))
+            ScDialog(
+                title = tr("Compress the PDF", "Сжать PDF"),
+                onDismiss = { levelDlg = null },
+                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { levelDlg = null }) }
+            ) {
+                Column {
+                    for (i in names.indices) ScRow(names[i]) {
+                        levelDlg = null
+                        runCompress(lv, i)
+                    }
+                }
+            }
+        }
+        val pw = pwDlg
+        if (pw != null) PasswordDialog(pw)
+        val sv = savedDlg
+        if (sv != null) {
+            ScDialog(
+                onDismiss = { savedDlg = null },
+                confirm = {
+                    ScTextBtn(tr("Open", "Открыть"), {
+                        savedDlg = null
+                        try {
+                            val v = Intent(Intent.ACTION_VIEW)
+                            v.setDataAndType(sv, "application/pdf")
+                            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(v)
+                        } catch (e: Exception) {
+                            Toast.makeText(this, tr("No PDF viewer found", "Нет приложения для PDF"), Toast.LENGTH_LONG).show()
+                        }
+                    })
+                },
+                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { savedDlg = null }) }
+            ) { InkText(tr("Your PDF is saved", "PDF сохранён"), size = 16, color = c.text) }
+        }
+    }
+
+    @Composable
+    private fun PasswordDialog(src: Uri) {
+        val c = Ink.colors
+        val protect = pwTool == 9
+        var p1 by remember(src) { mutableStateOf("") }
+        var p2 by remember(src) { mutableStateOf("") }
+        var err by remember(src) { mutableStateOf<String?>(null) }
+        ScDialog(
+            title = if (protect) tr("Protect with a password", "Защитить паролем") else tr("Unlock the PDF", "Разблокировать PDF"),
+            onDismiss = { pwDlg = null },
+            confirm = {
+                ScTextBtn(tr("Continue", "Продолжить"), {
+                    if (p1.isEmpty()) {
+                        err = tr("Please type a password", "Введи пароль")
+                    } else if (protect && p1 != p2) {
+                        err = tr("The two passwords are different", "Пароли не совпадают")
+                    } else {
+                        pwDlg = null
+                        runPassword(src, p1, protect)
+                    }
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { pwDlg = null }) }
+        ) {
+            Column {
+                MnField(p1, { p1 = it; err = null }, tr("Password", "Пароль"))
+                if (protect) {
+                    Spacer(Modifier.height(10.dp))
+                    MnField(p2, { p2 = it; err = null }, tr("Type it again", "Повтори пароль"))
+                }
+                val e = err
+                if (e != null) {
+                    Spacer(Modifier.height(8.dp))
+                    InkText(e, size = 13, color = c.error)
+                }
+            }
+        }
     }
 
     private fun shrinkImage(doc: PDDocument, xo: PDImageXObject, maxSide: Int, q: Float): PDImageXObject? {
@@ -815,7 +942,7 @@ class MainActivity : ComponentActivity() {
             val o1 = osz
             val n1 = nsz
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (err == 0) {
                     if (o1 > 0) {
                         val a = String.format(Locale.US, "%.1f", o1 / 1048576.0)
@@ -843,38 +970,7 @@ class MainActivity : ComponentActivity() {
     private var pwTool = 0
 
     private fun askPassword(src: Uri) {
-        val protect = pwTool == 9
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.setPadding(d(22), d(8), d(22), 0)
-        val e1 = EditText(this)
-        e1.hint = tr("Password", "Пароль")
-        e1.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        col.addView(e1)
-        val e2 = EditText(this)
-        if (protect) {
-            e2.hint = tr("Type it again", "Повтори пароль")
-            e2.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            col.addView(e2)
-        }
-        val dlg = AlertDialog.Builder(this)
-            .setTitle(if (protect) tr("Protect with a password", "Защитить паролем") else tr("Unlock the PDF", "Разблокировать PDF"))
-            .setView(col)
-            .setPositiveButton(tr("Continue", "Продолжить"), null)
-            .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .create()
-        dlg.show()
-        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val pw = e1.text.toString()
-            if (pw.isEmpty()) {
-                Toast.makeText(this, tr("Please type a password", "Введи пароль"), Toast.LENGTH_SHORT).show()
-            } else if (protect && pw != e2.text.toString()) {
-                Toast.makeText(this, tr("The two passwords are different", "Пароли не совпадают"), Toast.LENGTH_SHORT).show()
-            } else {
-                dlg.dismiss()
-                runPassword(src, pw, protect)
-            }
-        }
+        pwDlg = src
     }
 
     private fun runPassword(src: Uri, pw: String, protect: Boolean) {
@@ -914,7 +1010,7 @@ class MainActivity : ComponentActivity() {
                 err = 1
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (err == 0) {
                     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                     val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -936,9 +1032,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showBusy(msg: String) {
-        busy?.dismiss()
-        busy = AlertDialog.Builder(this).setMessage(msg).setCancelable(false).create()
-        busy?.show()
+        busyMsg = msg
     }
 
     private fun makePdf(uris: List<Uri>) {
@@ -948,7 +1042,7 @@ class MainActivity : ComponentActivity() {
         Thread {
             val ok = buildPdf(uris, out)
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     Toast.makeText(this, tr("Could not make the PDF", "Не получилось создать PDF"), Toast.LENGTH_LONG).show()
                 } else {
@@ -1041,27 +1135,41 @@ class MainActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     Toast.makeText(this, tr("Could not save", "Не получилось сохранить"), Toast.LENGTH_LONG).show()
                 } else {
                     InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
-                    AlertDialog.Builder(this)
-                        .setMessage(tr("Your PDF is saved ✓", "PDF сохранён ✓"))
-                        .setPositiveButton(tr("Open", "Открыть")) { _, _ ->
-                            try {
-                                val v = Intent(Intent.ACTION_VIEW)
-                                v.setDataAndType(u, "application/pdf")
-                                v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                startActivity(v)
-                            } catch (e: Exception) {
-                                Toast.makeText(this, tr("No PDF viewer found", "Нет приложения для PDF"), Toast.LENGTH_LONG).show()
-                            }
-                        }
-                        .setNegativeButton(tr("Close", "Закрыть"), null)
-                        .show()
+                    savedDlg = u
                 }
             }
         }.start()
     }
+}
+
+// Password field for the Main dialogs (InkWave style).
+@Composable
+private fun MnField(value: String, onChange: (String) -> Unit, hint: String) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        textStyle = TextStyle(color = Ink.colors.text, fontSize = 16.sp),
+        cursorBrush = SolidColor(Ink.colors.primary),
+        modifier = Modifier.fillMaxWidth(),
+        decorationBox = { inner ->
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.colors.bg)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                if (value.isEmpty()) InkText(hint, size = 16, color = Ink.colors.subtle)
+                inner()
+            }
+        }
+    )
 }
