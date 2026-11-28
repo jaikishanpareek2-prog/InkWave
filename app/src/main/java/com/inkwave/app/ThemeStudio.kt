@@ -526,7 +526,7 @@ private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: Str
             .inkClick(onClick = onClick)
             .clip(RoundedCornerShape(32.dp))
             .background(t.tile)
-            .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = 0.55f), wave(), variant) }
+            .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = if (hue < 0f) 0.05f else 0.55f), wave(), variant) }
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(15.dp),
         verticalArrangement = Arrangement.SpaceBetween
