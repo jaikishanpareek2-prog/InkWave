@@ -308,17 +308,33 @@ fun inkShapes(s: ShapeStyle): InkShapes = when (s) {
 class InkMotion(val mode: MotionMode, val haptics: Boolean, val bgFx: Boolean) {
     val animated: Boolean get() = mode != MotionMode.OFF
 
+    // Material 3 Expressive springs.
+    // spatial = movement and shape (a little life), fastSpatial = small playful changes, effects = colour and fade (no bounce).
+    fun <T> spatial(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 0.8f, stiffness = 380f)
+        MotionMode.REDUCED -> tween(140)
+        MotionMode.OFF -> snap()
+    }
+
+    fun <T> fastSpatial(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 0.6f, stiffness = 800f)
+        MotionMode.REDUCED -> tween(100)
+        MotionMode.OFF -> snap()
+    }
+
+    fun <T> effects(): FiniteAnimationSpec<T> = when (mode) {
+        MotionMode.FULL -> spring(dampingRatio = 1f, stiffness = 1600f)
+        MotionMode.REDUCED -> tween(100)
+        MotionMode.OFF -> snap()
+    }
+
     fun <T> soft(ms: Int = 320): FiniteAnimationSpec<T> = when (mode) {
-        MotionMode.FULL -> tween(ms)
+        MotionMode.FULL -> spring(dampingRatio = 1f, stiffness = 1000f)
         MotionMode.REDUCED -> tween(ms / 3)
         MotionMode.OFF -> snap()
     }
 
-    fun <T> bouncy(): FiniteAnimationSpec<T> = when (mode) {
-        MotionMode.FULL -> spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
-        MotionMode.REDUCED -> tween(120)
-        MotionMode.OFF -> snap()
-    }
+    fun <T> bouncy(): FiniteAnimationSpec<T> = fastSpatial()
 }
 
 private fun systemAnimationsOff(ctx: Context): Boolean {
