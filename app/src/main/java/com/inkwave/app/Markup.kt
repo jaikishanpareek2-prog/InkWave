@@ -33,6 +33,8 @@ import kotlin.math.sin
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -393,7 +395,7 @@ private fun MkTextField(value: String, onChange: (String) -> Unit, hint: String)
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(Ink.shapes.medium)
                     .background(Ink.colors.bg)
                     .padding(horizontal = 16.dp, vertical = 13.dp)
             ) {
@@ -472,8 +474,8 @@ class MarkupActivity : ComponentActivity() {
         val histNow = hist
         var sizeV by remember { mutableFloatStateOf(6f) }
         val labels = arrayOf(
-            tr("✏ Pen", "✏ Ручка"), tr("Highlight", "Маркер"), tr("T Text", "T Текст"), tr("➜ Arrow", "➜ Стрелка"),
-            tr("▭ Box", "▭ Рамка"), tr("◯ Circle", "◯ Круг"), tr("⌫ Eraser", "⌫ Ластик")
+            tr("Pen", "Ручка"), tr("Highlight", "Маркер"), tr("Text", "Текст"), tr("Arrow", "Стрелка"),
+            tr("Box", "Рамка"), tr("Circle", "Круг"), tr("Eraser", "Ластик")
         )
         val ids = intArrayOf(MarkKit.PEN, MarkKit.HI, MarkKit.TEXT, MarkKit.ARROW, MarkKit.BOX, MarkKit.OVAL, MarkKit.ERASE)
         val canU = histNow >= 0 && mv?.canUndo() == true
@@ -491,7 +493,7 @@ class MarkupActivity : ComponentActivity() {
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(26.dp))
+                        .clip(Ink.shapes.card)
                         .background(c.surface3)
                 ) {
                     AndroidView(
@@ -512,33 +514,34 @@ class MarkupActivity : ComponentActivity() {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                         .background(c.surface2)
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (i in 0 until 4) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 42) { pickTool(ids[i]) }
+                        for (i in 0 until 4) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 48) { pickTool(ids[i]) }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (i in 4 until 7) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 42) { pickTool(ids[i]) }
+                        for (i in 4 until 7) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 48) { pickTool(ids[i]) }
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         for (i in 0 until palette.size) {
                             val on = colorIdx == i
+                            val ring by animateDpAsState(if (on) 4.dp else 1.dp, spring(dampingRatio = 0.6f, stiffness = 800f), label = "swatch")
                             Box(
                                 Modifier
-                                    .size(38.dp)
+                                    .size(44.dp)
                                     .scTap { pickColor(i) }
                                     .clip(CircleShape)
                                     .background(CColor(palette[i]))
-                                    .border(if (on) 3.dp else 1.dp, if (on) c.text else c.outline, CircleShape)
+                                    .border(ring, if (on) c.text else c.outline, CircleShape)
                             )
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        InkText(tr("Size", "Размер"), Modifier.width(64.dp), size = 14, color = c.text)
+                        InkText(tr("Size", "Размер"), Modifier.width(64.dp), size = 15, weight = FontWeight.Bold, color = c.text)
                         Slider(
                             value = sizeV,
                             onValueChange = {

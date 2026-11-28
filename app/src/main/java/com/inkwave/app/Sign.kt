@@ -414,13 +414,13 @@ class SigPlaceView(context: Context) : View(context) {
 // Big rounded button shared by the Sign and Markup screens (InkWave style, follows the theme).
 @Composable
 internal fun SgBigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
-    val bg = if (primary) Ink.colors.primary else Ink.colors.surface3
+    val bg = if (primary) Ink.colors.primary else Ink.colors.secondaryContainer
     val fg = if (primary) Ink.colors.onPrimary else Ink.colors.text
     Box(
         modifier
-            .height(52.dp)
+            .height(56.dp)
             .scTap(onClick = onClick)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(Ink.shapes.button)
             .background(bg),
         contentAlignment = Alignment.Center
     ) { InkText(text, size = 16, weight = FontWeight.Bold, color = fg, maxLines = 1) }
@@ -482,7 +482,7 @@ class SignPlaceActivity : ComponentActivity() {
             InkText(
                 tr("Drag the signature to the right place", "Перетащи подпись на нужное место"),
                 Modifier.padding(horizontal = 20.dp),
-                size = 14,
+                size = 15,
                 color = c.subtle
             )
             Box(
@@ -490,7 +490,7 @@ class SignPlaceActivity : ComponentActivity() {
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(14.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .clip(Ink.shapes.card)
                     .background(c.surface3)
             ) {
                 AndroidView(
@@ -513,12 +513,12 @@ class SignPlaceActivity : ComponentActivity() {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(c.surface2)
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    InkText(tr("Size", "Размер"), Modifier.width(64.dp), size = 14, color = c.text)
+                    InkText(tr("Size", "Размер"), Modifier.width(64.dp), size = 15, weight = FontWeight.Bold, color = c.text)
                     Slider(
                         value = sizeV,
                         onValueChange = { sizeV = it },
@@ -533,9 +533,9 @@ class SignPlaceActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScChip("↺ 5°", Modifier.weight(1f), height = 44) { rotV -= 5f }
-                    ScChip(tr("Straight", "Ровно"), Modifier.weight(1f), height = 44) { rotV = 0f }
-                    ScChip("↻ 5°", Modifier.weight(1f), height = 44) { rotV += 5f }
+                    ScChip("↺ 5°", Modifier.weight(1f), height = 48) { rotV -= 5f }
+                    ScChip(tr("Straight", "Ровно"), Modifier.weight(1f), height = 48) { rotV = 0f }
+                    ScChip("↻ 5°", Modifier.weight(1f), height = 48) { rotV += 5f }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
