@@ -467,8 +467,9 @@ class EditPdfActivity : ComponentActivity() {
     private fun setChipOn(t: TextView, on: Boolean) {
         t.setTextColor(if (on) palette.onPrimary else palette.text)
         val bg = GradientDrawable()
-        bg.setColor(if (on) palette.primary else palette.surface3)
+        bg.setColor(if (on) palette.primary else palette.surface2)
         bg.cornerRadius = d(24).toFloat()
+        bg.setStroke(d(1), if (on) palette.primary else palette.outline)
         t.background = bg
     }
 
