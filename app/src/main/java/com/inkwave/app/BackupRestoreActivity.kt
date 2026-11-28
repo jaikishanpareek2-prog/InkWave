@@ -158,7 +158,7 @@ internal fun BkStatus(working: Boolean, text: String) {
     InkCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (working) {
-                CircularProgressIndicator(Modifier.size(22.dp), color = Ink.colors.primary, strokeWidth = 3.dp)
+                BkWave(Modifier.size(width = 56.dp, height = 20.dp))
                 Spacer(Modifier.size(14.dp))
             }
             InkText(text, size = 15, color = Ink.colors.text)
@@ -168,21 +168,37 @@ internal fun BkStatus(working: Boolean, text: String) {
 
 @Composable
 internal fun BkConfirm(title: String, message: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onNo,
-        containerColor = Ink.colors.surface2,
-        shape = Ink.shapes.card,
-        title = { InkText(title, size = 20, weight = FontWeight.Medium) },
-        text = { InkText(message, size = 14, color = Ink.colors.subtle) },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onYes) {
-                InkText(yes, size = 15, weight = FontWeight.Medium, color = Ink.colors.primary)
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onNo) {
-                InkText(tr("Cancel", "Отмена"), size = 15, color = Ink.colors.subtle)
-            }
+    ScDialog(
+        title = title,
+        onDismiss = onNo,
+        confirm = { ScTextBtn(yes, onYes) },
+        dismiss = { ScTextBtn(tr("Cancel", "Отмена"), onNo) }
+    ) {
+        InkText(message, size = 15, color = Ink.colors.subtle)
+    }
+}
+
+// A wavy progress line (the same one is used in the Tools screens).
+@Composable
+internal fun BkWave(modifier: Modifier = Modifier) {
+    val ph by androidx.compose.runtime.produceState(0f) {
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { t -> value = ((t / 1_000_000L) % 1400L) / 1400f * 6.2831855f }
         }
-    )
+    }
+    val col = Ink.colors.primary
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val p = androidx.compose.ui.graphics.Path()
+        val amp = h * 0.28f
+        val mid = h / 2f
+        p.moveTo(0f, mid + amp * kotlin.math.sin(ph))
+        var x = 0f
+        while (x <= w) {
+            p.lineTo(x, mid + amp * kotlin.math.sin(x / w * 12.566371f + ph))
+            x += 3f
+        }
+        drawPath(p, col, style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.22f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    }
 }

@@ -189,7 +189,8 @@ class ToolActivity : ComponentActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private var notifyQueued = false
     private var tool = 0
-    private var busy: AlertDialog? = null
+    private var busyMsg by mutableStateOf<String?>(null)
+    private var dlg by mutableStateOf<ToolDlg?>(null)
     private var outPdf: File? = null
     private var rev by mutableIntStateOf(0)
     private var undoMsg by mutableStateOf<String?>(null)
@@ -233,6 +234,7 @@ class ToolActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(act)) {
                 InkSystemBars()
                 ToolScreen()
+                ToolDialogs()
             }
         }
         pick()
@@ -284,7 +286,7 @@ class ToolActivity : ComponentActivity() {
                 ScRound(onClick = { finish() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
                 InkText(title(), Modifier.weight(1f).padding(start = 12.dp), size = 20, color = c.text, maxLines = 1)
                 if (pages.isNotEmpty()) {
-                    ScPill(pages.size.toString() + tr(" pages", " стр.") + (if (sel > 0) " · " + sel + " ✓" else ""), hpad = 12, height = 32)
+                    ScPill(pages.size.toString() + tr(" pages", " стр.") + (if (sel > 0) " · " + sel + tr(" selected", " выбрано") else ""), hpad = 12, height = 32)
                 }
             }
             if (isEditor()) EditorBody(rv) else SimpleBody()
@@ -517,7 +519,7 @@ class ToolActivity : ComponentActivity() {
                         .clip(CircleShape)
                         .background(c.primary),
                     contentAlignment = Alignment.Center
-                ) { InkText("✓", size = 13, color = c.onPrimary) }
+                ) { Box(Modifier.size(8.dp).clip(CircleShape).background(c.onPrimary)) }
             }
         }
     }
@@ -547,12 +549,7 @@ class ToolActivity : ComponentActivity() {
             return
         }
         if (tool == 15) {
-            inkBuilder()
-                .setTitle(tr("Delete pages", "Удалить страницы"))
-                .setMessage(tr("Delete " + s.size + " selected page(s)? You can undo this.", "Удалить выбранные страницы: " + s.size + "? Это можно отменить."))
-                .setPositiveButton(tr("Delete", "Удалить")) { _, _ -> doDelete(s) }
-                .setNegativeButton(tr("Cancel", "Отмена"), null)
-                .inkShow()
+            dlg = ToolDlg.Delete(s)
         } else {
             doDelete(s)
         }
@@ -627,7 +624,7 @@ class ToolActivity : ComponentActivity() {
         pages.clear()
         pages.addAll(made)
         refresh()
-        toast(tr("Copied ✓", "Скопировано ✓"))
+        toast(tr("Copied", "Скопировано"))
     }
 
     private fun thumb(pr: PageRef): Bitmap? {
@@ -693,9 +690,7 @@ class ToolActivity : ComponentActivity() {
     }
 
     private fun showBusy(msg: String) {
-        busy?.dismiss()
-        busy = inkBuilder().setMessage(msg).setCancelable(false).create()
-        busy?.show()
+        busyMsg = msg
     }
 
     private fun pick() {
@@ -760,7 +755,7 @@ class ToolActivity : ComponentActivity() {
                 }
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (failed) toast(tr("A PDF could not be opened (it may be locked)", "Не удалось открыть PDF (возможно, он закрыт паролем)"))
                 if (added.isEmpty()) {
                     if (pages.isEmpty()) finish()
@@ -797,44 +792,125 @@ class ToolActivity : ComponentActivity() {
     }
 
     private fun askWatermark() {
-        val et = EditText(this)
-        et.hint = tr("For example: CONFIDENTIAL", "Например: КОПИЯ")
-        et.setSingleLine(true)
-        val box = LinearLayout(this)
-        box.setPadding(d(22), d(8), d(22), 0)
-        box.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
-        inkBuilder()
-            .setTitle(tr("Watermark text", "Текст водяного знака"))
-            .setView(box)
-            .setPositiveButton(tr("Apply", "Применить")) { _, _ ->
-                val txt = et.text.toString().trim()
-                if (txt.isEmpty()) {
-                    toast(tr("Please type a word", "Напиши слово"))
-                    askWatermark()
-                } else {
-                    runExport(pages.toList(), wmOverlay(txt))
-                }
-            }
-            .setNegativeButton(tr("Cancel", "Отмена")) { _, _ -> finish() }
-            .setCancelable(false)
-            .inkShow()
+        dlg = ToolDlg.Watermark
     }
 
     private fun askNumbers() {
-        val items = arrayOf(
-            tr("1, 2, 3  (bottom center)", "1, 2, 3  (внизу по центру)"),
-            tr("1 / 10  (bottom center)", "1 / 10  (внизу по центру)"),
-            tr("1, 2, 3  (bottom right)", "1, 2, 3  (внизу справа)"),
-            tr("1 / 10  (bottom right)", "1 / 10  (внизу справа)")
-        )
-        var chosen = 0
-        inkBuilder()
-            .setTitle(tr("Page numbers", "Номера страниц"))
-            .setSingleChoiceItems(items, 0) { _, w -> chosen = w }
-            .setPositiveButton(tr("Apply", "Применить")) { _, _ -> runExport(pages.toList(), numOverlay(chosen)) }
-            .setNegativeButton(tr("Cancel", "Отмена")) { _, _ -> finish() }
-            .setCancelable(false)
-            .inkShow()
+        dlg = ToolDlg.Numbers
+    }
+
+    @Composable
+    private fun ToolDialogs() {
+        val c = Ink.colors
+        val b = busyMsg
+        if (b != null) {
+            ScDialog(onDismiss = { }, cancelable = false) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BkWave(Modifier.size(width = 64.dp, height = 20.dp))
+                    Spacer(Modifier.size(14.dp))
+                    InkText(b, size = 15, color = c.text)
+                }
+            }
+        }
+        when (val d = dlg) {
+            null -> {}
+            is ToolDlg.Delete -> ScDialog(
+                title = tr("Delete pages", "Удалить страницы"),
+                onDismiss = { dlg = null },
+                confirm = { ScTextBtn(tr("Delete", "Удалить"), { dlg = null; doDelete(d.s) }) },
+                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+            ) {
+                InkText(tr("Delete " + d.s.size + " selected page(s)? You can undo this.", "Удалить выбранные страницы: " + d.s.size + "? Это можно отменить."), size = 15, color = c.text)
+            }
+            is ToolDlg.Watermark -> {
+                var txt by remember { mutableStateOf("") }
+                ScDialog(
+                    title = tr("Watermark text", "Текст водяного знака"),
+                    onDismiss = { },
+                    cancelable = false,
+                    confirm = {
+                        ScTextBtn(tr("Apply", "Применить"), {
+                            val w = txt.trim()
+                            if (w.isEmpty()) {
+                                toast(tr("Please type a word", "Напиши слово"))
+                            } else {
+                                dlg = null
+                                runExport(pages.toList(), wmOverlay(w))
+                            }
+                        })
+                    },
+                    dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null; finish() }) }
+                ) {
+                    ToolField(txt, { txt = it }, tr("For example: CONFIDENTIAL", "Например: КОПИЯ"))
+                }
+            }
+            is ToolDlg.Numbers -> {
+                var chosen by remember { mutableIntStateOf(0) }
+                val items = listOf(
+                    tr("1, 2, 3  (bottom center)", "1, 2, 3  (внизу по центру)"),
+                    tr("1 / 10  (bottom center)", "1 / 10  (внизу по центру)"),
+                    tr("1, 2, 3  (bottom right)", "1, 2, 3  (внизу справа)"),
+                    tr("1 / 10  (bottom right)", "1 / 10  (внизу справа)")
+                )
+                ScDialog(
+                    title = tr("Page numbers", "Номера страниц"),
+                    onDismiss = { },
+                    cancelable = false,
+                    confirm = { ScTextBtn(tr("Apply", "Применить"), { dlg = null; runExport(pages.toList(), numOverlay(chosen)) }) },
+                    dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null; finish() }) }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (i in items.indices) {
+                            val on = i == chosen
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .inkClick(onClick = { chosen = i })
+                                    .clip(RoundedCornerShape(if (on) 50 else 28))
+                                    .background(if (on) c.primary else c.surface3)
+                                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                            ) {
+                                InkText(items[i], size = 15, weight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium, color = if (on) c.onPrimary else c.text)
+                            }
+                        }
+                    }
+                }
+            }
+            is ToolDlg.Saved -> ScDialog(
+                title = tr("Your PDF is saved", "PDF сохранён"),
+                onDismiss = { dlg = null },
+                confirm = {
+                    ScTextBtn(tr("Open", "Открыть"), {
+                        dlg = null
+                        try {
+                            val v = Intent(Intent.ACTION_VIEW)
+                            v.setDataAndType(d.u, "application/pdf")
+                            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(v)
+                        } catch (e: Exception) {
+                            toast(tr("No PDF viewer found", "Нет приложения для PDF"))
+                        }
+                    })
+                },
+                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+            ) {
+                ScTextBtn(tr("Print", "Печать"), {
+                    dlg = null
+                    try {
+                        InkWavePrinter.printPdf(this@ToolActivity, d.u, "InkWave")
+                    } catch (e: Exception) {
+                        toast(tr("Could not start printing", "Не удалось запустить печать"))
+                    }
+                })
+            }
+            is ToolDlg.Message -> ScDialog(
+                onDismiss = { },
+                cancelable = false,
+                confirm = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null; finish() }) }
+            ) {
+                InkText(d.text, size = 15, color = c.text)
+            }
+        }
     }
 
     private fun wmOverlay(text: String): (Canvas, Int, Int, Float, Float) -> Unit {
@@ -903,7 +979,7 @@ class ToolActivity : ComponentActivity() {
                     ok = false
                 }
                 runOnUiThread {
-                    busy?.dismiss()
+                    busyMsg = null
                     if (!ok) {
                         toast(tr("Could not prepare the page", "Не получилось подготовить страницу"))
                     } else {
@@ -947,7 +1023,7 @@ class ToolActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not prepare the page", "Не получилось подготовить страницу"))
                 } else {
@@ -989,7 +1065,7 @@ class ToolActivity : ComponentActivity() {
             if (overlay == null && (tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 15)) {
                 ok = try {
                     buildPdfKeep(snap, out) { n ->
-                        runOnUiThread { busy?.setMessage(tr("Page ", "Страница ") + n + " / " + snap.size) }
+                        runOnUiThread { busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
                     }
                 } catch (e: Throwable) {
                     false
@@ -997,11 +1073,11 @@ class ToolActivity : ComponentActivity() {
             }
             if (!ok) {
                 ok = buildPdf(snap, overlay, out) { n ->
-                    runOnUiThread { busy?.setMessage(tr("Page ", "Страница ") + n + " / " + snap.size) }
+                    runOnUiThread { busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
                 }
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not make the PDF", "Не получилось создать PDF"))
                 } else {
@@ -1115,32 +1191,12 @@ class ToolActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
-                busy?.dismiss()
+                busyMsg = null
                 if (!ok) {
                     toast(tr("Could not save", "Не получилось сохранить"))
                 } else {
                     InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
-                    inkBuilder()
-                        .setMessage(tr("Your PDF is saved ✓", "PDF сохранён ✓"))
-                        .setPositiveButton(tr("Open", "Открыть")) { _, _ ->
-                            try {
-                                val v = Intent(Intent.ACTION_VIEW)
-                                v.setDataAndType(u, "application/pdf")
-                                v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                startActivity(v)
-                            } catch (e: Exception) {
-                                toast(tr("No PDF viewer found", "Нет приложения для PDF"))
-                            }
-                        }
-                        .setNeutralButton(tr("Print", "Печать")) { _, _ ->
-                            try {
-                                InkWavePrinter.printPdf(this, u, "InkWave")
-                            } catch (e: Exception) {
-                                toast(tr("Could not start printing", "Не удалось запустить печать"))
-                            }
-                        }
-                        .setNegativeButton(tr("Close", "Закрыть"), null)
-                        .inkShow()
+                    dlg = ToolDlg.Saved(u)
                 }
             }
         }.start()
@@ -1164,25 +1220,21 @@ class ToolActivity : ComponentActivity() {
                     }
                     bmp.recycle()
                     val done = n + 1
-                    runOnUiThread { busy?.setMessage(tr("Picture ", "Картинка ") + done + " / " + snap.size) }
+                    runOnUiThread { busyMsg = tr("Picture ", "Картинка ") + done + " / " + snap.size }
                 }
             } catch (e: Exception) {
             }
             runOnUiThread {
-                busy?.dismiss()
-                val msg = if (okCount > 0) tr("Saved " + okCount + " pictures ✓", "Сохранено картинок: " + okCount + " ✓") else tr("Could not save the pictures", "Не получилось сохранить картинки")
-                inkBuilder()
-                    .setMessage(msg)
-                    .setPositiveButton(tr("Close", "Закрыть")) { _, _ -> finish() }
-                    .setCancelable(false)
-                    .inkShow()
+                busyMsg = null
+                val msg = if (okCount > 0) tr("Saved " + okCount + " pictures", "Сохранено картинок: " + okCount) else tr("Could not save the pictures", "Не получилось сохранить картинки")
+                dlg = ToolDlg.Message(msg)
             }
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        busy?.dismiss()
+        busyMsg = null
         exec.shutdown()
         for (dd in docs) {
             try {
@@ -1194,3 +1246,39 @@ class ToolActivity : ComponentActivity() {
     }
 }
 // BATCH_PAGES_SHARE_DONE
+
+private sealed class ToolDlg {
+    class Delete(val s: List<PageRef>) : ToolDlg()
+    class Saved(val u: Uri) : ToolDlg()
+    class Message(val text: String) : ToolDlg()
+    object Watermark : ToolDlg()
+    object Numbers : ToolDlg()
+}
+
+@Composable
+private fun ToolField(value: String, onChange: (String) -> Unit, hint: String) {
+    val c = Ink.colors
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(
+            color = c.text,
+            fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp),
+            fontFamily = InkFonts.family(Ink.cfg.font)
+        ),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(c.surface3)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                if (value.isEmpty()) InkText(hint, size = 16, color = c.subtle, maxLines = 1)
+                inner()
+            }
+        }
+    )
+}
