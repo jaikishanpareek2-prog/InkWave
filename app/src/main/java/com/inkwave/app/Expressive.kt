@@ -75,7 +75,7 @@ fun rememberShapeClock(): State<Float> {
         androidx.compose.runtime.LaunchedEffect(Unit) {
             val t0 = System.nanoTime()
             while (true) {
-                val el = (System.nanoTime() - t0) / 60_000_000_000.0
+                val el = (System.nanoTime() - t0) / 14_000_000_000.0
                 st.value = (el - Math.floor(el)).toFloat()
                 kotlinx.coroutines.delay(40)
             }
@@ -86,7 +86,7 @@ fun rememberShapeClock(): State<Float> {
     return clock.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween<Float>(60000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween<Float>(14000, easing = LinearEasing)),
         label = "inkShapesPhase"
     )
 }
@@ -183,7 +183,7 @@ private fun DrawScope.drawCrisp(cr: Crisp, cx: Float, cy: Float, r: Float, degre
 internal fun DrawScope.drawCrispTile(variant: Int, color: Color, k: Float, phase: Float) {
     val cr = ExCrisp.list[variant % ExCrisp.list.size]
     val deg = if (cr.swing) 12f * sin(2f * PI.toFloat() * phase * 5f) else 360f * phase * (if (variant % 2 == 0) 1f else -1f)
-    drawCrisp(cr, size.width * 0.9f, size.height * 0.88f, min(size.width, size.height) * 0.46f * k, deg, color)
+    drawCrisp(cr, size.width * 0.9f, size.height * 0.88f, min(size.width, size.height) * 0.46f * k * (1f + 0.05f * sin(2f * PI.toFloat() * phase * 7f)), deg, color)
 }
 
 // The same shape, small and upright, behind the icon.

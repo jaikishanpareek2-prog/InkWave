@@ -119,13 +119,13 @@ object SigKit {
         val d = act.resources.displayMetrics.density
         val t = TextView(act)
         t.text = text
-        t.setTextColor(Color.WHITE)
+        t.setTextColor(nativeInkPalette(act).onPrimary)
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         t.gravity = Gravity.CENTER
         t.setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
         val g = GradientDrawable()
-        g.setColor(Color.rgb(48, 43, 118))
-        g.cornerRadius = 14 * d
+        g.setColor(nativeInkPalette(act).primary)
+        g.cornerRadius = 22 * d
         t.background = g
         t.setOnClickListener { f() }
         return t
@@ -140,6 +140,7 @@ object SigKit {
         val hint = TextView(act)
         hint.text = tr("Sign with your finger inside the box.", "Распишись пальцем внутри рамки.")
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        hint.setTextColor(nativeInkPalette(act).subtle)
         hint.setPadding(0, 0, 0, (8 * d).toInt())
         box.addView(hint, LinearLayout.LayoutParams(MATCH, WRAP))
         box.addView(pad, LinearLayout.LayoutParams(MATCH, (190 * d).toInt()))
@@ -157,7 +158,7 @@ object SigKit {
             row.addView(t, lp)
         }
         box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
-        AlertDialog.Builder(act)
+        val nd = InkDlg.builder(act)
             .setTitle(tr("New signature", "Новая подпись"))
             .setView(box)
             .setPositiveButton(tr("Save", "Сохранить")) { _, _ ->
@@ -171,7 +172,7 @@ object SigKit {
                 }
             }
             .setNegativeButton(tr("Cancel", "Отмена"), null)
-            .show()
+        InkDlg.show(nd, act)
     }
 
     fun pick(act: Activity, onPick: (File) -> Unit) {
@@ -207,6 +208,7 @@ object SigKit {
             row.addView(iv, LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f))
             val x = TextView(act)
             x.text = "✕"
+            x.setTextColor(nativeInkPalette(act).text)
             x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             x.gravity = Gravity.CENTER
             x.setOnClickListener {
@@ -221,13 +223,14 @@ object SigKit {
         }
         val sv = ScrollView(act)
         sv.addView(box)
-        val b = AlertDialog.Builder(act)
+        val b = InkDlg.builder(act)
             .setTitle(tr("Choose a signature", "Выбери подпись"))
             .setView(sv)
             .setNegativeButton(tr("Close", "Закрыть"), null)
             .create()
         dlg = b
         b.show()
+        InkDlg.style(b, act)
     }
 }
 
@@ -537,7 +540,7 @@ class SignPlaceActivity : ComponentActivity() {
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SgBigButton(tr("Cancel", "Отмена"), Modifier.weight(1f)) { finish() }
-                    SgBigButton(tr("Apply ✓", "Готово ✓"), Modifier.weight(1f), primary = true) { applyResult() }
+                    SgBigButton(tr("Apply", "Готово"), Modifier.weight(1f), primary = true) { applyResult() }
                 }
             }
         }

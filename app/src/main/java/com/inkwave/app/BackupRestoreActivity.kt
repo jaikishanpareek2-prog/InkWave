@@ -162,11 +162,13 @@ internal fun BkHeader(title: String, onBack: () -> Unit) {
 @Composable
 internal fun BkStatus(working: Boolean, text: String) {
     InkCard(shape = Ink.shapes.hero, color = Ink.colors.secondaryContainer) {
-        if (working) {
-            ExWaveBar(Modifier.fillMaxWidth().height(24.dp))
-            Spacer(Modifier.size(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (working) {
+                BkWave(Modifier.size(width = 56.dp, height = 20.dp))
+                Spacer(Modifier.size(14.dp))
+            }
+            InkText(text, size = 16, weight = FontWeight.Medium, color = Ink.colors.text)
         }
-        InkText(text, size = 16, weight = FontWeight.Medium, color = Ink.colors.text)
     }
 }
 
@@ -179,5 +181,30 @@ internal fun BkConfirm(title: String, message: String, yes: String, onYes: () ->
         dismiss = { ScTextBtn(tr("Cancel", "Отмена"), onNo) }
     ) {
         InkText(message, size = 15, color = Ink.colors.subtle)
+    }
+}
+
+// A wavy progress line (the same one is used in the Tools screens).
+@Composable
+internal fun BkWave(modifier: Modifier = Modifier) {
+    val ph by androidx.compose.runtime.produceState(0f) {
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { t -> value = ((t / 1_000_000L) % 1400L) / 1400f * 6.2831855f }
+        }
+    }
+    val col = Ink.colors.primary
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val p = androidx.compose.ui.graphics.Path()
+        val amp = h * 0.28f
+        val mid = h / 2f
+        p.moveTo(0f, mid + amp * kotlin.math.sin(ph))
+        var x = 0f
+        while (x <= w) {
+            p.lineTo(x, mid + amp * kotlin.math.sin(x / w * 12.566371f + ph))
+            x += 3f
+        }
+        drawPath(p, col, style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.22f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }

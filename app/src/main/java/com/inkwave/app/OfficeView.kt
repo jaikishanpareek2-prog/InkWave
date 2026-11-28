@@ -110,7 +110,7 @@ class OfficeActivity : ComponentActivity() {
                 if (ok) InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
                 Toast.makeText(
                     this,
-                    if (ok) tr("Saved ✓", "Сохранено ✓") else tr("Could not save", "Не получилось сохранить"),
+                    if (ok) tr("Saved", "Сохранено") else tr("Could not save", "Не получилось сохранить"),
                     Toast.LENGTH_LONG
                 ).show()
             }

@@ -281,7 +281,7 @@ class ScanEditActivity : ComponentActivity() {
                 }
             }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-                InkButton(tr("Save scan ✓", "Сохранить скан ✓"), { save() }, Modifier.fillMaxWidth().height(64.dp))
+                InkButton(tr("Save scan", "Сохранить скан"), { save() }, Modifier.fillMaxWidth().height(64.dp))
             }
         }
     }
@@ -324,7 +324,7 @@ class ScanEditActivity : ComponentActivity() {
             ) {
                 ScChip(tr("Cancel", "Отмена"), Modifier.weight(1f), hpad = 6, height = 56) { closeCrop() }
                 ScChip(tr("All", "Всё"), Modifier.weight(1f), hpad = 6, height = 56) { cropAll() }
-                InkButton(tr("Apply ✓", "Готово ✓"), { applyCrop() }, Modifier.weight(1.2f))
+                InkButton(tr("Apply", "Готово"), { applyCrop() }, Modifier.weight(1.2f))
             }
         }
     }
@@ -557,7 +557,7 @@ class ScanEditActivity : ComponentActivity() {
                 })
             }
         ) {
-            InkText(tr("Your scan is saved ✓", "Скан сохранён ✓"), size = 16, color = Ink.colors.text)
+            InkText(tr("Your scan is saved", "Скан сохранён"), size = 16, color = Ink.colors.text)
         }
     }
 
@@ -691,7 +691,7 @@ class ScanEditActivity : ComponentActivity() {
         idx += 1
         updateCounter()
         render(true)
-        toast(tr("Page copied ✓", "Страница скопирована ✓"))
+        toast(tr("Page copied", "Страница скопирована"))
     }
 
     private fun movePage(dir: Int) {
@@ -751,7 +751,7 @@ class ScanEditActivity : ComponentActivity() {
     private fun copyOcr() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("InkWave", ocrText))
-        toast(tr("Copied ✓", "Скопировано ✓"))
+        toast(tr("Copied", "Скопировано"))
     }
 
     private fun shareOcr() {

@@ -323,7 +323,7 @@ fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
         horizontalArrangement = Arrangement.Center
     ) {
         if (selected) {
-            InkText("✓", size = 14, weight = FontWeight.Bold, color = fg)
+            Box(Modifier.size(8.dp).clip(CircleShape).background(fg))
             Spacer(Modifier.width(6.dp))
         }
         InkText(label, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
@@ -705,7 +705,7 @@ fun InkSwitch(checked: Boolean) {
                 .background(if (checked) c.onPrimary else c.subtle),
             contentAlignment = Alignment.Center
         ) {
-            InkText(if (checked) "✓" else "✕", size = 13, weight = FontWeight.Bold, color = if (checked) c.primary else c.bg)
+            if (checked) Box(Modifier.size(10.dp).clip(CircleShape).background(c.primary))
         }
     }
 }

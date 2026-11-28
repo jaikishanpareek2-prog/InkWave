@@ -156,7 +156,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
 @Composable private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) { val c = Ink.colors; InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }) }
 @Composable private fun ChoiceRow(pos: RowPos, icon: IconKind, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) InkText("✓", size = 14, weight = FontWeight.Bold, color = c.onPrimary) } })
+    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(c.onPrimary)) } })
 }
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors

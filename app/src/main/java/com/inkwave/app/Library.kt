@@ -277,7 +277,7 @@ class LibraryActivity : ComponentActivity() {
                             .clip(CircleShape)
                             .background(Ink.colors.primary),
                         contentAlignment = Alignment.Center
-                    ) { InkText("✓", size = 15, weight = FontWeight.Bold, color = Ink.colors.onPrimary) }
+                    ) { Box(Modifier.size(10.dp).clip(CircleShape).background(Ink.colors.onPrimary)) }
                 }
             }
             Column(
@@ -751,7 +751,7 @@ class LibraryActivity : ComponentActivity() {
                         ok = false
                     }
                     runOnUiThread {
-                        toast(if (ok) tr("Saved ✓", "Сохранено ✓") else tr("Could not save", "Не получилось сохранить"))
+                        toast(if (ok) tr("Saved", "Сохранено") else tr("Could not save", "Не получилось сохранить"))
                     }
                 }.start()
             }
@@ -794,7 +794,7 @@ class LibraryActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
-                toast(if (ok) tr("Saved ✓", "Сохранено ✓") else tr("Could not save", "Не получилось сохранить"))
+                toast(if (ok) tr("Saved", "Сохранено") else tr("Could not save", "Не получилось сохранить"))
             }
         }.start()
     }
