@@ -519,15 +519,15 @@ private fun ColorsLive() {
 @Composable
 private fun StudioTile(label: String, value: String, icon: IconKind?, glyph: String, hue: Float, variant: Int, modifier: Modifier, minH: Dp = 100.dp, live: (@Composable (Color) -> Unit)? = null, onClick: () -> Unit) {
     val c = Ink.colors
-    val t = if (hue < 0f) ThemeTint(c.surface3, c.text.copy(alpha = 0.07f), c.text, c.surface2) else themeTint(hue, c.dark)
-    val wave = LocalTileWave.current
+    val t = if (hue < 0f) ThemeTint(c.surface3, c.text.copy(alpha = 0.10f), c.text, c.surface2) else themeTint(hue, c.dark)
+    val phase = LocalShapeClock.current
     Column(
         modifier
             .heightIn(min = minH)
             .inkClick(onClick = onClick)
             .clip(RoundedCornerShape(32.dp))
             .background(t.tile)
-            .drawBehind { drawTileWaves(t.blob, t.blob.copy(alpha = if (hue < 0f) 0.05f else 0.55f), wave(), variant) }
+            .drawBehind { drawCrispTile(variant, t.blob, 1f, phase.value) }
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(15.dp),
         verticalArrangement = Arrangement.SpaceBetween
@@ -668,7 +668,7 @@ fun StudioScreen(
                     StudioTab.SHAPES to styleNames.getOrElse(cfg.shape.ordinal) { "" },
                     StudioTab.MOTION to motionNames.getOrElse(cfg.motion.ordinal) { "" }
                 )
-                TileWaveHost {
+                ShapeClockHost {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Rise(1) {
                             StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 98.dp, live = { _ -> ModeLive(cfg) }) { openTab(StudioTab.MODE) }
