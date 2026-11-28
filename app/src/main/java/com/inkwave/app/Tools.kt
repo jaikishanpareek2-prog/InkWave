@@ -253,7 +253,7 @@ class ToolActivity : ComponentActivity() {
         try {
             val bg = GradientDrawable()
             bg.setColor(palette.surface2)
-            bg.cornerRadius = d(28).toFloat()
+            bg.cornerRadius = d(32).toFloat()
             dlg.window?.setBackgroundDrawable(bg)
             dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(palette.primary)
             dlg.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(palette.primary)
@@ -305,7 +305,7 @@ class ToolActivity : ComponentActivity() {
         ) {
             InkText(tr("Choose a PDF to start.", "Выбери PDF, чтобы начать."), size = 16, color = Ink.colors.text)
             Spacer(Modifier.height(20.dp))
-            InkButton(tr("Choose PDF", "Выбрать PDF"), { pick() }, Modifier.fillMaxWidth().height(50.dp))
+            InkButton(tr("Choose PDF", "Выбрать PDF"), { pick() }, Modifier.fillMaxWidth().height(56.dp))
         }
     }
 
@@ -425,18 +425,18 @@ class ToolActivity : ComponentActivity() {
                     .fillMaxWidth()
                     .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)
                     .scTap { undo() }
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(c.primary)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                InkText(um, size = 14, color = c.onPrimary)
+                InkText(um, size = 15, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.onPrimary)
             }
         }
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(c.surface2)
                 .padding(14.dp)
         ) {
@@ -445,11 +445,11 @@ class ToolActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(names.size) { i ->
-                    ScChip(names[i], Modifier.height(40.dp), tone = c.surface3) { acts[i]() }
+                    ScChip(names[i], Modifier.height(48.dp), tone = c.surface3, height = 48) { acts[i]() }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            InkButton(label, { save() }, Modifier.fillMaxWidth().height(50.dp))
+            InkButton(label, { save() }, Modifier.fillMaxWidth().height(56.dp))
         }
     }
 
@@ -461,7 +461,7 @@ class ToolActivity : ComponentActivity() {
         val lifted = i == dragIdx
         val sel = pr.sel
         val rot = pr.rot
-        val shape = RoundedCornerShape(18.dp)
+        val shape = RoundedCornerShape(22.dp)
         val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
         val ring = if (lifted) c.text else c.primary
         val tint = c.primary.copy(alpha = 0.18f)

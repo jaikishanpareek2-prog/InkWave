@@ -467,18 +467,18 @@ class EditPdfActivity : ComponentActivity() {
     private fun setChipOn(t: TextView, on: Boolean) {
         t.setTextColor(if (on) palette.onPrimary else palette.text)
         val bg = GradientDrawable()
-        bg.setColor(if (on) palette.primary else palette.surface2)
-        bg.cornerRadius = d(12).toFloat()
-        bg.setStroke(d(1), palette.outline)
+        bg.setColor(if (on) palette.primary else palette.surface3)
+        bg.cornerRadius = d(24).toFloat()
         t.background = bg
     }
 
     private fun chipView(text: String, on: Boolean, f: (TextView) -> Unit): TextView {
         val t = TextView(this)
         t.text = text
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        t.setTypeface(t.typeface, Typeface.BOLD)
         t.gravity = Gravity.CENTER
-        t.setPadding(d(14), 0, d(14), 0)
+        t.setPadding(d(16), 0, d(16), 0)
         setChipOn(t, on)
         t.setOnClickListener { f(t) }
         return t
@@ -895,7 +895,7 @@ class EditPdfActivity : ComponentActivity() {
         val g = GradientDrawable()
         g.shape = GradientDrawable.OVAL
         g.setColor(color)
-        g.setStroke(if (on) d(3) else d(1), if (on) palette.primary else palette.outline)
+        g.setStroke(if (on) d(4) else d(1), if (on) palette.primary else palette.outline)
         v.background = g
         return v
     }
@@ -1340,13 +1340,13 @@ class EditPdfActivity : ComponentActivity() {
 // Big rounded button (InkWave style, follows the theme).
 @Composable
 private fun EpBigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, onClick: () -> Unit) {
-    val bg = if (primary) Ink.colors.primary else Ink.colors.surface3
+    val bg = if (primary) Ink.colors.primary else Ink.colors.secondaryContainer
     val fg = if (primary) Ink.colors.onPrimary else Ink.colors.text
     Box(
         modifier
-            .height(44.dp)
+            .height(52.dp)
             .scTap(onClick = onClick)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(Ink.shapes.button)
             .background(bg)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
@@ -1374,7 +1374,7 @@ private fun EpTextField(value: String, onChange: (String) -> Unit, hint: String)
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(Ink.shapes.medium)
                     .background(Ink.colors.bg)
                     .padding(horizontal = 16.dp, vertical = 13.dp)
             ) {

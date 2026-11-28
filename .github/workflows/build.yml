@@ -1,7 +1,7 @@
 name: Build InkWave
 on:
   push:
-    branches: [main, feature/cloud-backup-v1, feature/office-on-backup, feature/m3-expressive, feature/m3-merged, feature/m3-batch5, feature/m3-batch6]
+    branches: [main, feature/cloud-backup-v1, feature/office-on-backup, feature/m3-expressive, feature/m3-merged, feature/m3-batch5, feature/m3-batch6, feature/m3-batch7]
   workflow_dispatch:
 permissions:
   contents: write
