@@ -24,12 +24,22 @@ object InkWavePrinter {
         val adapter = object : PrintDocumentAdapter() {
             private var pageCount = PrintDocumentInfo.PAGE_COUNT_UNKNOWN
 
-            private fun countPages(): Int = try {
-                context.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
-                    PdfRenderer(fd).use { it.pageCount }
-                } ?: PrintDocumentInfo.PAGE_COUNT_UNKNOWN
-            } catch (e: Exception) {
-                PrintDocumentInfo.PAGE_COUNT_UNKNOWN
+            private fun countPages(): Int {
+                try {
+                    context.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+                        val n = PdfRenderer(fd).use { it.pageCount }
+                        if (n > 0) return n
+                    }
+                } catch (e: Exception) {
+                }
+                // Second parser (PdfBox) for files the system renderer cannot open.
+                return try {
+                    PDFBoxResourceLoader.init(context.applicationContext)
+                    context.contentResolver.openInputStream(uri)?.use { PdfPageSubset.pageCount(it) }
+                        ?.takeIf { it > 0 } ?: PrintDocumentInfo.PAGE_COUNT_UNKNOWN
+                } catch (e: Exception) {
+                    PrintDocumentInfo.PAGE_COUNT_UNKNOWN
+                }
             }
 
             override fun onLayout(
@@ -62,23 +72,26 @@ object InkWavePrinter {
                     return
                 }
                 try {
-                    val wanted = selectedPages(pages)
-                    if (wanted != null && wanted.isEmpty()) {
-                        callback.onWriteFailed("No valid pages were selected")
-                        return
-                    }
-                    if (wanted == null || PrintPageSelection.isWholeDocument(wanted, pageCount)) {
-                        if (!copyWhole(destination, cancellationSignal)) {
-                            callback.onWriteCancelled()
+                    val plan = planFor(pages)
+                    when (plan) {
+                        is PrintPageSelection.Plan.Fail -> {
+                            callback.onWriteFailed(plan.reason)
                             return
                         }
-                        callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-                    } else {
-                        if (!writeSelected(wanted, destination, cancellationSignal)) {
-                            callback.onWriteCancelled()
-                            return
+                        is PrintPageSelection.Plan.WholeDocument -> {
+                            if (!copyWhole(destination, cancellationSignal)) {
+                                callback.onWriteCancelled()
+                                return
+                            }
+                            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
                         }
-                        callback.onWriteFinished(pages)
+                        is PrintPageSelection.Plan.Subset -> {
+                            if (!writeSelected(plan.pages, destination, cancellationSignal)) {
+                                callback.onWriteCancelled()
+                                return
+                            }
+                            callback.onWriteFinished(pages)
+                        }
                     }
                 } catch (e: Exception) {
                     if (cancellationSignal.isCanceled) callback.onWriteCancelled()
@@ -86,13 +99,13 @@ object InkWavePrinter {
                 }
             }
 
-            /** null means "everything" (all pages requested, or the page count is unknown). */
-            private fun selectedPages(pages: Array<out PageRange>): List<Int>? {
-                if (pageCount <= 0) return null
-                if (pages.any { it == PageRange.ALL_PAGES || (it.start == 0 && it.end >= pageCount - 1) }) return null
+            private fun planFor(pages: Array<out PageRange>): PrintPageSelection.Plan {
+                val allRequested = pages.any { it.start == 0 && it.end == Int.MAX_VALUE }
+                // The page count can be unknown if layout did not run or the first count failed: try once more.
+                if (pageCount <= 0 && !allRequested) pageCount = countPages()
                 val starts = IntArray(pages.size) { pages[it].start }
                 val ends = IntArray(pages.size) { pages[it].end }
-                return PrintPageSelection.resolve(starts, ends, pageCount)
+                return PrintPageSelection.plan(starts, ends, allRequested, pageCount)
             }
 
             private fun copyWhole(destination: ParcelFileDescriptor, signal: CancellationSignal): Boolean {
@@ -118,27 +131,17 @@ object InkWavePrinter {
                 PDFBoxResourceLoader.init(context.applicationContext)
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw java.io.FileNotFoundException("PDF could not be opened")
-                var doc: PDDocument? = null
-                try {
-                    doc = input.use { PDDocument.load(it) }
-                    val keep = wanted.toHashSet()
-                    for (i in doc.numberOfPages - 1 downTo 0) {
-                        if (i !in keep) doc.removePage(i)
-                    }
-                    if (signal.isCanceled) return false
+                if (signal.isCanceled) return false
+                input.use { src ->
                     FileOutputStream(destination.fileDescriptor).use { out ->
-                        doc.save(out)
+                        PdfPageSubset.extract(src, wanted, out)
                         out.flush()
-                    }
-                } finally {
-                    try {
-                        doc?.close()
-                    } catch (e: Exception) {
                     }
                 }
                 return !signal.isCanceled
             }
         }
+
         manager.print(jobName, adapter, null)
     }
 }

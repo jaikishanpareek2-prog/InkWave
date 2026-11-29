@@ -77,6 +77,7 @@ class CameraActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        sysUri = b?.getString("sysUri")?.let { Uri.parse(it) }
         replaceIndex = intent.getIntExtra("replace", -1)
         fromEdit = intent.getBooleanExtra("fromEdit", false)
         mode = intent.getIntExtra("mode", 0)
@@ -578,13 +579,42 @@ class CameraActivity : Activity() {
             cv.put(MediaStore.Images.Media.DISPLAY_NAME, "InkWave_" + System.currentTimeMillis() + ".jpg")
             cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)
+            if (u == null) {
+                toast(tr("Could not open the phone camera", "Не получилось открыть камеру телефона"))
+                return
+            }
             sysUri = u
             val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
             i.putExtra(MediaStore.EXTRA_OUTPUT, u)
-            startActivityForResult(i, 31)
+            // Lets the chosen camera app write the full size photo to this one entry (and nothing else).
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            i.clipData = android.content.ClipData.newRawUri("InkWave photo", u)
+            try {
+                startActivityForResult(i, 31)
+            } catch (e: Exception) {
+                dropPending(u)
+                sysUri = null
+                toast(tr("Could not open the phone camera", "Не получилось открыть камеру телефона"))
+            }
         } catch (e: Exception) {
+            sysUri?.let { dropPending(it) }
+            sysUri = null
             toast(tr("Could not open the phone camera", "Не получилось открыть камеру телефона"))
         }
+    }
+
+    // Removes the empty gallery entry made for a photo that was never taken.
+    private fun dropPending(u: Uri) {
+        try {
+            contentResolver.delete(u, null, null)
+        } catch (e: Exception) {
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // The phone camera app can take long enough for this screen to be recreated.
+        sysUri?.let { outState.putString("sysUri", it.toString()) }
     }
 
     private fun copyUri(u: Uri): File? {
@@ -605,16 +635,16 @@ class CameraActivity : Activity() {
             val u = sysUri
             if (res == RESULT_OK && u != null) {
                 val f = copyUri(u)
-                try {
-                    contentResolver.delete(u, null, null)
-                } catch (e: Exception) {
+                if (f != null) {
+                    // The photo is safe in InkWave's own storage, so the gallery copy can go.
+                    dropPending(u)
+                    onShot(f)
+                } else {
+                    // Could not copy: keep the photo in the gallery rather than lose it.
+                    toast(tr("Could not read the photo. It was kept in your gallery.", "Не удалось прочитать фото. Оно сохранено в галерее."))
                 }
-                if (f != null) onShot(f)
             } else if (u != null) {
-                try {
-                    contentResolver.delete(u, null, null)
-                } catch (e: Exception) {
-                }
+                dropPending(u)
             }
             sysUri = null
         } else if (req == 32) {

@@ -29,4 +29,25 @@ object PrintPageSelection {
     /** True when the selection is simply every page in order, so the original file can be copied as it is. */
     fun isWholeDocument(selected: List<Int>, pageCount: Int): Boolean =
         pageCount > 0 && selected.size == pageCount && selected.indices.all { selected[it] == it }
+
+    /** What the printer must write. */
+    sealed class Plan {
+        object WholeDocument : Plan()
+        class Subset(val pages: List<Int>) : Plan()
+        class Fail(val reason: String) : Plan()
+    }
+
+    /**
+     * Decides what to write. A request is never silently turned into "print everything": the whole document is
+     * written only when the system explicitly asked for all pages (or the chosen pages are all of them).
+     * [allRequested] is true when a requested range is the system's "all pages" range.
+     */
+    fun plan(starts: IntArray, ends: IntArray, allRequested: Boolean, pageCount: Int): Plan {
+        if (allRequested) return Plan.WholeDocument
+        if (pageCount <= 0) return Plan.Fail("The page count of this PDF is unknown, so the selected pages cannot be printed.")
+        val pages = resolve(starts, ends, pageCount)
+        if (pages.isEmpty()) return Plan.Fail("No valid pages were selected.")
+        if (isWholeDocument(pages, pageCount)) return Plan.WholeDocument
+        return Plan.Subset(pages)
+    }
 }
