@@ -32,6 +32,16 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Manual Google Drive backup in the InkWave style. Uses only InkWave's private appDataFolder. */
+// Short, readable messages. Raw exception text can hold technical or account details, so it is not shown.
+internal fun friendlyDriveError(e: Throwable, authorization: Boolean): String = when {
+    e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.io.IOException ->
+        tr("Network problem. Check your connection and try again.", "Проблема с сетью. Проверьте соединение и попробуйте снова.")
+    authorization ->
+        tr("Google Drive access was not completed. Please try again.", "Доступ к Google Диску не завершён. Попробуйте снова.")
+    else ->
+        tr("Google Drive could not finish this. Please try again.", "Google Диск не смог завершить операцию. Попробуйте снова.")
+}
+
 class DriveBackupActivity : ComponentActivity() {
     private enum class Action { BACKUP, RESTORE, ENABLE_AUTO }
     private var pendingAction: Action? = null
@@ -52,7 +62,7 @@ class DriveBackupActivity : ComponentActivity() {
             pendingAction = null
             perform(action, token)
         } catch (e: Exception) {
-            showStatus(tr("Drive authorization failed: ", "Ошибка доступа к Диску: ") + (e.message ?: ""))
+            showStatus(friendlyDriveError(e, true))
         }
     }
 
@@ -186,7 +196,7 @@ class DriveBackupActivity : ComponentActivity() {
             }
             .addOnFailureListener { e ->
                 pendingAction = null
-                showStatus(tr("Drive authorization failed: ", "Ошибка доступа к Диску: ") + (e.message ?: ""))
+                showStatus(friendlyDriveError(e, true))
             }
     }
 
@@ -228,8 +238,8 @@ class DriveBackupActivity : ComponentActivity() {
                     Action.ENABLE_AUTO -> Unit
                 }
             } catch (e: Exception) {
-                InkNotify.event(this, "errors", tr("Drive problem", "Проблема с Диском"), e.message ?: e.javaClass.simpleName)
-                runOnUiThread { showStatus(tr("Drive operation failed: ", "Ошибка Google Диска: ") + (e.message ?: e.javaClass.simpleName)) }
+                InkNotify.event(this, "errors", tr("Drive problem", "Проблема с Диском"), friendlyDriveError(e, false))
+                runOnUiThread { showStatus(friendlyDriveError(e, false)) }
             }
         }.start()
     }

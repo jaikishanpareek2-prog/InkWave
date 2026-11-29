@@ -711,7 +711,7 @@ fun StudioScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(c.surface2)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),

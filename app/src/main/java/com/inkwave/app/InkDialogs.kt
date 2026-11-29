@@ -7,7 +7,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 
 // Pop-ups that are still built from Android Views get the InkWave look here:
-// colours that follow the theme and 28 dp rounded corners.
+// colours that follow the theme and 32 dp rounded corners.
 object InkDlg {
     fun builder(act: Activity): AlertDialog.Builder {
         val c = nativeInkPalette(act).surface2
@@ -28,7 +28,7 @@ object InkDlg {
             val p = nativeInkPalette(act)
             val bg = GradientDrawable()
             bg.setColor(p.surface2)
-            bg.cornerRadius = 28f * act.resources.displayMetrics.density
+            bg.cornerRadius = 32f * act.resources.displayMetrics.density
             dlg.window?.setBackgroundDrawable(bg)
             dlg.getButton(DialogInterface.BUTTON_POSITIVE)?.setTextColor(p.primary)
             dlg.getButton(DialogInterface.BUTTON_NEGATIVE)?.setTextColor(p.primary)
