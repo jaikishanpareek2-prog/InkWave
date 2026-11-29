@@ -96,19 +96,26 @@ object AppLockPrefs {
     // Wrong PIN protection: after 5 wrong tries wait 30 seconds, after 7 two minutes, after 9 ten minutes.
     fun lockedMs(c: Context): Long {
         val until = prefs(c).getLong("until", 0L)
-        return (until - System.currentTimeMillis()).coerceAtLeast(0L)
+        // Never longer than the longest real wait, even if the phone clock was moved back.
+        return (until - System.currentTimeMillis()).coerceIn(0L, MAX_WAIT_MS)
     }
 
     fun registerFail(c: Context) {
         val f = prefs(c).getInt("fails", 0) + 1
-        val wait = when {
-            f >= 9 -> 600000L
-            f >= 7 -> 120000L
-            f >= 5 -> 30000L
-            else -> 0L
-        }
+        val wait = waitMsForFails(f)
         val until = if (wait > 0L) System.currentTimeMillis() + wait else 0L
-        prefs(c).edit().putInt("fails", f).putLong("until", until).apply()
+        // commit(): the failed try must be saved even if the app is killed right after.
+        prefs(c).edit().putInt("fails", f).putLong("until", until).commit()
+    }
+
+    const val MAX_WAIT_MS = 600000L
+
+    /** Wait after the given number of wrong tries in a row. */
+    fun waitMsForFails(fails: Int): Long = when {
+        fails >= 9 -> 600000L
+        fails >= 7 -> 120000L
+        fails >= 5 -> 30000L
+        else -> 0L
     }
 
     fun clearFails(c: Context) { prefs(c).edit().remove("fails").remove("until").apply() }
@@ -147,6 +154,12 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     fun unlockSession() { sessionUnlocked = true; launchingLock = false }
 
     override fun onActivityResumed(activity: Activity) {
+        // While App Lock is on, hide screens from screenshots and the recent apps preview.
+        try {
+            if (AppLockPrefs.enabled(this)) activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            else activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } catch (_: Exception) {
+        }
         if (activity is AppLockActivity) return
         if (AppLockPrefs.enabled(this) && !sessionUnlocked && !launchingLock) {
             launchingLock = true
