@@ -1,6 +1,6 @@
 # InkWave: Material 3 Expressive conversion, handoff report 4
 
-Date: 2026-11-28. Package com.inkwave.app. Main at 28b25a8 (build 142 green) plus this report.
+Date: 2026-11-28. Package com.inkwave.app. Updated 2026-11-29 at commit eef123a (build 151 and Check 8 green). Single main branch, no feature branches.
 
 ## 1. Goal and rules (Jaikishan)
 - Convert every pixel of InkWave to the new Material 3 Expressive look, keeping InkWave's own identity (cookie shapes, Theme Studio, accent colors, fonts): Google's quality underneath, InkWave's personality on top, a little bolder.
@@ -9,14 +9,12 @@ Date: 2026-11-28. Package com.inkwave.app. Main at 28b25a8 (build 142 green) plu
 - All work now happens on main through short feature branches, fast forwarded to main once the GitHub build is green (no force pushes).
 
 ## 2. Status by screen (17 screens)
-Done (14): Home, Library, Camera, Scan editor, Office viewer, Backup and Restore, Settings hub, App lock settings, PIN lock screen, Notifications, Markup, Sign, EditPdf, Tools.
-Left (3 screens plus helpers):
-1. Main.kt dialogs and 7 native view styling spots.
-2. DriveBackupActivity.kt: uses shared pieces, needs a visual check.
-3. ThemeStudio.kt: Compose already; 8 hard coded shapes do not follow the shape style.
-4. Helpers: InkDialogs.kt (3 raw dialog buttons), Theme.kt (native theme helper).
-Final sweep: raw Material widgets still present in finished files (InkHome, ScanEdit, InkUi, OfficeView, ExpKit). Optional, needs approval: unify ExpressiveUi.kt with ExpKit.kt/ExpMotion.kt.
-About 25 other files are logic only (backup, OCR, filters, Office engine, search, printer, workers) and need no conversion.
+All 17 screens are now in the new look: Home, Library, Camera, Scan editor, Office viewer, Backup and Restore, Drive backup, Settings hub, App lock settings, PIN lock screen, Notifications, Markup, Sign, EditPdf, Tools, Main dialogs, Theme Studio.
+Notes from the final check (from reading the source; not verified on a device):
+- Main.kt still contains an older native View home as a fallback that is never reached while the Compose home (setInkHome) runs.
+- Theme Studio keeps fixed shapes inside its small preview mockups on purpose (they preview a chosen style, not the current one). Its bottom sheet uses 32dp.
+- Drive backup was already built from the shared pieces; error messages are now short and friendly (no raw exception text).
+- Still optional and needing approval: unify ExpressiveUi.kt with ExpKit.kt/ExpMotion.kt; sweep raw Material widgets in finished files.
 
 ## 3. Batches shipped
 - 1 and 2: theme (MaterialExpressiveTheme, MotionScheme.expressive, full color roles, shape mapping), InkUi (press spring 0.95, shape morph, 56dp buttons, 64dp FAB, 48dp chips, bold rows), ExpressiveUi (ExWaveBar, ExTitle, ExToggle, ExSearch, ExFloatingPill), ScUi, Library.
@@ -49,3 +47,13 @@ About 25 other files are logic only (backup, OCR, filters, Office engine, search
 1. Batch 8: Main dialogs and Drive backup.
 2. Batch 9: Theme Studio, InkDialogs, Theme.kt, then the final sweep.
 3. Optional helper set unification, then a last full report.
+
+## 8. Audit work since report 4 (all on main, CI green)
+- push.sh is fast forward only; builds only from main; official releases only from a v* tag on main with a required signing key (release.yml); APK signature verified; build notes show the signing key and certificate SHA-256.
+- Version code = 1000 + CI run number; dev versionName 1.2.0-dev.N.
+- Check workflow (unit tests, debug build, lint) runs on every push and pull request; 3 lint errors fixed.
+- Printer respects page ranges (PrintPageSelection, 10 unit tests); not yet tried on a real printer job.
+- OfficeActivity accepts only content:// links.
+- Gradle wrapper 9.6.0 added; CI uses it with wrapper validation.
+- Still to do: backup and restore audit, OCR concurrency and temp files, App Lock review (screenshots and task preview), dependency review, README, NOTICE, OFL licence text, a full final report.
+- Old branches remain on GitHub (the sandbox cannot delete branches); delete them on GitHub.
