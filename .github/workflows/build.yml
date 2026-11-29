@@ -18,9 +18,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: gradle/actions/wrapper-validation@v4
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 9.6.0
       - name: Prepare signing key
         env:
           KS_B64: ${{ secrets.KS_B64 }}
@@ -43,7 +42,7 @@ jobs:
             echo "Signing secrets incomplete; building with the debug signing key"
           fi
       - name: Build
-        run: gradle :app:assembleRelease --stacktrace
+        run: ./gradlew :app:assembleRelease --stacktrace
       - name: Verify APK signature
         id: sig
         run: |
