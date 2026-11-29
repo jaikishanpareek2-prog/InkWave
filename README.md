@@ -85,3 +85,7 @@ ZIP-файл с манифестом и проверкой SHA-256. В нём в
 InkWave это свободное программное обеспечение по лицензии **GNU General Public License, версия 3** (см. `LICENSE`). Благодарности и лицензии библиотек и шрифтов находятся в `NOTICE.md`, там же дополнительное разрешение для Google Play services и ML Kit.
 
 Copyright (C) 2026 Jaikishan Pareek
+
+## Backups: integrity, not encryption
+
+An InkWave backup is a plain ZIP file. Each file in it has a SHA-256 fingerprint in the manifest. This is an integrity check, not encryption: it finds damaged or changed files before a restore, but anyone who has the ZIP can read the documents inside. Keep backups in a private place. Restore checks the whole archive first and imports nothing if a single file is wrong.

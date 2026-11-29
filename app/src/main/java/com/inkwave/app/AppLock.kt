@@ -76,6 +76,10 @@ object AppLockPrefs {
             .putBoolean("enabled", true)
             .remove("fails")
             .remove("until")
+            .remove("untilE")
+            .remove("waitMs")
+            .remove("boot")
+            .remove("savedE")
             .apply()
     }
 
@@ -94,31 +98,57 @@ object AppLockPrefs {
     fun disable(c: Context) { prefs(c).edit().clear().apply() }
 
     // Wrong PIN protection: after 5 wrong tries wait 30 seconds, after 7 two minutes, after 9 ten minutes.
+    // The wait uses the phone's elapsed time, so changing the clock does nothing. After a restart the wait starts again.
+    private fun bootId(c: Context): Int = try {
+        android.provider.Settings.Global.getInt(c.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+    } catch (_: Exception) {
+        -1
+    }
+
+    private fun readState(p: android.content.SharedPreferences, now: Long, boot: Int): LockoutLogic.State {
+        val fails = p.getInt("fails", 0)
+        if (p.contains("untilE")) {
+            return LockoutLogic.State(fails, p.getLong("untilE", 0L), p.getLong("waitMs", 0L), p.getInt("boot", -1), p.getLong("savedE", 0L))
+        }
+        // Older versions saved a wall clock time. Use it once and move to the new way.
+        val old = p.getLong("until", 0L)
+        if (old > 0L) {
+            val left = (old - System.currentTimeMillis()).coerceIn(0L, MAX_WAIT_MS)
+            return LockoutLogic.State(fails, if (left > 0L) now + left else 0L, left, boot, now)
+        }
+        return LockoutLogic.State(fails, 0L, 0L, boot, now)
+    }
+
+    private fun writeState(p: android.content.SharedPreferences, s: LockoutLogic.State) {
+        // commit(): the state must be saved even if the app is killed right after.
+        p.edit().putInt("fails", s.fails).putLong("untilE", s.untilElapsed).putLong("waitMs", s.waitMs)
+            .putInt("boot", s.boot).putLong("savedE", s.savedElapsed).remove("until").commit()
+    }
+
     fun lockedMs(c: Context): Long {
-        val until = prefs(c).getLong("until", 0L)
-        // Never longer than the longest real wait, even if the phone clock was moved back.
-        return (until - System.currentTimeMillis()).coerceIn(0L, MAX_WAIT_MS)
+        val p = prefs(c)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val boot = bootId(c)
+        val s = readState(p, now, boot)
+        val r = LockoutLogic.check(s, now, boot)
+        if (r.second !== s) writeState(p, r.second)
+        return r.first
     }
 
     fun registerFail(c: Context) {
-        val f = prefs(c).getInt("fails", 0) + 1
-        val wait = waitMsForFails(f)
-        val until = if (wait > 0L) System.currentTimeMillis() + wait else 0L
-        // commit(): the failed try must be saved even if the app is killed right after.
-        prefs(c).edit().putInt("fails", f).putLong("until", until).commit()
+        val p = prefs(c)
+        val f = p.getInt("fails", 0) + 1
+        writeState(p, LockoutLogic.afterFail(f, android.os.SystemClock.elapsedRealtime(), bootId(c)))
     }
 
-    const val MAX_WAIT_MS = 600000L
+    const val MAX_WAIT_MS = LockoutLogic.MAX_WAIT_MS
 
     /** Wait after the given number of wrong tries in a row. */
-    fun waitMsForFails(fails: Int): Long = when {
-        fails >= 9 -> 600000L
-        fails >= 7 -> 120000L
-        fails >= 5 -> 30000L
-        else -> 0L
-    }
+    fun waitMsForFails(fails: Int): Long = LockoutLogic.waitMsForFails(fails)
 
-    fun clearFails(c: Context) { prefs(c).edit().remove("fails").remove("until").apply() }
+    fun clearFails(c: Context) {
+        prefs(c).edit().remove("fails").remove("until").remove("untilE").remove("waitMs").remove("boot").remove("savedE").apply()
+    }
 
     private fun derive(pin: String, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(pin.toCharArray(), salt, 120000, 256)
@@ -134,6 +164,7 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
 
     companion object {
         @Volatile var inForeground = false
+        @Volatile var lockScreenVisible = false
     }
 
     override fun onCreate() {
@@ -153,6 +184,35 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     }
     fun unlockSession() { sessionUnlocked = true; launchingLock = false }
 
+    private val covers = java.util.WeakHashMap<Activity, android.view.View>()
+
+    // While the app is locked an opaque cover sits above the screen, so nothing shows before the lock screen appears.
+    private fun cover(activity: Activity) {
+        if (activity is AppLockActivity || covers.containsKey(activity)) return
+        try {
+            val root = activity.window.decorView as? android.view.ViewGroup ?: return
+            val v = android.view.View(activity)
+            v.setBackgroundColor(nativeInkPalette(activity).bg)
+            v.isClickable = true
+            v.isFocusable = true
+            root.addView(v, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+            covers[activity] = v
+            // Safety: never keep the cover if the lock screen did not appear.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (!sessionUnlocked && !lockScreenVisible) uncover(activity)
+            }, 4000L)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun uncover(activity: Activity) {
+        val v = covers.remove(activity) ?: return
+        try {
+            (v.parent as? android.view.ViewGroup)?.removeView(v)
+        } catch (_: Exception) {
+        }
+    }
+
     override fun onActivityResumed(activity: Activity) {
         // While App Lock is on, hide screens from screenshots and the recent apps preview.
         try {
@@ -161,10 +221,11 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
         } catch (_: Exception) {
         }
         if (activity is AppLockActivity) return
+        if (AppLockPrefs.enabled(this) && !sessionUnlocked) cover(activity) else uncover(activity)
         if (AppLockPrefs.enabled(this) && !sessionUnlocked && !launchingLock) {
             launchingLock = true
             try { activity.startActivity(Intent(activity, AppLockActivity::class.java)) }
-            catch (_: Exception) { launchingLock = false }
+            catch (_: Exception) { launchingLock = false; uncover(activity) }
         }
     }
 
@@ -172,6 +233,7 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
         if (startedActivities == 0) launchingLock = false
         startedActivities++
         inForeground = true
+        if (AppLockPrefs.enabled(this) && !sessionUnlocked) cover(activity)
     }
 
     override fun onActivityStopped(activity: Activity) {
@@ -182,7 +244,7 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     override fun onActivityCreated(activity: Activity, state: Bundle?) {}
     override fun onActivityPaused(activity: Activity) {}
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
-    override fun onActivityDestroyed(activity: Activity) {}
+    override fun onActivityDestroyed(activity: Activity) { covers.remove(activity) }
 }
 
 // ---------- unlock screen ----------
@@ -206,6 +268,16 @@ class AppLockActivity : FragmentActivity() {
                 AlLockScreen(canBio, { unlocked() }, { showBiometric() })
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        InkWaveApplication.lockScreenVisible = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        InkWaveApplication.lockScreenVisible = false
     }
 
     private fun unlocked() {

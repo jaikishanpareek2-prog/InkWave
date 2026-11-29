@@ -74,15 +74,19 @@ object BackupArchive {
         } finally { temp.delete() }
     }
 
-    private fun restoreLocked(context: Context, source: Uri): RestoreResult {
-        // Older local ZIPs used scans/... plus library.txt without a manifest.
-        // Keep them restorable while all newly created local and Drive backups use V1.
-        val firstEntry = openBackupInput(context, source).use { raw ->
-            ZipInputStream(raw).use { zip -> zip.nextEntry?.name }
-        }
+    private fun restoreLocked(context: Context, source: Uri): RestoreResult =
+        restoreFiles({ openBackupInput(context, source) }, context.filesDir, context.cacheDir)
+
+    /**
+     * The restore itself, free of Android parts so it can be tested on a computer.
+     * Older local ZIPs used scans/... plus library.txt without a manifest. They stay restorable
+     * while all newly created local and Drive backups use V1.
+     */
+    internal fun restoreFiles(open: () -> java.io.InputStream, filesDir: File, cacheDir: File): RestoreResult {
+        val firstEntry = open().use { raw -> ZipInputStream(raw).use { zip -> zip.nextEntry?.name } }
         require(firstEntry != null) { "The selected backup is empty." }
-        if (firstEntry != MANIFEST) return restoreLegacy(context, source)
-        val stage = File(context.cacheDir, "inkwave-restore-stage")
+        if (firstEntry != MANIFEST) return restoreLegacy(open, filesDir, cacheDir)
+        val stage = File(cacheDir, "inkwave-restore-stage")
         stage.deleteRecursively()
         check(stage.mkdirs()) { "Cannot prepare restore." }
         try {
@@ -90,10 +94,7 @@ object BackupArchive {
             var seenManifest = false
             var total = 0L
             var count = 0
-            val input = if (source.scheme == "file") {
-                FileInputStream(File(source.path ?: error("Invalid backup file.")))
-            } else context.contentResolver.openInputStream(source)
-            ZipInputStream(input ?: error("Cannot read backup.")).use { zip ->
+            ZipInputStream(open()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     count++
@@ -134,16 +135,16 @@ object BackupArchive {
             }
             require(seenManifest && listed.isEmpty()) { "Backup is incomplete." }
 
-            val scans = File(context.filesDir, "scans")
+            val scans = File(filesDir, "scans")
             val docs = File(stage, "documents")
             var imported = 0
             var skipped = 0
             docs.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
                 val target = File(scans, doc.name)
-                if (target.exists()) skipped++ else { importFolder(context, doc, target); imported++ }
+                if (target.exists()) skipped++ else { importFolder(filesDir, doc, target); imported++ }
             }
             val sigSrc = File(stage, "signatures")
-            val sigDst = File(context.filesDir, "signatures")
+            val sigDst = File(filesDir, "signatures")
             var sigs = 0
             if (sigSrc.isDirectory) {
                 sigSrc.walkTopDown().filter { it.isFile }.forEach { file ->
@@ -160,7 +161,7 @@ object BackupArchive {
                 }
             }
             val library = File(stage, "library/library.txt")
-            if (library.isFile) mergeLibrary(library, File(context.filesDir, "library.txt"))
+            if (library.isFile) mergeLibrary(library, File(filesDir, "library.txt"))
             return RestoreResult(imported, skipped, sigs)
         } finally { stage.deleteRecursively() }
     }
@@ -171,15 +172,15 @@ object BackupArchive {
         } else context.contentResolver.openInputStream(source) ?: error("Cannot read backup.")
 
     /** Safely imports the previous local ZIP format for backwards compatibility. */
-    private fun restoreLegacy(context: Context, source: Uri): RestoreResult {
-        val stage = File(context.cacheDir, "inkwave-restore-legacy")
+    private fun restoreLegacy(open: () -> java.io.InputStream, filesDir: File, cacheDir: File): RestoreResult {
+        val stage = File(cacheDir, "inkwave-restore-legacy")
         stage.deleteRecursively()
         check(stage.mkdirs()) { "Cannot prepare restore." }
         try {
             var count = 0
             var total = 0L
             var sawScanFile = false
-            ZipInputStream(openBackupInput(context, source)).use { zip ->
+            ZipInputStream(open()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     count++
@@ -217,16 +218,16 @@ object BackupArchive {
             }
             val incomingScans = File(stage, "scans")
             require(sawScanFile && incomingScans.isDirectory) { "Not a valid InkWave backup." }
-            val destination = File(context.filesDir, "scans")
+            val destination = File(filesDir, "scans")
             destination.mkdirs()
             var imported = 0
             var skipped = 0
             incomingScans.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
                 val target = File(destination, doc.name)
-                if (target.exists()) skipped++ else { importFolder(context, doc, target); imported++ }
+                if (target.exists()) skipped++ else { importFolder(filesDir, doc, target); imported++ }
             }
             val incomingLibrary = File(stage, "library.txt")
-            if (incomingLibrary.isFile) mergeLibrary(incomingLibrary, File(context.filesDir, "library.txt"))
+            if (incomingLibrary.isFile) mergeLibrary(incomingLibrary, File(filesDir, "library.txt"))
             return RestoreResult(imported, skipped, 0)
         } finally {
             stage.deleteRecursively()
@@ -285,8 +286,8 @@ object BackupArchive {
      * If the phone runs out of space or the app is killed half way, no half copied document is left behind
      * (a half copy would otherwise be skipped as "already exists" on the next restore).
      */
-    private fun importFolder(context: Context, src: File, target: File) {
-        val staging = File(context.filesDir, ".restore-tmp")
+    private fun importFolder(filesDir: File, src: File, target: File) {
+        val staging = File(filesDir, ".restore-tmp")
         val tmp = File(staging, src.name)
         tmp.deleteRecursively()
         try {
@@ -314,7 +315,7 @@ object BackupArchive {
         val tmp = File(dst.parentFile, "library.restore.tmp")
         tmp.writeText(lines.values.joinToString("\n", postfix = if (lines.isEmpty()) "" else "\n"))
         try {
-            android.system.Os.rename(tmp.absolutePath, dst.absolutePath)
+            java.nio.file.Files.move(tmp.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
         } catch (e: Exception) {
             tmp.delete()
             throw IllegalStateException("Cannot safely finish library restore.", e)
