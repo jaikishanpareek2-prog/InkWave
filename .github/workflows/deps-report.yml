@@ -1,0 +1,34 @@
+name: Dependency report (one time)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/deps-request.txt']
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Latest versions on Google Maven and Maven Central
+        run: |
+          g() { echo "== $1"; curl -s "https://dl.google.com/android/maven2/$(echo $1 | tr . /)/maven-metadata.xml" | grep -o "<version>[^<]*" | sed 's/<version>//' | grep -vE "alpha|beta|rc|SNAPSHOT" | tail -4 | tr '\n' ' '; echo; }
+          g androidx.activity/activity-compose
+          g androidx.biometric/biometric
+          g androidx.core/core-ktx
+          g androidx.work/work-runtime-ktx
+          g androidx.graphics/graphics-shapes
+          echo "== play-services-auth"; curl -s https://dl.google.com/android/maven2/com/google/android/gms/play-services-auth/maven-metadata.xml | grep -o "<version>[^<]*" | sed 's/<version>//' | tail -4 | tr '\n' ' '; echo
+          echo "== bcprov-jdk18on"; curl -s https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/maven-metadata.xml | grep -o "<latest>[^<]*\|<release>[^<]*"
+          echo "== bcprov-jdk15to18"; curl -s https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/maven-metadata.xml | grep -o "<latest>[^<]*\|<release>[^<]*"
+          echo "== tesseract4android"; curl -s https://repo1.maven.org/maven2/cz/adaptech/tesseract4android/tesseract4android/maven-metadata.xml | grep -o "<latest>[^<]*\|<release>[^<]*"
+          echo "== pdfbox-android"; curl -s https://repo1.maven.org/maven2/com/tom-roush/pdfbox-android/maven-metadata.xml | grep -o "<latest>[^<]*\|<release>[^<]*"
+      - name: Known vulnerabilities (OSV) for the pinned versions
+        run: |
+          q() { echo "== $1 $2"; curl -s -d "{\"package\":{\"name\":\"$1\",\"ecosystem\":\"Maven\"},\"version\":\"$2\"}" https://api.osv.dev/v1/query | python3 -c "import sys,json; d=json.load(sys.stdin); v=d.get('vulns',[]); print(len(v),'known:'); [print(' ',x['id'],(x.get('summary') or '')[:90],'| aliases:',','.join(x.get('aliases',[])[:2])) for x in v[:25]]"; }
+          q org.bouncycastle:bcprov-jdk15to18 1.72
+          q org.bouncycastle:bcpkix-jdk15to18 1.72
+          q androidx.biometric:biometric 1.1.0
+          q androidx.work:work-runtime-ktx 2.9.0
+          q androidx.core:core-ktx 1.13.1
+          q androidx.activity:activity-compose 1.9.0
+          q com.google.android.gms:play-services-auth 22.0.0
