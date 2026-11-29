@@ -96,31 +96,78 @@ class OfResult(val ok: Boolean, val kind: Int, val error: String)
 // ---------- zip and xml helpers ----------
 
 object OfZip {
+    /** Largest single Word or Excel part we keep (a very large sheet is a few MB; 40 MB is generous). */
     const val MAX_ENTRY = 40L * 1024L * 1024L
+    /** Largest amount of Word or Excel parts we keep in memory at once. */
     const val MAX_TOTAL = 120L * 1024L * 1024L
+    /** Every entry counts, including ignored ones. Real documents have well under a thousand. */
+    const val MAX_ENTRIES = 10000
+    /** Total uncompressed size of all entries, ignored ones included (limits time spent on a zip bomb). */
+    const val MAX_ALL = 400L * 1024L * 1024L
+    /** Compressed data of real documents is never smaller than 1/1000 of the unpacked size. */
+    const val MAX_RATIO = 1000L
+    private const val RATIO_AFTER = 50L * 1024L * 1024L
 
-    fun readAll(ins: InputStream, wanted: (String) -> Boolean): Map<String, ByteArray> {
+    class Limits(
+        val maxEntry: Long = MAX_ENTRY,
+        val maxTotal: Long = MAX_TOTAL,
+        val maxEntries: Int = MAX_ENTRIES,
+        val maxAll: Long = MAX_ALL,
+        val maxRatio: Long = MAX_RATIO,
+        val ratioAfter: Long = RATIO_AFTER
+    )
+
+    private class CountingStream(input: InputStream) : java.io.FilterInputStream(input) {
+        var count = 0L
+        override fun read(): Int { val b = super.read(); if (b >= 0) count++; return b }
+        override fun read(b: ByteArray, off: Int, len: Int): Int { val n = super.read(b, off, len); if (n > 0) count += n; return n }
+    }
+
+    /** True when an entry name could point outside the archive or is ambiguous. */
+    fun badName(name: String): Boolean {
+        if (name.isEmpty() || name.startsWith("/") || name.startsWith("\\")) return true
+        if (name.indexOf('\\') >= 0 || name.indexOf('\u0000') >= 0) return true
+        if (name.length >= 2 && name[1] == ':') return true
+        return name.split('/').any { it == ".." }
+    }
+
+    fun readAll(ins: InputStream, wanted: (String) -> Boolean): Map<String, ByteArray> = readAll(ins, Limits(), wanted)
+
+    fun readAll(ins: InputStream, limits: Limits, wanted: (String) -> Boolean): Map<String, ByteArray> {
         val out = HashMap<String, ByteArray>()
+        val seen = HashSet<String>()
         var total = 0L
-        val zin = ZipInputStream(BufferedInputStream(ins))
+        var all = 0L
+        var entries = 0
+        val counted = CountingStream(BufferedInputStream(ins))
+        val zin = ZipInputStream(counted)
         try {
+            val buf = ByteArray(16384)
             while (true) {
                 val e = zin.nextEntry ?: break
-                if (e.isDirectory) continue
+                entries++
+                if (entries > limits.maxEntries) throw IllegalStateException("toomany")
                 val name = e.name
-                if (!wanted(name)) continue
-                val bo = ByteArrayOutputStream()
-                val buf = ByteArray(16384)
+                if (badName(name)) throw IllegalStateException("badname")
+                if (!seen.add(name)) throw IllegalStateException("duplicate")
+                if (e.isDirectory) continue
+                val keep = wanted(name)
+                val bo = if (keep) ByteArrayOutputStream() else null
                 var size = 0L
                 while (true) {
                     val n = zin.read(buf)
                     if (n <= 0) break
                     size += n
-                    total += n
-                    if (size > MAX_ENTRY || total > MAX_TOTAL) throw IllegalStateException("toobig")
-                    bo.write(buf, 0, n)
+                    all += n
+                    if (all > limits.maxAll) throw IllegalStateException("toobig")
+                    if (all > limits.ratioAfter && all / maxOf(1L, counted.count) > limits.maxRatio) throw IllegalStateException("bomb")
+                    if (keep) {
+                        total += n
+                        if (size > limits.maxEntry || total > limits.maxTotal) throw IllegalStateException("toobig")
+                        bo!!.write(buf, 0, n)
+                    }
                 }
-                out[name] = bo.toByteArray()
+                if (keep) out[name] = bo!!.toByteArray()
             }
         } finally {
             try {
@@ -188,18 +235,10 @@ private fun Element.deep(name: String): Element? {
     return null
 }
 
-private fun domOf(bytes: ByteArray): Element {
-    val head = String(bytes, 0, min(bytes.size, 4096), Charsets.UTF_8)
-    if (head.contains("<!DOCTYPE") || head.contains("<!ENTITY")) throw IllegalStateException("unsafe")
-    val f = DocumentBuilderFactory.newInstance()
-    f.isNamespaceAware = false
-    val d = f.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
-    return d.documentElement
-}
+private fun domOf(bytes: ByteArray): Element = SafeXml.dom(bytes)
 
 private fun pullOf(bytes: ByteArray): XmlPullParser {
-    val head = String(bytes, 0, min(bytes.size, 4096), Charsets.UTF_8)
-    if (head.contains("<!DOCTYPE") || head.contains("<!ENTITY")) throw IllegalStateException("unsafe")
+    SafeXml.validate(bytes)
     val p = Xml.newPullParser()
     p.setInput(ByteArrayInputStream(bytes), null)
     return p
