@@ -127,10 +127,11 @@ object ScanImg {
         oh *= s
         val iw = max(1, ow.toInt())
         val ih = max(1, oh.toInt())
-        val out = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888)
         val dst = floatArrayOf(0f, 0f, iw.toFloat(), 0f, iw.toFloat(), ih.toFloat(), 0f, ih.toFloat())
         val m = Matrix()
-        m.setPolyToPoly(p, 0, dst, 0, 4)
+        // A twisted or flat crop frame cannot be straightened: keep the whole photo instead of a broken picture.
+        if (!m.setPolyToPoly(p, 0, dst, 0, 4)) return limit(src, maxSide)
+        val out = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
         cv.drawColor(Color.WHITE)
         cv.drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))

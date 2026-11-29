@@ -523,7 +523,11 @@ class CameraActivity : Activity() {
                 onShot(f)
             }
         } catch (e: Exception) {
-            shooting = false
+            // Usually a full phone: tell the person instead of doing nothing.
+            runOnUiThread {
+                shooting = false
+                toast(tr("Could not save the photo. Check free storage.", "Не удалось сохранить фото. Проверьте свободное место."))
+            }
         } finally {
             img.close()
         }
