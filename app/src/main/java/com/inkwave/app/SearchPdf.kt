@@ -21,20 +21,7 @@ import kotlin.math.min
 object SearchPdf {
     private class W(val text: String, val l: Int, val t: Int, val r: Int, val b: Int)
 
-    private fun ready(c: Context, lang: String): File {
-        val base = File(c.filesDir, "ocr")
-        val td = File(base, "tessdata")
-        val data = File(td, lang + ".traineddata")
-        if (!data.exists()) {
-            td.mkdirs()
-            val tmp = File(td, lang + ".tmp")
-            c.assets.open("tessdata/" + lang + ".traineddata").use { input ->
-                FileOutputStream(tmp).use { o -> input.copyTo(o) }
-            }
-            tmp.renameTo(data)
-        }
-        return base
-    }
+    private fun ready(c: Context, lang: String): File = OcrData.base(c, lang)
 
     private fun readWords(api: TessBaseAPI, bmp: Bitmap): ArrayList<W> {
         val res = ArrayList<W>()
@@ -56,11 +43,14 @@ object SearchPdf {
         return res
     }
 
-    fun build(c: Context, dir: File, lang: String, out: File, onProg: (Int, Int) -> Unit): Boolean {
+    fun build(c: Context, dir: File, lang: String, out: File, onProg: (Int, Int) -> Unit): Boolean =
+        OcrData.serial { buildLocked(c, dir, lang, out, onProg) }
+
+    private fun buildLocked(c: Context, dir: File, lang: String, out: File, onProg: (Int, Int) -> Unit): Boolean {
         var total = 0
         while (File(dir, "p" + total + ".jpg").exists()) total++
         if (total == 0) return false
-        val base = ready(c, lang)
+        val base = try { ready(c, lang) } catch (e: Throwable) { return false }
         val api = TessBaseAPI()
         val doc = PDDocument()
         try {

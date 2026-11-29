@@ -9,18 +9,11 @@ import java.io.FileOutputStream
 // Reads text with Tesseract (Apache 2.0, Tesseract4Android). lang is "eng" or "rus".
 // block = true reads the page as one block of rows (better for tables).
 object OcrKit {
-    fun readText(c: Context, page: Bitmap, lang: String, block: Boolean = false): String {
-        val base = File(c.filesDir, "ocr")
-        val td = File(base, "tessdata")
-        val data = File(td, lang + ".traineddata")
-        if (!data.exists()) {
-            td.mkdirs()
-            val tmp = File(td, lang + ".tmp")
-            c.assets.open("tessdata/" + lang + ".traineddata").use { input ->
-                FileOutputStream(tmp).use { out -> input.copyTo(out) }
-            }
-            tmp.renameTo(data)
-        }
+    fun readText(c: Context, page: Bitmap, lang: String, block: Boolean = false): String =
+        OcrData.serial { readTextLocked(c, page, lang, block) }
+
+    private fun readTextLocked(c: Context, page: Bitmap, lang: String, block: Boolean): String {
+        val base = OcrData.base(c, lang)
         val api = TessBaseAPI()
         try {
             if (!api.init(base.absolutePath, lang)) return ""

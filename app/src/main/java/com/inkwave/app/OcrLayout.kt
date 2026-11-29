@@ -8,25 +8,20 @@ import java.io.FileOutputStream
 
 // Reads a scanned page and tells where each line of text sits (Tesseract hOCR), for Edit PDF.
 object OcrLayout {
-    private fun ensure(c: Context, base: File, lang: String): Boolean {
-        val td = File(base, "tessdata")
-        val data = File(td, lang + ".traineddata")
-        if (data.exists()) return true
-        return try {
-            td.mkdirs()
-            val tmp = File(td, lang + ".tmp")
-            c.assets.open("tessdata/" + lang + ".traineddata").use { i -> FileOutputStream(tmp).use { o -> i.copyTo(o) } }
-            tmp.renameTo(data)
-        } catch (t: Throwable) {
-            false
-        }
+    private fun ensure(c: Context, lang: String): Boolean = try {
+        OcrData.base(c, lang)
+        true
+    } catch (t: Throwable) {
+        false
     }
 
-    fun hocr(c: Context, page: Bitmap): String {
+    fun hocr(c: Context, page: Bitmap): String = OcrData.serial { hocrLocked(c, page) }
+
+    private fun hocrLocked(c: Context, page: Bitmap): String {
         val base = File(c.filesDir, "ocr")
         val langs = ArrayList<String>()
-        if (ensure(c, base, "eng")) langs.add("eng")
-        if (ensure(c, base, "rus")) langs.add("rus")
+        if (ensure(c, "eng")) langs.add("eng")
+        if (ensure(c, "rus")) langs.add("rus")
         if (langs.isEmpty()) return ""
         val api = TessBaseAPI()
         try {
