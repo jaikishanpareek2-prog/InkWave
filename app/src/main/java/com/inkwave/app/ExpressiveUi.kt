@@ -1,7 +1,9 @@
 package com.inkwave.app
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,11 +13,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,22 +26,34 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+
+// All Material 3 Expressive helpers in one place: ExWaveBar, ExWaveSpinner, ExTitle, ExToggle, ExSearch, ExFloatingPill,
+// ExpToggleGroup, ExpToggleButton and the expEnter entrance. (Merged from ExpressiveUi.kt, ExpKit.kt and ExpMotion.kt.)
 
 // Material 3 Expressive pieces in the InkWave style, shared by the new screens.
 
@@ -185,5 +200,97 @@ fun ExFloatingPill(count: Int, actions: List<Pair<String, () -> Unit>>, onClear:
             ) { InkText(a.first, size = 14, weight = FontWeight.Bold, color = c.onPrimary, maxLines = 1) }
             Spacer(Modifier.width(6.dp))
         }
+    }
+}
+
+// InkWave Material 3 Expressive kit. One set of parts for the whole app, so every screen looks the same.
+// Everything follows the theme (light, dark, OLED, any palette, your font and your motion setting).
+
+// A group of toggle buttons. All buttons have the same height. The chosen one melts into a full pill with a rich colour;
+// the others are rounded rectangles. No tick marks: the shape, the colour and the bold text show the choice.
+@Composable
+fun ExpToggleGroup(options: List<String>, selected: Int, columns: Int = 2, onSelect: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.indices.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { i -> ExpToggleButton(options[i], i == selected, Modifier.weight(1f)) { onSelect(i) } }
+                for (k in row.size until columns) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+fun ExpToggleButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = Ink.colors
+    val m = Ink.motion
+    val radius by animateDpAsState(if (selected) 28.dp else 16.dp, m.bouncy<Dp>(), label = "expRadius")
+    val bg by animateColorAsState(if (selected) c.primary else c.surface3, m.soft<Color>(220), label = "expBg")
+    Box(
+        modifier
+            .height(56.dp)
+            .inkClick(onClick = onClick)
+            .semantics(mergeDescendants = true) { this.selected = selected }
+            .clip(RoundedCornerShape(radius))
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        InkText(
+            label,
+            size = 15,
+            weight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) c.onPrimary else c.text,
+            align = TextAlign.Center,
+            maxLines = 1
+        )
+    }
+}
+
+// Material 3 Expressive entrance: the item fades in, rises and grows a little with a soft spring.
+// index = its place in the list, so items arrive one after another. Follows the Motion setting (Full, Reduced, Off).
+fun Modifier.expEnter(index: Int = 0): Modifier = composed {
+    val m = Ink.motion
+    val prog = remember { Animatable(if (m.animated) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (m.animated && prog.value < 1f) {
+            delay(minOf(index, 12) * 45L)
+            prog.animateTo(1f, m.spatial())
+        }
+    }
+    this.graphicsLayer {
+        val p = prog.value
+        alpha = p.coerceIn(0f, 1f)
+        translationY = (1f - p) * 36.dp.toPx()
+        val s = 0.94f + 0.06f * p
+        scaleX = s
+        scaleY = s
+    }
+}
+
+// A wavy round progress ring (replaces the plain round spinner).
+@Composable
+fun ExWaveSpinner(modifier: Modifier = Modifier) {
+    val c = Ink.colors
+    val t = rememberInfiniteTransition(label = "exspin")
+    val ph by t.animateFloat(0f, (2.0 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "exspinph")
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.12f
+        val r = size.minDimension / 2f - stroke * 1.6f
+        val amp = stroke * 0.7f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val p = Path()
+        var a = 0f
+        val full = (2.0 * PI).toFloat()
+        var first = true
+        while (a <= full + 0.05f) {
+            val rr = r + amp * sin(a * 6f + ph * 2f)
+            val ang = a + ph
+            val x = cx + rr * kotlin.math.cos(ang)
+            val y = cy + rr * sin(ang)
+            if (first) { p.moveTo(x, y); first = false } else p.lineTo(x, y)
+            a += 0.06f
+        }
+        drawPath(p, c.primary, style = Stroke(width = stroke, cap = StrokeCap.Round))
     }
 }

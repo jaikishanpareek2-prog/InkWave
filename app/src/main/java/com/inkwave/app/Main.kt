@@ -780,7 +780,7 @@ class MainActivity : ComponentActivity() {
         if (bm != null) {
             ScDialog(onDismiss = {}, cancelable = false) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = c.primary, strokeWidth = 3.dp)
+                    ExWaveSpinner(Modifier.size(28.dp))
                     Spacer(Modifier.width(16.dp))
                     InkText(bm, size = 16, color = c.text)
                 }
