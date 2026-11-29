@@ -1,8 +1,12 @@
 name: Build InkWave
 on:
   push:
-    branches: [main, feature/cloud-backup-v1, feature/office-on-backup, feature/m3-expressive, feature/m3-merged, feature/m3-batch5, feature/m3-batch6, feature/m3-batch7]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: write
 jobs:
@@ -40,11 +44,22 @@ jobs:
           fi
       - name: Build
         run: gradle :app:assembleRelease --stacktrace
-      - name: Collect APK
+      - name: Verify APK signature
+        id: sig
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk out/inkwave.apk
-      - name: Publish APK as a private release
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$AS" verify --print-certs out/inkwave.apk | tee sig.txt
+          SHA=$(grep -m1 "certificate SHA-256 digest" sig.txt | awk '{print $NF}')
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          if [ -n "$KS_PATH" ]; then echo "key=release key" >> "$GITHUB_OUTPUT"; else echo "key=DEBUG key (not for production)" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish development build
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "b${{ github.run_number }}-${{ github.run_id }}" out/inkwave.apk --title "InkWave build ${{ github.run_number }}" --notes "Automatic build" --target "$GITHUB_SHA" --latest
+        run: |
+          TAG="b${{ github.run_number }}-${{ github.run_id }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG already exists"; exit 1; fi
+          NOTES="Development build from main. Commit ${GITHUB_SHA}. Signed with: ${{ steps.sig.outputs.key }}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}."
+          gh release create "$TAG" out/inkwave.apk --title "InkWave build ${{ github.run_number }}" --notes "$NOTES" --target "$GITHUB_SHA" --latest

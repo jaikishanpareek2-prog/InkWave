@@ -15,8 +15,11 @@ android {
         applicationId = "com.inkwave.app"
         minSdk = 26
         targetSdk = 33
-        versionCode = 2
-        versionName = "1.1"
+        // One monotonic source: the CI run number (always above the old fixed value of 2).
+        val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = if (ciRun != null) 1000 + ciRun else 2
+        versionName = System.getenv("INKWAVE_VERSION_NAME")
+            ?: if (ciRun != null) "1.2.0-dev.$ciRun" else "1.2.0-local"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -35,8 +38,13 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = if (System.getenv("KS_PATH") != null)
-                signingConfigs.getByName("rel") else signingConfigs.getByName("debug")
+            signingConfig = when {
+                System.getenv("KS_PATH") != null -> signingConfigs.getByName("rel")
+                // Official releases set this and must never fall back to the debug key.
+                System.getenv("INKWAVE_REQUIRE_RELEASE_SIGNING") == "true" ->
+                    throw GradleException("Release signing credentials are required but missing.")
+                else -> signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -51,7 +59,7 @@ android {
 
     lint {
         checkReleaseBuilds = false
-        abortOnError = false
+        abortOnError = true
     }
 
     packaging {

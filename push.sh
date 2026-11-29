@@ -1,4 +1,5 @@
 set -e
+# Safe push: never rewrites remote history. Fast-forward only.
 cd "$HOME/inkwave-gradle"
 gh auth status 2>&1 | grep -q workflow || gh auth refresh -h github.com -s workflow
 U=$(gh api user -q .login)
@@ -14,5 +15,16 @@ git add -A
 git commit -qm "${1:-InkWave gradle build}" || true
 git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$U/inkwave.git"
 gh auth setup-git
-git push -u origin main --force
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [ "$BRANCH" != "main" ]; then
+  echo "Refusing to push: current branch is '$BRANCH', not main."
+  exit 1
+fi
+git fetch -q origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "Refusing to push: your main is behind or diverged from GitHub."
+  echo "Run: git pull --rebase origin main   (this script never force-pushes)"
+  exit 1
+fi
+git push -u origin main
 echo "PUSHED. Next: bash ~/inkwave-gradle/get.sh"
