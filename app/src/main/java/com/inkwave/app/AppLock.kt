@@ -177,6 +177,10 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
 class AppLockActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The lock screen must not be dismissible with the back button.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {}
+        })
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -220,8 +224,6 @@ class AppLockActivity : FragmentActivity() {
         prompt.authenticate(info)
     }
 
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {}
 }
 
 @Composable

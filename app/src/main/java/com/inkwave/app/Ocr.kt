@@ -27,7 +27,7 @@ object OcrKit {
             api.setVariable("user_defined_dpi", "300")
             api.setVariable("preserve_interword_spaces", "1")
             api.setVariable("tessedit_char_blacklist", "|~`")
-            api.setPageSegMode(if (block) 6 else 3)
+            api.setPageSegMode(if (block) TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK else TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(page)
             val raw = api.getUTF8Text() ?: ""
             return tidy(raw)
