@@ -42,9 +42,11 @@ class DriveAutoBackupWorker(context: Context, params: WorkerParameters) : Corout
             InkNotify.event(applicationContext, "backup", tr("Backup finished", "Копия готова"), tr("Your daily backup was uploaded to Google Drive.", "Ежедневная копия загружена на Google Диск."))
             Result.success()
         } catch (e: Exception) {
-            recordStatus("failed", e.message ?: e.javaClass.simpleName)
-            if (runAttemptCount == 0) InkNotify.event(applicationContext, "errors", tr("Backup problem", "Проблема с копией"), e.message ?: e.javaClass.simpleName)
-            Result.retry()
+            val friendly = friendlyDriveError(e, false)
+            recordStatus("failed", friendly)
+            if (runAttemptCount == 0) InkNotify.event(applicationContext, "errors", tr("Backup problem", "Проблема с копией"), friendly)
+            // Do not retry forever: after 5 attempts wait for the next daily run.
+            if (runAttemptCount >= 4) Result.failure() else Result.retry()
         } finally {
             archive.delete()
         }

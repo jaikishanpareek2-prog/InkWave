@@ -18,7 +18,14 @@ object BackupArchive {
     private const val MAX_ENTRIES = 20000
     private const val MAX_BYTES = 4294967296L
 
-    fun export(context: Context, destination: Uri) {
+    // Manual, Drive and automatic backups can overlap, so only one export or restore runs at a time.
+    private val lock = Any()
+
+    fun export(context: Context, destination: Uri) = synchronized(lock) { exportLocked(context, destination) }
+
+    fun restore(context: Context, source: Uri): RestoreResult = synchronized(lock) { restoreLocked(context, source) }
+
+    private fun exportLocked(context: Context, destination: Uri) {
         val files = mutableListOf<Pair<File, String>>()
         val root = context.filesDir
         File(root, "scans").takeIf { it.isDirectory }?.walkTopDown()?.filter { it.isFile }?.forEach {
@@ -34,7 +41,7 @@ object BackupArchive {
         files.forEach { (_, path) ->
             require(allowed(path) && seenPaths.add(path)) { "Invalid or duplicate backup path." }
         }
-        val temp = File(context.cacheDir, "inkwave-backup.zip")
+        val temp = File.createTempFile("inkwave-backup", ".zip", context.cacheDir)
         try {
             val manifest = buildString {
                 append("INKWAVE_BACKUP\t1\n")
@@ -54,14 +61,20 @@ object BackupArchive {
             val output = if (destination.scheme == "file") {
                 val target = File(destination.path ?: error("Invalid file destination."))
                 target.parentFile?.mkdirs()
-                FileOutputStream(target)
+                // Write next to the target, then rename, so an interrupted write never leaves a half file under the real name.
+                val part = File(target.path + ".part")
+                try {
+                    FileOutputStream(part).use { out -> FileInputStream(temp).use { it.copyTo(out) } }
+                    check(part.renameTo(target)) { "Cannot write to the selected destination." }
+                } finally { part.delete() }
+                return
             } else context.contentResolver.openOutputStream(destination, "wt")
             output?.use { out -> FileInputStream(temp).use { it.copyTo(out) } }
                 ?: error("Cannot write to the selected destination.")
         } finally { temp.delete() }
     }
 
-    fun restore(context: Context, source: Uri): RestoreResult {
+    private fun restoreLocked(context: Context, source: Uri): RestoreResult {
         // Older local ZIPs used scans/... plus library.txt without a manifest.
         // Keep them restorable while all newly created local and Drive backups use V1.
         val firstEntry = openBackupInput(context, source).use { raw ->
@@ -127,7 +140,7 @@ object BackupArchive {
             var skipped = 0
             docs.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
                 val target = File(scans, doc.name)
-                if (target.exists()) skipped++ else { copyTree(doc, target); imported++ }
+                if (target.exists()) skipped++ else { importFolder(context, doc, target); imported++ }
             }
             val sigSrc = File(stage, "signatures")
             val sigDst = File(context.filesDir, "signatures")
@@ -135,7 +148,15 @@ object BackupArchive {
             if (sigSrc.isDirectory) {
                 sigSrc.walkTopDown().filter { it.isFile }.forEach { file ->
                     val dest = child(sigDst, file.relativeTo(sigSrc).invariantSeparatorsPath)
-                    if (!dest.exists()) { dest.parentFile?.mkdirs(); file.copyTo(dest); sigs++ }
+                    if (!dest.exists()) {
+                        dest.parentFile?.mkdirs()
+                        val part = File(dest.path + ".part")
+                        try {
+                            file.copyTo(part, overwrite = true)
+                            check(part.renameTo(dest)) { "Cannot restore a signature." }
+                        } finally { part.delete() }
+                        sigs++
+                    }
                 }
             }
             val library = File(stage, "library/library.txt")
@@ -202,7 +223,7 @@ object BackupArchive {
             var skipped = 0
             incomingScans.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
                 val target = File(destination, doc.name)
-                if (target.exists()) skipped++ else { copyTree(doc, target); imported++ }
+                if (target.exists()) skipped++ else { importFolder(context, doc, target); imported++ }
             }
             val incomingLibrary = File(stage, "library.txt")
             if (incomingLibrary.isFile) mergeLibrary(incomingLibrary, File(context.filesDir, "library.txt"))
@@ -226,7 +247,7 @@ object BackupArchive {
         return output.toByteArray()
     }
 
-    private fun allowed(path: String): Boolean {
+    internal fun allowed(path: String): Boolean {
         if (!safe(path)) return false
         if (path == "library/library.txt") return true
         if (path.startsWith("signatures/")) return path.removePrefix("signatures/").isNotBlank()
@@ -237,7 +258,7 @@ object BackupArchive {
         return false
     }
 
-    private fun safe(path: String): Boolean = path.isNotBlank() && !path.startsWith("/") &&
+    internal fun safe(path: String): Boolean = path.isNotBlank() && !path.startsWith("/") &&
         !path.contains('\\') && path.split('/').all { it.isNotBlank() && it != "." && it != ".." }
 
     private fun child(root: File, path: String): File {
@@ -258,6 +279,25 @@ object BackupArchive {
     }
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+    /**
+     * Copies a document folder into a private staging folder first and moves it into place in one step.
+     * If the phone runs out of space or the app is killed half way, no half copied document is left behind
+     * (a half copy would otherwise be skipped as "already exists" on the next restore).
+     */
+    private fun importFolder(context: Context, src: File, target: File) {
+        val staging = File(context.filesDir, ".restore-tmp")
+        val tmp = File(staging, src.name)
+        tmp.deleteRecursively()
+        try {
+            copyTree(src, tmp)
+            target.parentFile?.mkdirs()
+            check(tmp.renameTo(target)) { "Cannot finish restoring a document." }
+        } finally {
+            tmp.deleteRecursively()
+            if (staging.isDirectory && staging.list().isNullOrEmpty()) staging.delete()
+        }
+    }
 
     private fun copyTree(src: File, dst: File) {
         check(!dst.exists()) { "Restore conflict." }
