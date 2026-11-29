@@ -75,7 +75,8 @@ class OfficeActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        val uri: Uri? = intent.data
+        // This screen is exported for "open with". Only content:// links are accepted; file:// and other schemes are refused.
+        val uri: Uri? = intent.data?.takeIf { it.scheme == "content" }
         setContent {
             val ctx = LocalContext.current
             val cfg = remember { ThemeStore.load(ctx) }
