@@ -12,8 +12,40 @@ InkWave is a private PDF toolkit and document scanner for Android, written in Ko
 - Backup and restore, and an optional Google Drive backup
 - App lock with biometrics, themes, English and Russian
 
+## Android compatibility
+Android 8.0 (API 26) and newer. Built for arm64-v8a and armeabi-v7a. targetSdk 33, compileSdk 37.1.
+
+## Permissions
+- Camera: scanning.
+- Notifications (Android 13 and newer): optional job notifications, with per category switches in the app.
+- Internet: only used by the optional Google Drive backup. Scanning, OCR and PDF tools work offline.
+InkWave has no analytics or tracking. `android:allowBackup` is off; InkWave has its own backup (below).
+
+## Backup and restore
+A backup is a ZIP file with a manifest and SHA-256 checks. It contains your scanned documents, the library list (folders, favorites) and your saved signatures. It does not contain theme or app settings, notification settings, the App Lock PIN, or OCR language data. Restore checks the archive, stages it first, adds new documents and keeps existing ones. The optional Google Drive backup stores the same ZIP in InkWave's private Drive app folder.
+
+## OCR
+Offline Tesseract OCR with English and Russian language data bundled in the app.
+
 ## Build
-The app is built with Gradle (Android Gradle Plugin 8.5.2, Kotlin 2.0.21, compileSdk 34, minSdk 26) by GitHub Actions: see `.github/workflows/build.yml`. Release signing uses the repository secrets `KS_B64`, `KS_PASS` and `KS_ALIAS`. Without them the workflow builds with the debug signing key. Third party binaries that the build expects are listed in `NOTICE.md`.
+Requirements: JDK 17 and the Android SDK (compileSdk 37.1). The Gradle wrapper (Gradle 9.6.0) is included. Android Gradle Plugin 9.5.0, Kotlin Compose plugin 2.2.21, Compose BOM 2026.11.01 (Material 3 1.5.0).
+
+```
+./gradlew :app:assembleDebug      # debug APK, debug signing key
+./gradlew :app:testDebugUnitTest  # unit tests
+./gradlew :app:lintDebug          # Android lint
+```
+
+## CI and releases
+- Every push to `main` runs `Build InkWave` (release APK, signature verified, published as a development build) and `Check InkWave` (unit tests, debug build, lint).
+- Development builds are signed with the release key when the secrets `KS_B64`, `KS_PASS` and `KS_ALIAS` are set and valid; otherwise with the debug key. The release notes say which key signed the APK, with its certificate SHA-256.
+- Official releases come only from a version tag such as `v1.2.0` on a commit that is on `main` (`Official release` workflow). They fail if the signing secrets are missing or invalid and never use the debug key.
+- Version code is 1000 plus the CI run number, so it always increases. APKs signed with different keys cannot update each other: always install builds signed with the same key.
+
+## Known limitations
+- Not every screen has been tested on real devices by the automated checks; the checks compile, lint and run unit tests only.
+- Printing page ranges and Drive backup are covered by code review and unit tests, not by device tests.
+- Third party license texts for some bundled native libraries are still to be added (see `NOTICE.md`).
 
 ## License
 InkWave is free software under the **GNU General Public License, version 3** (see `LICENSE`). Credits and licenses of the libraries and fonts it uses are in `NOTICE.md`, together with an additional permission for Google Play services and ML Kit.
@@ -34,8 +66,20 @@ InkWave это приватный набор инструментов для PDF
 - Резервная копия и восстановление, по желанию копия в Google Drive
 - Блокировка приложения биометрией, темы, английский и русский языки
 
+### Совместимость
+Android 8.0 (API 26) и новее. arm64-v8a и armeabi-v7a. targetSdk 33, compileSdk 37.1.
+
+### Разрешения
+- Камера: сканирование.
+- Уведомления (Android 13 и новее): по желанию, с переключателями по категориям в приложении.
+- Интернет: только для необязательной копии в Google Диск. Сканирование, OCR и PDF работают без интернета.
+В InkWave нет аналитики и слежки. `android:allowBackup` выключен, у приложения своя резервная копия.
+
+### Резервная копия
+ZIP-файл с манифестом и проверкой SHA-256. В нём ваши документы, список библиотеки (папки, избранное) и сохранённые подписи. В нём нет тем и настроек, настроек уведомлений, PIN блокировки и языковых данных OCR. Восстановление проверяет архив, сначала раскладывает его во временную папку, добавляет новые документы и сохраняет существующие. Копия в Google Диск хранит тот же ZIP в закрытой папке приложения.
+
 ### Сборка
-Приложение собирается через Gradle (Android Gradle Plugin 8.5.2, Kotlin 2.0.21, compileSdk 34, minSdk 26) в GitHub Actions: см. `.github/workflows/build.yml`. Для подписи релиза используются секреты репозитория `KS_B64`, `KS_PASS` и `KS_ALIAS`. Без них сборка подписывается отладочным ключом. Сторонние файлы, которые нужны сборке, перечислены в `NOTICE.md`.
+Нужны JDK 17 и Android SDK. Gradle wrapper (Gradle 9.6.0) в репозитории. Команды: `./gradlew :app:assembleDebug`, `./gradlew :app:testDebugUnitTest`, `./gradlew :app:lintDebug`. Официальные релизы только по тегу `v1.2.0` на коммите из `main`, подписываются только ключом релиза.
 
 ### Лицензия
 InkWave это свободное программное обеспечение по лицензии **GNU General Public License, версия 3** (см. `LICENSE`). Благодарности и лицензии библиотек и шрифтов находятся в `NOTICE.md`, там же дополнительное разрешение для Google Play services и ML Kit.

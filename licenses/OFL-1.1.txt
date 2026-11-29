@@ -1,8 +1,10 @@
-Copyright (c) <dates>, <Copyright Holder> (<URL|email>),
-with Reserved Font Name <Reserved Font Name>.
-Copyright (c) <dates>, <additional Copyright Holder> (<URL|email>),
-with Reserved Font Name <additional Reserved Font Name>.
-Copyright (c) <dates>, <additional Copyright Holder> (<URL|email>).
+Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa),
+with Reserved Font Name "Comfortaa".
+Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+
+(These notices were read from the copyright fields inside the bundled font files
+font_comfortaa.ttf, font_manrope.ttf and font_nunito.ttf.)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

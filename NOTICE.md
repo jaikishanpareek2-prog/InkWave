@@ -1,29 +1,36 @@
+
 # Notices and credits
 
 InkWave, Copyright (C) 2026 Jaikishan Pareek, is free software: you can redistribute it and modify it under the terms of the GNU General Public License version 3 (see `LICENSE`).
 
 ## Additional permission under GNU GPL version 3, section 7
-The copyright holder of InkWave's own code gives you additional permission to combine and convey InkWave with the Google Play services and ML Kit libraries (`com.google.android.gms:play-services-mlkit-document-scanner` and `com.google.android.gms:play-services-auth`), which are distributed under their own terms and are not covered by the GPL. This permission covers only the code written by the copyright holder.
+The copyright holder of InkWave's own code gives you additional permission to combine and convey InkWave with the Google Play services Auth library (`com.google.android.gms:play-services-auth`), which is distributed under its own terms and is not covered by the GPL. This permission covers only the code written by the copyright holder.
 
-## Libraries
+## Libraries (as declared in `app/build.gradle.kts`)
 | Library | Use | License |
 | --- | --- | --- |
-| AndroidX Compose (BOM 2024.06.00): ui, foundation, animation, material3 | Interface | Apache License 2.0 |
+| AndroidX Compose (BOM 2026.11.01): ui, foundation, animation, material3 (1.5.0) | Interface | Apache License 2.0 |
 | AndroidX graphics-shapes 1.0.1 | Expressive shapes | Apache License 2.0 |
 | AndroidX activity-compose 1.9.0, core-ktx 1.13.1, biometric 1.1.0, work-runtime-ktx 2.9.0 | Platform support | Apache License 2.0 |
-| Tesseract OCR with Android wrapper (`app/libs`, tess) and `tessdata` language files | Offline text reading | Apache License 2.0 |
-| PdfBox Android port (`app/libs`, pdfbox) | PDF writing and editing | Apache License 2.0 |
-| Bouncy Castle 1.72 (`bcprov`, `bcpkix`, `bcutil`) | Cryptography for PDFs | Bouncy Castle License (MIT style) |
-| Google Play services ML Kit Document Scanner 16.0.0 | Page detection | Google terms (proprietary), see the additional permission above |
-| Google Play services Auth 22.0.0 | Google Drive sign in | Google terms (proprietary), see the additional permission above |
+| Google Play services Auth 22.0.0 | Google Drive sign in (optional Drive backup only) | Google terms (proprietary), see the additional permission above |
+
+## Bundled binaries (`app/libs`, `app/src/main/assets`)
+| File | What it is | License |
+| --- | --- | --- |
+| `app/libs/tess.aar` | Tesseract4Android (package `cz.adaptech.tesseract4android`) with native Tesseract, Leptonica, libjpeg and libpng for arm64-v8a and armeabi-v7a | Apache License 2.0 for Tesseract4Android and Tesseract; Leptonica, libjpeg and libpng keep their own permissive licenses (not yet reproduced here, see TODO below) |
+| `app/libs/pdfbox.aar` | PdfBox Android port (package `com.tom_roush.pdfbox`) | Apache License 2.0 |
+| `app/libs/bcprov-jdk15to18-1.72.jar`, `bcpkix-jdk15to18-1.72.jar`, `bcutil-jdk15to18-1.72.jar` | Bouncy Castle 1.72, cryptography for PDFs | Bouncy Castle License (MIT style) |
+| `app/src/main/assets/tessdata/eng.traineddata`, `rus.traineddata` | Tesseract trained language data for English and Russian | Apache License 2.0 (Tesseract project). The exact variant (fast, best or standard) is not recorded in the repository. |
+
+The exact upstream version numbers of `tess.aar` and `pdfbox.aar` are not recorded in the repository. TODO: record them and add the Leptonica, libjpeg, libpng and Bouncy Castle license texts to `licenses/`.
 
 ## Fonts
-Comfortaa, Manrope and Nunito are licensed under the SIL Open Font License 1.1.
-- Comfortaa, Copyright 2011 The Comfortaa Project Authors
-- Manrope, Copyright 2018 The Manrope Project Authors
-- Nunito, Copyright 2014 The Nunito Project Authors
+Comfortaa, Manrope and Nunito are licensed under the SIL Open Font License 1.1. The copyright lines below are read from the fonts' own metadata.
+- Comfortaa, Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), Reserved Font Name "Comfortaa"
+- Manrope, Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+- Nunito, Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 
-The license texts are in the `licenses` folder when present: `Apache-2.0.txt` and `OFL-1.1.txt`.
+License texts are in the `licenses` folder: `Apache-2.0.txt` and `OFL-1.1.txt`.
 
 ## Ideas
 The animated expressive shapes were inspired by the look of Orion Store. No code from it was copied.
