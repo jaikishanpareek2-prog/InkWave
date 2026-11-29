@@ -12,6 +12,7 @@ The copyright holder of InkWave's own code gives you additional permission to co
 | AndroidX Compose (BOM 2026.11.01): ui, foundation, animation, material3 (1.5.0) | Interface | Apache License 2.0 |
 | AndroidX graphics-shapes 1.0.1 | Expressive shapes | Apache License 2.0 |
 | AndroidX activity-compose 1.9.0, core-ktx 1.13.1, biometric 1.1.0, work-runtime-ktx 2.9.0 | Platform support | Apache License 2.0 |
+| Bouncy Castle bcprov, bcpkix, bcutil (jdk15to18) 1.87, from Maven Central | Cryptography for protected PDFs | Bouncy Castle License (MIT style) |
 | Google Play services Auth 22.0.0 | Google Drive sign in (optional Drive backup only) | Google terms (proprietary), see the additional permission above |
 
 ## Bundled binaries (`app/libs`, `app/src/main/assets`)
@@ -19,7 +20,6 @@ The copyright holder of InkWave's own code gives you additional permission to co
 | --- | --- | --- |
 | `app/libs/tess.aar` | Tesseract4Android (package `cz.adaptech.tesseract4android`) with native Tesseract, Leptonica, libjpeg and libpng for arm64-v8a and armeabi-v7a | Apache License 2.0 for Tesseract4Android and Tesseract; Leptonica, libjpeg and libpng keep their own permissive licenses (not yet reproduced here, see TODO below) |
 | `app/libs/pdfbox.aar` | PdfBox Android port (package `com.tom_roush.pdfbox`) | Apache License 2.0 |
-| `app/libs/bcprov-jdk15to18-1.72.jar`, `bcpkix-jdk15to18-1.72.jar`, `bcutil-jdk15to18-1.72.jar` | Bouncy Castle 1.72, cryptography for PDFs | Bouncy Castle License (MIT style) |
 | `app/src/main/assets/tessdata/eng.traineddata`, `rus.traineddata` | Tesseract trained language data for English and Russian | Apache License 2.0 (Tesseract project). The exact variant (fast, best or standard) is not recorded in the repository. |
 
 The exact upstream version numbers of `tess.aar` and `pdfbox.aar` are not recorded in the repository. TODO: record them and add the Leptonica, libjpeg, libpng and Bouncy Castle license texts to `licenses/`.
