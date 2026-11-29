@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -41,6 +43,14 @@ jobs:
           else
             echo "Signing secrets incomplete; building with the debug signing key"
           fi
+      - name: Version
+        run: |
+          CODE=$(sh scripts/version.sh)
+          echo "INKWAVE_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "INKWAVE_VERSION_NAME=1.2.0-dev.$((CODE - 100000))" >> "$GITHUB_ENV"
+          echo "Version code $CODE"
+      - name: Quality gates (tests and lint must pass before anything is built or published)
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace
       - name: Build
         run: ./gradlew :app:assembleRelease --stacktrace
       - name: Verify APK signature
@@ -52,7 +62,13 @@ jobs:
           "$AS" verify --print-certs out/inkwave.apk | tee sig.txt
           SHA=$(grep -m1 "certificate SHA-256 digest" sig.txt | awk '{print $NF}')
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          if [ -n "$KS_PATH" ]; then echo "key=release key" >> "$GITHUB_OUTPUT"; else echo "key=DEBUG key (not for production)" >> "$GITHUB_OUTPUT"; fi
+          sh scripts/verify_apk.sh out/inkwave.apk "$INKWAVE_VERSION_CODE" com.inkwave.app
+          if [ -n "$KS_PATH" ]; then
+            [ "$SHA" = "272c33b69f68e07ae3e1899570accbc2d5398c51b29ef2fa76d6630e79e711e1" ] || { echo "::error::APK is not signed with the expected release certificate."; exit 1; }
+            echo "key=release key" >> "$GITHUB_OUTPUT"
+          else
+            echo "key=DEBUG key (not for production)" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish development build
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -60,5 +76,5 @@ jobs:
         run: |
           TAG="b${{ github.run_number }}-${{ github.run_id }}"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG already exists"; exit 1; fi
-          NOTES="Development build from main. Commit ${GITHUB_SHA}. Signed with: ${{ steps.sig.outputs.key }}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}."
+          NOTES="Development build from main. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Signed with: ${{ steps.sig.outputs.key }}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}."
           gh release create "$TAG" out/inkwave.apk --title "InkWave build ${{ github.run_number }}" --notes "$NOTES" --target "$GITHUB_SHA" --latest

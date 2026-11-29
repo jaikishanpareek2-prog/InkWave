@@ -15,11 +15,12 @@ android {
         applicationId = "com.inkwave.app"
         minSdk = 26
         targetSdk = 33
-        // One monotonic source: the CI run number (always above the old fixed value of 2).
-        val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-        versionCode = if (ciRun != null) 1000 + ciRun else 2
-        versionName = System.getenv("INKWAVE_VERSION_NAME")
-            ?: if (ciRun != null) "1.2.0-dev.$ciRun" else "1.2.0-local"
+        // One global version code from scripts/version.sh (see there). CI must provide it: no silent fallback.
+        val envCode = System.getenv("INKWAVE_VERSION_CODE")?.toIntOrNull()
+        if (envCode == null && System.getenv("GITHUB_ACTIONS") == "true")
+            throw GradleException("INKWAVE_VERSION_CODE is required in CI (run scripts/version.sh).")
+        versionCode = envCode ?: 2
+        versionName = System.getenv("INKWAVE_VERSION_NAME") ?: "1.2.0-local"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 

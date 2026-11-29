@@ -11,8 +11,17 @@ fi
 [ -d .git ] || git init -q -b main
 git config user.name "$U"
 git config user.email "$U@users.noreply.github.com"
-git add -A
-git commit -qm "${1:-InkWave gradle build}" || true
+git status --short
+if [ -n "$(git status --porcelain)" ]; then
+  echo "These changes will be committed. Continue? [y/N]"
+  read -r ANSWER
+  [ "$ANSWER" = "y" ] || { echo "Stopped. Nothing was committed."; exit 1; }
+  git add -A
+  git diff --cached --stat
+  git commit -qm "${1:-InkWave gradle build}"
+else
+  echo "No new changes to commit."
+fi
 git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$U/inkwave.git"
 gh auth setup-git
 BRANCH=$(git rev-parse --abbrev-ref HEAD)

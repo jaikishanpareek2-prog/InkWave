@@ -1,13 +1,17 @@
 name: Official release
-# Runs only when a version tag such as v1.2.0 is pushed, and the tagged commit must be on main.
+# Runs only when a version tag such as v1.2.0 is pushed. The tagged commit must be the current tip of main.
+# Order: validate version, tests, lint, build, check package and version code, sign with the release key,
+# check the certificate, publish. Any failing step blocks publication.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
 permissions:
   contents: write
 concurrency:
-  group: release-${{ github.ref }}
+  group: official-release
   cancel-in-progress: false
+env:
+  EXPECTED_CERT_SHA256: 272c33b69f68e07ae3e1899570accbc2d5398c51b29ef2fa76d6630e79e711e1
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -15,16 +19,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Tag must be on main
+      - name: Tagged commit must be the tip of main
         run: |
           git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::Tagged commit is not on main."; exit 1; }
+          [ "$(git rev-parse origin/main)" = "$GITHUB_SHA" ] || { echo "::error::Tag must be on the current tip of main."; exit 1; }
+      - name: Validate version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CODE=$(sh scripts/version.sh)
+          NAME="${GITHUB_REF_NAME#v}"
+          echo "INKWAVE_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "INKWAVE_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+          # The new code must not be lower than any published code, or the new release could not be installed over it.
+          MAX=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].body' | grep -o "Version code: [0-9]*" | awk '{print $3}' | sort -n | tail -1)
+          MAX=${MAX:-0}
+          [ "$CODE" -ge "$MAX" ] || { echo "::error::Version code $CODE is lower than published code $MAX"; exit 1; }
+          echo "Version $NAME, code $CODE (highest published: $MAX)"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/wrapper-validation@v4
       - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and lint
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace
       - name: Require release signing key
         env:
           KS_B64: ${{ secrets.KS_B64 }}
@@ -42,22 +61,22 @@ jobs:
       - name: Build release
         env:
           INKWAVE_REQUIRE_RELEASE_SIGNING: "true"
-          INKWAVE_VERSION_NAME: ${{ github.ref_name }}
-        run: |
-          export INKWAVE_VERSION_NAME="${GITHUB_REF_NAME#v}"
-          ./gradlew :app:assembleRelease --stacktrace
-      - name: Verify signature
+        run: ./gradlew :app:assembleRelease --stacktrace
+      - name: Verify package, version and signature
         id: sig
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk out/inkwave.apk
+          sh scripts/verify_apk.sh out/inkwave.apk "$INKWAVE_VERSION_CODE" com.inkwave.app
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$AS" verify --print-certs out/inkwave.apk | tee sig.txt
-          echo "sha=$(grep -m1 'certificate SHA-256 digest' sig.txt | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+          SHA=$(grep -m1 'certificate SHA-256 digest' sig.txt | awk '{print $NF}')
+          [ "$SHA" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::APK is not signed with the expected release certificate."; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           (cd out && sha256sum inkwave.apk > inkwave.apk.sha256)
       - name: Publish official release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "::error::Release already exists"; exit 1; fi
-          gh release create "$GITHUB_REF_NAME" out/inkwave.apk out/inkwave.apk.sha256 --verify-tag --title "InkWave ${GITHUB_REF_NAME}" --notes "Official release from main, commit ${GITHUB_SHA}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}." --latest
+          gh release create "$GITHUB_REF_NAME" out/inkwave.apk out/inkwave.apk.sha256 --verify-tag --title "InkWave ${GITHUB_REF_NAME}" --notes "Official release from main. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}." --latest
