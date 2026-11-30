@@ -20,3 +20,7 @@
 -dontwarn org.apache.**
 -dontwarn org.slf4j.**
 -ignorewarnings
+
+# Readable crash notes while we test the shrinker
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

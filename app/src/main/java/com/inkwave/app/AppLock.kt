@@ -158,6 +158,11 @@ object AppLockPrefs {
 }
 
 class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        CrashNote.install(base)
+    }
+
     private var startedActivities = 0
     private var sessionUnlocked = false
     private var launchingLock = false
