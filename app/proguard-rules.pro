@@ -24,3 +24,19 @@
 # Readable crash notes while we test the shrinker
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
+
+# WorkManager and Room: the database class is created by name when the app starts
+-keep class androidx.work.** { *; }
+-keep class androidx.room.** { *; }
+-keep class androidx.room3.** { *; }
+-keep class androidx.sqlite.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class **_Impl { *; }
+-keep class androidx.startup.** { *; }
+-keep class * extends androidx.startup.Initializer { *; }
+
+# Google sign in and Drive
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.android.gms.**
+-keep class com.google.api.** { *; }
+-dontwarn com.google.api.**
