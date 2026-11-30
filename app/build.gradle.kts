@@ -38,7 +38,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = when {
                 System.getenv("KS_PATH") != null -> signingConfigs.getByName("rel")
                 // Official releases set this and must never fall back to the debug key.
