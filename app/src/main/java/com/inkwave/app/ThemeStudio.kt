@@ -560,7 +560,6 @@ fun StudioScreen(
     val m = Ink.motion
     val ctx = LocalContext.current
     val dynamicOk = Build.VERSION.SDK_INT >= 31
-    var classic by remember { mutableStateOf(HomePrefs.classic(ctx)) }
     var sheet by remember { mutableStateOf<StudioTab?>(null) }
     var last by remember { mutableStateOf(StudioTab.MODE) }
     fun openTab(t: StudioTab) { last = t; sheet = t }
@@ -925,18 +924,6 @@ fun StudioScreen(
                                                 tr("Performance", "Скорость"), tr("Battery saver", "Экономия")
                                             )
                                             ExpToggleGroup(perfNames, cfg.perf.ordinal, 2) { onChange(cfg.copy(perf = PerfMode.values()[it])) }
-                                        }
-                                    }
-                                    Rise(3) {
-                                        InkGroup {
-                                            InkToggleRow(
-                                                RowPos.ONLY, tr("Classic home screen", "Классический главный экран"),
-                                                tr("Use the older home. Takes effect next time you open InkWave.", "Старый главный экран. Вступит в силу при следующем запуске."),
-                                                classic, {
-                                                    classic = it
-                                                    HomePrefs.setClassic(ctx, it)
-                                                }
-                                            ) { InkIcon(IconKind.HOME, c.onPrimaryContainer, Modifier.size(24.dp)) }
                                         }
                                     }
                                 }

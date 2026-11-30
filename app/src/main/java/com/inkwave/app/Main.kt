@@ -430,19 +430,15 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
 }
 
 class MainActivity : ComponentActivity() {
-    private lateinit var secBox: LinearLayout
     private var tmpPdf: File? = null
     private var busyMsg by mutableStateOf<String?>(null)
     private var levelDlg by mutableStateOf<Uri?>(null)
     private var pwDlg by mutableStateOf<Uri?>(null)
     private var savedDlg by mutableStateOf<Uri?>(null)
-    private var query = ""
     private val dens get() = resources.displayMetrics.density
 
     private fun d(v: Int): Int = (v * dens).toInt()
 
-    private var filterSec = -1
-    private lateinit var chipRow: LinearLayout
     private var shownSig = 0
 
     override fun onCreate(b: Bundle?) {
@@ -459,218 +455,14 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
         }
         PDFBoxResourceLoader.init(applicationContext)
-        val sv = ScrollView(this)
-        sv.setBackgroundColor(Mx.BG)
-        sv.isVerticalScrollBarEnabled = false
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.setPadding(0, d(30), 0, d(32))
-
-        // header: name and a round shortcut to My scans
-        val head = LinearLayout(this)
-        head.orientation = LinearLayout.HORIZONTAL
-        head.gravity = Gravity.CENTER_VERTICAL
-        val titles = LinearLayout(this)
-        titles.orientation = LinearLayout.VERTICAL
-        val ttl = TextView(this)
-        ttl.text = "InkWave"
-        ttl.setTextColor(Mx.TEXT)
-        ttl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
-        ttl.typeface = Mx.medium()
-        val sub = TextView(this)
-        sub.text = tr("Every PDF tool, one calm place", "Все PDF-инструменты в одном месте")
-        sub.setTextColor(Mx.SUBTLE)
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        titles.addView(ttl)
-        titles.addView(sub)
-        head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
-        val lib = CookieIcon(this, 1, Mx.PRIMARY, Mx.ON_PRIMARY)
-        lib.isClickable = true
-        lib.contentDescription = tr("My scans", "Мои сканы")
-        lib.setOnClickListener { startActivity(Intent(this, LibraryActivity::class.java)) }
-        lib.pressFx()
-        val thm = CookieIcon(this, 7, Mx.SURFACE_HI, Mx.PRIMARY)
-        thm.isClickable = true
-        thm.contentDescription = tr("Theme Studio", "Студия тем")
-        thm.setOnClickListener { startActivity(Intent(this, ThemeStudioActivity::class.java)) }
-        thm.pressFx()
-        val thmP = LinearLayout.LayoutParams(d(48), d(48))
-        thmP.rightMargin = d(10)
-        head.addView(thm, thmP)
-        head.addView(lib, LinearLayout.LayoutParams(d(56), d(56)))
-        val hp = LinearLayout.LayoutParams(MATCH, WRAP)
-        hp.setMargins(d(22), 0, d(22), d(16))
-        col.addView(head, hp)
-
-        // floating pill search
-        val sb = LinearLayout(this)
-        sb.orientation = LinearLayout.HORIZONTAL
-        sb.gravity = Gravity.CENTER_VERTICAL
-        sb.background = Mx.rounded(Mx.SURFACE_HI, d(28).toFloat())
-        sb.setPadding(d(18), 0, d(18), 0)
-        sb.addView(SearchIcon(this), LinearLayout.LayoutParams(d(22), d(22)))
-        val et = EditText(this)
-        et.background = null
-        et.hint = tr("Search " + TOOLS.size + " tools", "Поиск среди " + TOOLS.size + " инструментов")
-        et.setHintTextColor(Color.argb(170, Color.red(Mx.SUBTLE), Color.green(Mx.SUBTLE), Color.blue(Mx.SUBTLE)))
-        et.setTextColor(Mx.TEXT)
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        et.setSingleLine(true)
-        et.setPadding(d(12), 0, 0, 0)
-        et.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b2: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                query = (s?.toString() ?: "").trim().lowercase()
-                buildSections()
-            }
-        })
-        sb.addView(et, LinearLayout.LayoutParams(0, MATCH, 1f))
-        val sbp = LinearLayout.LayoutParams(MATCH, d(56))
-        sbp.setMargins(d(18), 0, d(18), 0)
-        col.addView(sb, sbp)
-
-        // big scan card
-        val hero = ScanHero(this)
-        hero.setOnClickListener { startScan() }
-        val heroP = LinearLayout.LayoutParams(MATCH, d(168))
-        heroP.setMargins(d(18), d(18), d(18), 0)
-        col.addView(hero, heroP)
-
-        // two medium cards
-        val duo = LinearLayout(this)
-        duo.orientation = LinearLayout.HORIZONTAL
-        val c1 = DuoCard(this, tr("My scans", "Мои сканы"), tr("Saved in InkWave", "Хранятся в InkWave"), 1,
-            Mx.INDIGO_CARD, Mx.PRIMARY, Mx.PRIMARY, Mx.ON_PRIMARY)
-        c1.setOnClickListener { startActivity(Intent(this, LibraryActivity::class.java)) }
-        val c2 = DuoCard(this, tr("Images to PDF", "Фото в PDF"), tr("Photos to pages", "Фото в страницы"), 4,
-            Mx.SURFACE_HI, Mx.TEXT, Mx.tone(3), Mx.ON_PRIMARY)
-        c2.setOnClickListener { openTool(TOOLS[4]) }
-        val dl1 = LinearLayout.LayoutParams(0, d(124), 1f)
-        dl1.rightMargin = d(6)
-        val dl2 = LinearLayout.LayoutParams(0, d(124), 1f)
-        dl2.leftMargin = d(6)
-        duo.addView(c1, dl1)
-        duo.addView(c2, dl2)
-        val dp2 = LinearLayout.LayoutParams(MATCH, WRAP)
-        dp2.setMargins(d(18), d(12), d(18), 0)
-        col.addView(duo, dp2)
-
-        // tools heading and filter chips
-        val th = TextView(this)
-        th.text = tr("All tools", "Все инструменты")
-        th.setTextColor(Mx.TEXT)
-        th.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-        th.typeface = Mx.medium()
-        th.setPadding(d(22), d(26), d(22), d(10))
-        col.addView(th)
-        val chipScroll = HorizontalScrollView(this)
-        chipScroll.isHorizontalScrollBarEnabled = false
-        chipRow = LinearLayout(this)
-        chipRow.orientation = LinearLayout.HORIZONTAL
-        chipRow.setPadding(d(18), 0, d(18), d(6))
-        chipScroll.addView(chipRow)
-        col.addView(chipScroll, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        secBox = LinearLayout(this)
-        secBox.orientation = LinearLayout.VERTICAL
-        col.addView(secBox, LinearLayout.LayoutParams(MATCH, WRAP))
-        sv.addView(col)
-        if (!HomePrefs.classic(this)) {
-            setInkHome(
-                HomeActions(
-                    scan = { startScan() },
-                    tool = { id -> openTool(TOOLS[id]) },
-                    library = { startActivity(Intent(this, LibraryActivity::class.java)) },
-                    settings = { startActivity(Intent(this, SettingsActivity::class.java)) }
-                )
+        setInkHome(
+            HomeActions(
+                scan = { startScan() },
+                tool = { id -> openTool(TOOLS[id]) },
+                library = { startActivity(Intent(this, LibraryActivity::class.java)) },
+                settings = { startActivity(Intent(this, SettingsActivity::class.java)) }
             )
-            return
-        }
-        setContentView(sv)
-        buildChips()
-        buildSections()
-    }
-
-    private fun buildChips() {
-        chipRow.removeAllViews()
-        val all = mxChip(this, tr("All", "Все"), filterSec == -1) {
-            filterSec = -1
-            buildChips()
-            buildSections()
-        }
-        val ap = LinearLayout.LayoutParams(WRAP, WRAP)
-        ap.rightMargin = d(8)
-        chipRow.addView(all, ap)
-        for (i in SECTIONS.indices) {
-            val ch = mxChip(this, tr(SECTIONS[i].first, SECTIONS[i].second), filterSec == i) {
-                filterSec = i
-                buildChips()
-                buildSections()
-            }
-            val lp = LinearLayout.LayoutParams(WRAP, WRAP)
-            lp.rightMargin = d(8)
-            chipRow.addView(ch, lp)
-        }
-    }
-
-    private fun addGrid(list: List<Tool>) {
-        var i = 0
-        while (i < list.size) {
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            for (k in 0 until 3) {
-                if (i + k < list.size) {
-                    val t = list[i + k]
-                    val tile = mxToolTile(this, t) { openTool(t) }
-                    val lp = LinearLayout.LayoutParams(0, WRAP, 1f)
-                    lp.setMargins(d(5), d(5), d(5), d(5))
-                    row.addView(tile, lp)
-                } else {
-                    val sp = View(this)
-                    val lp = LinearLayout.LayoutParams(0, 1, 1f)
-                    lp.setMargins(d(5), d(5), d(5), d(5))
-                    row.addView(sp, lp)
-                }
-            }
-            val rp = LinearLayout.LayoutParams(MATCH, WRAP)
-            rp.setMargins(d(13), 0, d(13), 0)
-            secBox.addView(row, rp)
-            i += 3
-        }
-    }
-
-    private fun buildSections() {
-        secBox.removeAllViews()
-        if (query.isNotEmpty()) {
-            val found = TOOLS.filter { it.en.lowercase().contains(query) || it.ru.lowercase().contains(query) }
-            if (found.isEmpty()) {
-                val none = TextView(this)
-                none.text = tr("No tool with that name", "Такого инструмента нет")
-                none.setTextColor(Mx.SUBTLE)
-                none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                none.setPadding(d(22), d(18), d(22), d(8))
-                secBox.addView(none)
-            } else {
-                val sp = View(this)
-                secBox.addView(sp, LinearLayout.LayoutParams(1, d(10)))
-                addGrid(found)
-            }
-            return
-        }
-        for (si in SECTIONS.indices) {
-            if (filterSec != -1 && filterSec != si) continue
-            val sec = SECTIONS[si]
-            val list = sec.third.map { TOOLS[it] }
-            val h = TextView(this)
-            h.text = tr(sec.first, sec.second)
-            h.setTextColor(Mx.SUBTLE)
-            h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            h.typeface = Mx.medium()
-            h.setPadding(d(22), d(18), d(22), d(6))
-            secBox.addView(h)
-            addGrid(list)
-        }
+        )
     }
 
     private fun startScan() {

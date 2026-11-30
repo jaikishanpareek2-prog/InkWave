@@ -104,14 +104,6 @@ class HomeActions(
     val settings: () -> Unit
 )
 
-object HomePrefs {
-    private const val F = "inkwave_home"
-    fun classic(c: Context): Boolean = c.getSharedPreferences(F, Context.MODE_PRIVATE).getBoolean("classic2", false)
-    fun setClassic(c: Context, v: Boolean) {
-        c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putBoolean("classic2", v).apply()
-    }
-}
-
 class RecentDoc(val id: String, val name: String, val created: Long, val pages: Int, val thumb: ImageBitmap?)
 class RecentData(val docs: List<RecentDoc>, val total: Int)
 
