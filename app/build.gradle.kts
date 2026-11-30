@@ -21,7 +21,7 @@ android {
             throw GradleException("INKWAVE_VERSION_CODE is required in CI (run scripts/version.sh).")
         versionCode = envCode ?: 2
         versionName = System.getenv("INKWAVE_VERSION_NAME") ?: "1.2.0-local"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
@@ -56,6 +56,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    androidResources {
+        // The app has its own English and Russian text. This only trims the texts inside the libraries.
+        localeFilters += setOf("en", "ru")
     }
 
     lint {
