@@ -118,7 +118,7 @@ class ScanEditActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        if (ScanSession.pages.isEmpty()) {
+        if (!ScanDraft.restore(this)) {
             finish()
             return
         }
@@ -1056,10 +1056,17 @@ class ScanEditActivity : ComponentActivity() {
                 } else {
                     InkNotify.event(this, "scan", tr("Scan saved", "Скан сохранён"), tr("Your scan is ready in My scans.", "Ваш скан готов в разделе «Мои сканы»."))
                     savedId = id
+                    ScanDraft.clear(this)
                     dlg = ScanDlg.Saved
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Keep the unfinished scan in case Android closes the app. Leaving on purpose or saving clears it.
+        if (isFinishing || savedId != null) ScanDraft.clear(this) else ScanDraft.save(this)
     }
 
     override fun onDestroy() {

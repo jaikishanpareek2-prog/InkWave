@@ -45,7 +45,12 @@ object TempFiles {
         try {
             File(cacheDir, WORK).listFiles()?.forEach { if (it.deleteRecursively()) n++ }
             for (name in LEGACY) if (File(cacheDir, name).delete()) n++
-            File(cacheDir, "scan_raw").listFiles()?.forEach { if (it.deleteRecursively()) n++ }
+            if (ScanDraft.keep(cacheDir)) {
+                // an unfinished scan from before Android closed the app: keep it so it can come back
+            } else {
+                ScanDraft.file(cacheDir).delete()
+                File(cacheDir, "scan_raw").listFiles()?.forEach { if (it.deleteRecursively()) n++ }
+            }
             cacheDir.listFiles()?.forEach {
                 val nm = it.name
                 if (nm.startsWith("inkwave-") && (nm.endsWith(".zip") || nm.startsWith("inkwave-restore-")) && it.deleteRecursively()) n++

@@ -87,7 +87,7 @@ class BackupRestoreActivity : ComponentActivity() {
                             InkRow(
                                 RowPos.FIRST,
                                 tr("Create backup", "Создать резервную копию"),
-                                tr("Save scans, your document library and signatures into a ZIP file you choose where to store.", "Сохраните сканы, библиотеку документов и подписи в ZIP-файл и выберите место хранения."),
+                                tr("Save scans, your document library and signatures into a ZIP file you choose where to store. The ZIP is not encrypted, so keep it somewhere private. Theme and settings are not included.", "Сохраните сканы, библиотеку документов и подписи в ZIP-файл и выберите место хранения. ZIP не зашифрован, храните его в безопасном месте. Тема и настройки не входят в копию."),
                                 modifier = Modifier.inkClick { if (busy == null) creator.launch("InkWave-backup.zip") },
                                 icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
                                 trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
