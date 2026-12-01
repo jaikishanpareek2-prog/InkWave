@@ -705,7 +705,8 @@ class EditPdfActivity : ComponentActivity() {
         exec.execute {
             var ok = false
             try {
-                val f = File(cacheDir, "inkwave_edit_src.pdf")
+                TempFiles.delete(srcFile)
+                val f = TempFiles.fresh(cacheDir, "edit_src", ".pdf")
                 val st = contentResolver.openInputStream(u) ?: throw Exception("open")
                 st.use { s -> FileOutputStream(f).use { o -> s.copyTo(o) } }
                 val p = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -1177,7 +1178,8 @@ class EditPdfActivity : ComponentActivity() {
         }
         val snap = snapshot()
         showBusy(tr("Making your PDF...", "Создаю PDF..."))
-        val out = File(cacheDir, "inkwave_edit_out.pdf")
+        TempFiles.delete(outFile)
+        val out = TempFiles.fresh(cacheDir, "edit_out", ".pdf")
         outFile = out
         exec.execute {
             val ok = try {
@@ -1231,7 +1233,7 @@ class EditPdfActivity : ComponentActivity() {
     private fun buildOutput(snap: List<EPage>, out: File): Boolean {
         val r = renderer ?: return false
         val sf = srcFile ?: return false
-        val editedFile = File(cacheDir, "inkwave_edit_pages.pdf")
+        val editedFile = TempFiles.fresh(cacheDir, "edit_pages", ".pdf")
         val edIdx = HashMap<Int, Int>()
         var k = 0
         val ed = PdfDocument()
@@ -1283,6 +1285,7 @@ class EditPdfActivity : ComponentActivity() {
                 sd?.close()
             } catch (t: Throwable) {
             }
+            TempFiles.delete(editedFile)
         }
         if (ok) return true
         val all = PdfDocument()
@@ -1335,6 +1338,10 @@ class EditPdfActivity : ComponentActivity() {
         try {
             pdDoc?.close()
         } catch (t: Throwable) {
+        }
+        if (isFinishing) {
+            TempFiles.delete(srcFile)
+            TempFiles.delete(outFile)
         }
     }
 }

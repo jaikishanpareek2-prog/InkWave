@@ -539,7 +539,12 @@ class MainActivity : ComponentActivity() {
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
         if (res != RESULT_OK || data == null) {
-            if (req == 2) finishIfDoc()
+            if (req == 2) {
+                // The save place was not chosen, so the finished file is not needed any more.
+                TempFiles.delete(tmpPdf)
+                tmpPdf = null
+                finishIfDoc()
+            }
             return
         }
         if (req == 1) {
@@ -704,7 +709,8 @@ class MainActivity : ComponentActivity() {
 
     private fun runCompress(src: Uri, level: Int) {
         showBusy(tr("Making the file smaller...", "Уменьшаю файл..."))
-        val out = File(cacheDir, "inkwave_tmp.pdf")
+        TempFiles.delete(tmpPdf)
+        val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
         val maxSide = if (level == 0) 1000 else if (level == 1) 1600 else 2400
         val q = if (level == 0) 0.5f else if (level == 1) 0.7f else 0.85f
@@ -786,7 +792,8 @@ class MainActivity : ComponentActivity() {
 
     private fun runPassword(src: Uri, pw: String, protect: Boolean) {
         showBusy(tr("Working on your PDF...", "Обрабатываю PDF..."))
-        val out = File(cacheDir, "inkwave_tmp.pdf")
+        TempFiles.delete(tmpPdf)
+        val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
         Thread {
             var err = 0
@@ -849,7 +856,8 @@ class MainActivity : ComponentActivity() {
 
     private fun makePdf(uris: List<Uri>) {
         showBusy(tr("Making your PDF...", "Создаю PDF..."))
-        val out = File(cacheDir, "inkwave_tmp.pdf")
+        TempFiles.delete(tmpPdf)
+        val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
         Thread {
             val ok = buildPdf(uris, out)
@@ -948,6 +956,8 @@ class MainActivity : ComponentActivity() {
             }
             runOnUiThread {
                 busyMsg = null
+                TempFiles.delete(src)
+                if (tmpPdf == src) tmpPdf = null
                 if (!ok) {
                     Toast.makeText(this, tr("Could not save", "Не получилось сохранить"), Toast.LENGTH_LONG).show()
                     finishIfDoc()

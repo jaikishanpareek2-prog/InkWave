@@ -1,5 +1,6 @@
 package com.inkwave.app
 
+import java.io.File
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -407,6 +408,14 @@ private fun MkTextField(value: String, onChange: (String) -> Unit, hint: String)
 }
 
 class MarkupActivity : ComponentActivity() {
+    override fun onDestroy() {
+        super.onDestroy()
+        // The page picture was only a hand over from the previous screen.
+        if (isFinishing) {
+            val pg = intent.getStringExtra("page")
+            if (pg != null && File(pg).parentFile?.absolutePath == cacheDir.absolutePath) TempFiles.delete(File(pg))
+        }
+    }
     private var mv: MarkView? = null
     private var hist by mutableIntStateOf(0)
     private var curTool by mutableIntStateOf(MarkKit.PEN)

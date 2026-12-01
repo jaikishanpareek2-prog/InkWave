@@ -427,6 +427,14 @@ internal fun SgBigButton(text: String, modifier: Modifier = Modifier, primary: B
 }
 
 class SignPlaceActivity : ComponentActivity() {
+    override fun onDestroy() {
+        super.onDestroy()
+        // The page picture was only a hand over from the previous screen.
+        if (isFinishing) {
+            val pg = intent.getStringExtra("page")
+            if (pg != null && File(pg).parentFile?.absolutePath == cacheDir.absolutePath) TempFiles.delete(File(pg))
+        }
+    }
     private var placeView: SigPlaceView? = null
 
     override fun onCreate(b: Bundle?) {

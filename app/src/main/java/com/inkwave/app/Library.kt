@@ -881,35 +881,22 @@ class LibraryActivity : ComponentActivity() {
     private fun libFile(): File = File(filesDir, "library.txt")
 
     private fun loadLib() {
+        val st = LibraryStore.read(libFile())
         favs.clear()
         folderOf.clear()
         folders.clear()
-        try {
-            val f = libFile()
-            if (f.exists()) {
-                for (ln in f.readLines()) {
-                    val a = ln.split("\t")
-                    if (a.size >= 2 && a[0] == "F") {
-                        if (!folders.contains(a[1])) folders.add(a[1])
-                    } else if (a.size >= 2 && a[0] == "V") {
-                        favs.add(a[1])
-                    } else if (a.size >= 3 && a[0] == "S") {
-                        folderOf[a[1]] = a[2]
-                    }
-                }
-            }
-        } catch (e: Exception) {
-        }
+        folders.addAll(st.folders)
+        favs.addAll(st.favs)
+        folderOf.putAll(st.folderOf)
     }
 
     private fun saveLib() {
-        try {
-            val sb = StringBuilder()
-            for (fo in folders) sb.append("F\t").append(fo).append("\n")
-            for (id in favs) sb.append("V\t").append(id).append("\n")
-            for ((id, fo) in folderOf) sb.append("S\t").append(id).append("\t").append(fo).append("\n")
-            libFile().writeText(sb.toString())
-        } catch (e: Exception) {
+        val st = LibState()
+        st.folders.addAll(folders)
+        st.favs.addAll(favs)
+        st.folderOf.putAll(folderOf)
+        if (!LibraryStore.write(libFile(), st)) {
+            toast(tr("Could not save your folders and favourites", "Не удалось сохранить папки и избранное"))
         }
     }
 
@@ -961,7 +948,8 @@ class LibraryActivity : ComponentActivity() {
     }
 
     private fun startSearchable(si: ScanItem, lang: String) {
-        val out = File(cacheDir, "inkwave_search.pdf")
+        TempFiles.delete(searchOut)
+        val out = TempFiles.fresh(cacheDir, "search", ".pdf")
         searchOut = out
         busyMsg = tr("Reading the pages...", "Читаю страницы...")
         Thread {
@@ -996,6 +984,8 @@ class LibraryActivity : ComponentActivity() {
                 ok = false
             }
             runOnUiThread {
+                TempFiles.delete(src)
+                if (searchOut == src) searchOut = null
                 toast(if (ok) tr("Saved", "Сохранено") else tr("Could not save", "Не получилось сохранить"))
             }
         }.start()

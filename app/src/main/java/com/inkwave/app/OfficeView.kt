@@ -95,6 +95,14 @@ class OfficeActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) {
+            TempFiles.delete(File(cacheDir, "office_save.pdf"))
+            TempFiles.delete(File(cacheDir, "office_view.pdf"))
+        }
+    }
+
     private fun saveTo(u: Uri) {
         val sv = File(cacheDir, "office_save.pdf")
         val src = if (sv.exists()) sv else (pdfFile ?: return)

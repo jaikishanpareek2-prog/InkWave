@@ -1055,7 +1055,8 @@ class ToolActivity : ComponentActivity() {
 
     private fun runExport(refs: List<PageRef>, overlay: ((Canvas, Int, Int, Float, Float) -> Unit)?) {
         showBusy(tr("Making your PDF...", "Создаю PDF..."))
-        val out = File(cacheDir, "inkwave_out.pdf")
+        TempFiles.delete(outPdf)
+        val out = TempFiles.fresh(cacheDir, "tool_out", ".pdf")
         outPdf = out
         val snap = refs.map { PageRef(it.doc, it.idx, it.rot, false) }
         exec.execute {
@@ -1232,6 +1233,7 @@ class ToolActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (isFinishing) TempFiles.delete(outPdf)
         busyMsg = null
         exec.shutdown()
         for (dd in docs) {

@@ -174,6 +174,8 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
 
     override fun onCreate() {
         super.onCreate()
+        // Temporary copies of documents from an earlier run are removed before any screen can make new ones.
+        TempFiles.sweepAll(cacheDir)
         // one time: a saved Dark was most likely only the old default, so start from System
         try {
             val tp = getSharedPreferences("inkwave_theme", Context.MODE_PRIVATE)
