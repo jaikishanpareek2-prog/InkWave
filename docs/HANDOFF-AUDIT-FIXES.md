@@ -88,7 +88,7 @@ All on main, each with CI green:
 
 ## 5. Open work, in recommended order (each needs his clear "yes", two at a time)
 
-1. App Lock clock and flash. AppLock.kt / LockoutLogic.kt (already has tests: AppLockLockoutTest). The lockout uses System.currentTimeMillis, so setting the clock back skips the wait. Plan: inject a clock; use SystemClock.elapsedRealtime plus Settings.Global.BOOT_COUNT; after a reboot restart the stored wait (cannot know elapsed time, so be conservative); keep the cap MAX_WAIT_MS; tests with a fake clock. The "flash of content before the lock screen" (lock is launched in onActivityResumed) needs an opaque overlay until unlocked; that is risky and needs his phone to test, so say so.
+1. DONE (commit d483b82, by the user): App Lock clock (LockoutLogic uses elapsedRealtime plus BOOT_COUNT), opaque cover before the lock screen, BackupRestoreTest. Not device tested. Do not redo.
 2. Cancel buttons and progress for long jobs (Compress, Search PDF, OCR, merge, backup, restore, Drive upload, PDF import). Today the only choice is to wait or kill the app. Also real progress bars where a count is known. Consider WorkManager or a foreground service for user started long jobs (Android may kill the process when the app is left).
 3. Save state for editors. ToolActivity (pages list) and EditPdf keep everything in memory; process death loses work. Use onSaveInstanceState with the PageRef list and doc Uris, or confirm leave (EditPdf already has "Leave without saving?", the scan editor and Tools do not).
 4. Bitmap ownership: unbounded decodes at Sign.kt:98, Markup.kt:446, SearchPdf.kt:60 (every page at full size), OCR pages. Use inSampleSize decoding and recycle; only 22 recycle calls in the app.
@@ -163,8 +163,8 @@ A5. Protect has no password confirmation field and no strength hint. A typo lock
 A6. Backup is a plain ZIP with a SHA-256. It checks integrity but does not encrypt. Scans of IDs, contracts and receipts sit readable in Drive or wherever the ZIP is stored. Settings does not say this clearly.
 A7. Backup does not contain: theme and settings, notification settings, App Lock PIN, OCR language data, favourites state is only in the library list. A restored phone looks and behaves like a new install.
 A8. Restore only adds. There is no "replace everything" or "undo this restore". Existing documents with the same id are skipped even if the backup version is newer.
-A9. App Lock: the lockout timer uses the wall clock (System.currentTimeMillis). Someone can set the phone clock back to skip the wait. Reboot behaviour of the stored wait is not handled.
-A10. App Lock: the lock screen is launched after the app resumes, so app content can flash for a moment before the PIN screen (check on phone). Lock does not appear to hide the app preview in all cases other than the FLAG_SECURE added on resume.
+A9. FIXED in d483b82 (elapsed clock plus boot count). Needs phone check.
+A10. Mostly FIXED in d483b82 (opaque cover). Needs phone check.
 A11. App Lock has no "lock after N minutes away" choice and no "lock immediately" versus "lock after delay" setting (check in settings screen).
 A12. The Privacy page says "No account, no tracking", while the app asks for INTERNET and offers Google sign in for Drive. The wording is true for tracking but incomplete: it should say clearly what goes to Google, when, and that it is optional.
 A13. Library scan folders, favourites and moves are saved as a tab separated text file written in place (writeText). A crash while writing can empty the library list (folders, favourites). No temp file and rename like the backup code has.
@@ -357,3 +357,7 @@ Real colours and contrast, spacing, alignment, animation feel, how it looks in e
 4. Accessibility labels and text scale tests, minimum touch sizes.
 5. Language quality: plurals, one voice (ты or вы), one set of names.
 6. targetSdk and library updates, lint review.
+
+
+## Update: Cancel and safe pictures
+Built after this report: JobCancel.kt (cooperative Cancel, BusyDialog) wired into compress, protect, make PDF, tool exports, Search PDF, OCR in the scan editor and Add to My scans in the viewer. SafeBitmap.kt decodes Sign, Markup and Search PDF pictures with a sample size. Tests: JobCancelTest, SafeBitmapTest. Not device tested. Steps that cannot be interrupted (a single PdfBox save, a single OCR call) finish in the background and are discarded.
