@@ -690,7 +690,29 @@ class ToolActivity : ComponentActivity() {
         if (side > 2600f) s * 2600f / side else s
     }
 
-    private fun showBusy(msg: String) {
+    // Cancel for the long runs (make a PDF, make pictures).
+    @Volatile private var job: JobCancel? = null
+    private var cancelAction by mutableStateOf<(() -> Unit)?>(null)
+
+    private fun startJob(): JobCancel {
+        job?.cancel()
+        val j = JobCancel()
+        job = j
+        return j
+    }
+
+    private fun cancelJob() {
+        job?.cancel()
+        job = null
+        cancelAction = null
+        busyMsg = null
+        TempFiles.delete(outPdf)
+        outPdf = null
+        toast(tr("Cancelled", "Отменено"))
+    }
+
+    private fun showBusy(msg: String, cancelable: Boolean = false) {
+        cancelAction = if (cancelable) ({ cancelJob() }) else null
         busyMsg = msg
     }
 
@@ -804,15 +826,7 @@ class ToolActivity : ComponentActivity() {
     private fun ToolDialogs() {
         val c = Ink.colors
         val b = busyMsg
-        if (b != null) {
-            ScDialog(onDismiss = { }, cancelable = false) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BkWave(Modifier.size(width = 64.dp, height = 20.dp))
-                    Spacer(Modifier.size(14.dp))
-                    InkText(b, size = 15, color = c.text)
-                }
-            }
-        }
+        if (b != null) BusyDialog(b, cancelAction)
         when (val d = dlg) {
             null -> {}
             is ToolDlg.Delete -> ScDialog(
@@ -1054,28 +1068,39 @@ class ToolActivity : ComponentActivity() {
     }
 
     private fun runExport(refs: List<PageRef>, overlay: ((Canvas, Int, Int, Float, Float) -> Unit)?) {
-        showBusy(tr("Making your PDF...", "Создаю PDF..."))
+        showBusy(tr("Making your PDF...", "Создаю PDF..."), true)
         TempFiles.delete(outPdf)
         val out = TempFiles.fresh(cacheDir, "tool_out", ".pdf")
         outPdf = out
+        val j = startJob()
         val snap = refs.map { PageRef(it.doc, it.idx, it.rot, false) }
         exec.execute {
             var ok = false
             if (overlay == null && (tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 15)) {
                 ok = try {
                     buildPdfKeep(snap, out) { n ->
-                        runOnUiThread { busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
+                        j.check()
+                        runOnUiThread { if (!j.cancelled) busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
                     }
                 } catch (e: Throwable) {
                     false
                 }
             }
-            if (!ok) {
-                ok = buildPdf(snap, overlay, out) { n ->
-                    runOnUiThread { busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
+            if (!ok && !j.cancelled) {
+                ok = try {
+                    buildPdf(snap, overlay, out) { n ->
+                        j.check()
+                        runOnUiThread { if (!j.cancelled) busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
+                    }
+                } catch (e: JobCancelled) {
+                    false
                 }
             }
             runOnUiThread {
+                if (j.cancelled) {
+                    TempFiles.delete(out)
+                    return@runOnUiThread
+                }
                 busyMsg = null
                 if (!ok) {
                     toast(tr("Could not make the PDF", "Не получилось создать PDF"))
@@ -1202,7 +1227,8 @@ class ToolActivity : ComponentActivity() {
     }
 
     private fun exportImages(tree: Uri) {
-        showBusy(tr("Making pictures...", "Создаю картинки..."))
+        showBusy(tr("Making pictures...", "Создаю картинки..."), true)
+        val j = startJob()
         val snap = pages.toList()
         exec.execute {
             var okCount = 0
@@ -1210,6 +1236,7 @@ class ToolActivity : ComponentActivity() {
                 val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                 for ((n, pr) in snap.withIndex()) {
+                    if (j.cancelled) break
                     val bmp = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: continue
                     val name = "InkWave_" + stamp + "_" + (n + 1).toString().padStart(3, '0') + ".jpg"
                     val u = DocumentsContract.createDocument(contentResolver, parent, "image/jpeg", name)
@@ -1219,11 +1246,15 @@ class ToolActivity : ComponentActivity() {
                     }
                     bmp.recycle()
                     val done = n + 1
-                    runOnUiThread { busyMsg = tr("Picture ", "Картинка ") + done + " / " + snap.size }
+                    runOnUiThread { if (!j.cancelled) busyMsg = tr("Picture ", "Картинка ") + done + " / " + snap.size }
                 }
             } catch (e: Exception) {
             }
             runOnUiThread {
+                if (j.cancelled) {
+                    if (okCount > 0) toast(tr("Cancelled. " + okCount + " pictures were already saved", "Отменено. Уже сохранено картинок: " + okCount))
+                    return@runOnUiThread
+                }
                 busyMsg = null
                 val msg = if (okCount > 0) tr("Saved " + okCount + " pictures", "Сохранено картинок: " + okCount) else tr("Could not save the pictures", "Не получилось сохранить картинки")
                 dlg = ToolDlg.Message(msg)

@@ -79,6 +79,18 @@ class ScanEditActivity : ComponentActivity() {
     private var scanName by mutableStateOf("")
     private var scanNameAuto = ""
     private var savedId: String? = null
+
+    // Cancel for reading text (OCR). Other busy steps here cannot be cancelled safely.
+    @Volatile private var ocrJob: JobCancel? = null
+    private var cancelAction by mutableStateOf<(() -> Unit)?>(null)
+
+    private fun cancelOcr() {
+        ocrJob?.cancel()
+        ocrJob = null
+        cancelAction = null
+        busyMsg = null
+        toast(tr("Cancelled", "Отменено"))
+    }
     private var shownBmp by mutableStateOf<Bitmap?>(null)
     private var lastBmp: Bitmap? = null
     private var pressing = false
@@ -354,7 +366,7 @@ class ScanEditActivity : ComponentActivity() {
     private fun BusyDlg(msg: String) {
         val beamBg = Ink.colors.bg.toArgb()
         val beam = Ink.colors.primary.toArgb()
-        ScDialog(onDismiss = {}, cancelable = false) {
+        val body: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 AndroidView(
                     factory = { ctx -> ScanBeamView(ctx) },
@@ -367,6 +379,17 @@ class ScanEditActivity : ComponentActivity() {
                 Spacer(Modifier.height(14.dp))
                 InkText(msg, size = 15, color = Ink.colors.text)
             }
+        }
+        val cancel = cancelAction
+        if (cancel != null) {
+            ScDialog(
+                onDismiss = {},
+                cancelable = false,
+                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), cancel) },
+                content = body
+            )
+        } else {
+            ScDialog(onDismiss = {}, cancelable = false, content = body)
         }
     }
 
@@ -769,6 +792,9 @@ class ScanEditActivity : ComponentActivity() {
     private fun runOcr(lang: String) {
         val src = ocrSrc ?: return
         busyMsg = tr("Reading the text...", "Читаю текст...")
+        val j = JobCancel()
+        ocrJob = j
+        cancelAction = { cancelOcr() }
         val block = ocrBlock
         exec.execute {
             val txt = try {
@@ -777,6 +803,9 @@ class ScanEditActivity : ComponentActivity() {
                 ""
             }
             runOnUiThread {
+                if (j.cancelled) return@runOnUiThread
+                ocrJob = null
+                cancelAction = null
                 busyMsg = null
                 if (txt.isBlank()) {
                     toast(tr("No text found. Try a sharper photo", "Текст не найден. Попробуй более чёткое фото"))

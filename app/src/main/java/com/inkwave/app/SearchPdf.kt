@@ -57,7 +57,7 @@ object SearchPdf {
             if (!api.init(base.absolutePath, lang)) return false
             val font = c.assets.open("com/tom_roush/pdfbox/resources/ttf/LiberationSans-Regular.ttf").use { st -> PDType0Font.load(doc, st) }
             for (n in 0 until total) {
-                val bmp = BitmapFactory.decodeFile(File(dir, "p" + n + ".jpg").absolutePath) ?: continue
+                val bmp = SafeBitmap.decode(File(dir, "p" + n + ".jpg").absolutePath, 3000) ?: continue
                 onProg(n + 1, total)
                 val pw = 595f
                 val sc = pw / bmp.width

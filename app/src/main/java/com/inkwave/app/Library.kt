@@ -405,14 +405,7 @@ class LibraryActivity : ComponentActivity() {
             }
         }
         val bm = busyMsg
-        if (bm != null) {
-            ScDialog(onDismiss = {}, cancelable = false) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ExWaveBar(Modifier.size(width = 72.dp, height = 20.dp))
-                    InkText(bm, Modifier.padding(start = 16.dp), size = 15, color = Ink.colors.text)
-                }
-            }
-        }
+        if (bm != null) BusyDialog(bm, cancelAction)
     }
 
     @Composable
@@ -947,20 +940,44 @@ class LibraryActivity : ComponentActivity() {
         }
     }
 
+    // Cancel for the searchable PDF run.
+    @Volatile private var job: JobCancel? = null
+    private var cancelAction by mutableStateOf<(() -> Unit)?>(null)
+
+    private fun cancelJob() {
+        job?.cancel()
+        job = null
+        cancelAction = null
+        busyMsg = null
+        TempFiles.delete(searchOut)
+        searchOut = null
+        toast(tr("Cancelled", "Отменено"))
+    }
+
     private fun startSearchable(si: ScanItem, lang: String) {
         TempFiles.delete(searchOut)
         val out = TempFiles.fresh(cacheDir, "search", ".pdf")
         searchOut = out
         busyMsg = tr("Reading the pages...", "Читаю страницы...")
+        job?.cancel()
+        val j = JobCancel()
+        job = j
+        cancelAction = { cancelJob() }
         Thread {
             val ok = try {
                 SearchPdf.build(this, File(ScanImg.scansDir(this), si.id), lang, out) { n, total ->
-                    runOnUiThread { busyMsg = tr("Page ", "Страница ") + n + " / " + total }
+                    j.check()
+                    runOnUiThread { if (!j.cancelled) busyMsg = tr("Page ", "Страница ") + n + " / " + total }
                 }
             } catch (e: Throwable) {
                 false
             }
             runOnUiThread {
+                if (j.cancelled) {
+                    TempFiles.delete(out)
+                    return@runOnUiThread
+                }
+                cancelAction = null
                 busyMsg = null
                 if (!ok) {
                     toast(tr("Could not make the searchable PDF", "Не получилось создать PDF с поиском"))

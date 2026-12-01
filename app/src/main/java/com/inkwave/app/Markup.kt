@@ -451,11 +451,7 @@ class MarkupActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val pagePath = intent.getStringExtra("page") ?: ""
-        val pageBmp = try {
-            BitmapFactory.decodeFile(pagePath)
-        } catch (e: Throwable) {
-            null
-        }
+        val pageBmp = SafeBitmap.decode(pagePath)
         if (pageBmp == null) {
             finish()
             return

@@ -381,6 +381,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
     var menu by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
+    var importJob by remember { mutableStateOf<JobCancel?>(null) }
     val ctx = LocalContext.current
     val canImport = uri != null && uri.authority != "com.inkwave.app.scans"
     var info by remember { mutableStateOf(false) }
@@ -492,10 +493,14 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 if (canImport) ScRow(tr("Add to My scans", "Добавить в Мои сканы")) {
                     menu = false
                     importing = true
+                    val jc = JobCancel()
+                    importJob = jc
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { PdfImport.import(ctx, uri!!, st.name) }
+                        val r = withContext(Dispatchers.IO) { PdfImport.import(ctx, uri!!, st.name, jc) }
                         importing = false
+                        importJob = null
                         val msg = when (r) {
+                            is PdfImport.Result.Cancelled -> tr("Cancelled", "Отменено")
                             is PdfImport.Result.Ok -> tr("Added to My scans", "Добавлено в «Мои сканы»")
                             is PdfImport.Result.Locked -> pvMsg("locked")
                             is PdfImport.Result.TooManyPages -> tr("Too many pages to add (the limit is " + PdfImport.MAX_PAGES + ")", "Слишком много страниц (максимум " + PdfImport.MAX_PAGES + ")")
@@ -514,13 +519,10 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
         }
     }
     if (importing) {
-        ScDialog(onDismiss = {}, cancelable = false) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExWaveSpinner(Modifier.size(28.dp))
-                Spacer(Modifier.width(16.dp))
-                InkText(tr("Adding to My scans...", "Добавляю в «Мои сканы»..."), size = 16)
-            }
-        }
+        BusyDialog(
+            tr("Adding to My scans...", "Добавляю в «Мои сканы»..."),
+            { importJob?.cancel(); importing = false }
+        )
     }
     if (tools) {
         DocToolsDialog(onDismiss = { tools = false }, onPick = { id -> tools = false; onTool(id) })

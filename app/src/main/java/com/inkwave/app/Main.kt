@@ -442,6 +442,28 @@ class MainActivity : ComponentActivity() {
     private var shownSig = 0
     private var docMode = false
 
+    // Cancel for long runs (Compress, Protect, Unlock, make a PDF).
+    @Volatile private var job: JobCancel? = null
+    private var cancelAction by mutableStateOf<(() -> Unit)?>(null)
+
+    private fun startJob(): JobCancel {
+        job?.cancel()
+        val j = JobCancel()
+        job = j
+        return j
+    }
+
+    private fun cancelJob() {
+        job?.cancel()
+        job = null
+        cancelAction = null
+        busyMsg = null
+        TempFiles.delete(tmpPdf)
+        tmpPdf = null
+        Toast.makeText(this, tr("Cancelled", "Отменено"), Toast.LENGTH_SHORT).show()
+        finishIfDoc()
+    }
+
     // When this screen was opened from a document, it closes itself at the end of the tool's steps.
     private fun finishIfDoc() {
         if (docMode) finish()
@@ -594,15 +616,7 @@ class MainActivity : ComponentActivity() {
     private fun MainDialogs() {
         val c = Ink.colors
         val bm = busyMsg
-        if (bm != null) {
-            ScDialog(onDismiss = {}, cancelable = false) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ExWaveSpinner(Modifier.size(28.dp))
-                    Spacer(Modifier.width(16.dp))
-                    InkText(bm, size = 16, color = c.text)
-                }
-            }
-        }
+        if (bm != null) BusyDialog(bm, cancelAction)
         val lv = levelDlg
         if (lv != null) {
             val names = listOf(tr("Small file", "Маленький файл"), tr("Balanced", "Баланс"), tr("Best quality", "Лучшее качество"))
@@ -712,6 +726,7 @@ class MainActivity : ComponentActivity() {
         TempFiles.delete(tmpPdf)
         val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
+        val j = startJob()
         val maxSide = if (level == 0) 1000 else if (level == 1) 1600 else 2400
         val q = if (level == 0) 0.5f else if (level == 1) 0.7f else 0.85f
         Thread {
@@ -728,8 +743,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val done = HashMap<Any, PDImageXObject>()
                         for (pi in 0 until doc.numberOfPages) {
+                            j.check()
                             val res = doc.getPage(pi).resources ?: continue
                             for (nm in res.xObjectNames.toList()) {
+                                j.check()
                                 try {
                                     val xo = res.getXObject(nm)
                                     if (xo is PDImageXObject) {
@@ -758,6 +775,10 @@ class MainActivity : ComponentActivity() {
             val o1 = osz
             val n1 = nsz
             runOnUiThread {
+                if (j.cancelled) {
+                    TempFiles.delete(out)
+                    return@runOnUiThread
+                }
                 busyMsg = null
                 if (err == 0) {
                     if (o1 > 0) {
@@ -795,6 +816,7 @@ class MainActivity : ComponentActivity() {
         TempFiles.delete(tmpPdf)
         val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
+        val j = startJob()
         Thread {
             var err = 0
             try {
@@ -828,6 +850,10 @@ class MainActivity : ComponentActivity() {
                 err = 1
             }
             runOnUiThread {
+                if (j.cancelled) {
+                    TempFiles.delete(out)
+                    return@runOnUiThread
+                }
                 busyMsg = null
                 if (err == 0) {
                     val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
@@ -850,7 +876,8 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun showBusy(msg: String) {
+    private fun showBusy(msg: String, cancelable: Boolean = true) {
+        cancelAction = if (cancelable) ({ cancelJob() }) else null
         busyMsg = msg
     }
 
@@ -859,9 +886,14 @@ class MainActivity : ComponentActivity() {
         TempFiles.delete(tmpPdf)
         val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
+        val j = startJob()
         Thread {
             val ok = buildPdf(uris, out)
             runOnUiThread {
+                if (j.cancelled) {
+                    TempFiles.delete(out)
+                    return@runOnUiThread
+                }
                 busyMsg = null
                 if (!ok) {
                     Toast.makeText(this, tr("Could not make the PDF", "Не получилось создать PDF"), Toast.LENGTH_LONG).show()
@@ -913,6 +945,7 @@ class MainActivity : ComponentActivity() {
             var n = 0
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             for (u in uris) {
+                job?.check()
                 val bmp = decode(u, 2200) ?: continue
                 val land = bmp.width > bmp.height
                 val pw = if (land) 842 else 595
@@ -944,7 +977,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveTo(u: Uri) {
         val src = tmpPdf ?: return
-        showBusy(tr("Saving...", "Сохраняю..."))
+        showBusy(tr("Saving...", "Сохраняю..."), false)
         Thread {
             var ok = true
             try {

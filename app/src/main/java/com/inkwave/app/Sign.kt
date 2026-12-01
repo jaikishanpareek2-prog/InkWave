@@ -94,11 +94,7 @@ object SigKit {
         val k = f.absolutePath + "|" + f.lastModified()
         val c = cache.get(k)
         if (c != null) return c
-        val b = try {
-            BitmapFactory.decodeFile(f.absolutePath)
-        } catch (e: Throwable) {
-            null
-        }
+        val b = SafeBitmap.decode(f.absolutePath)
         if (b != null) cache.put(k, b)
         return b
     }
@@ -441,11 +437,7 @@ class SignPlaceActivity : ComponentActivity() {
         super.onCreate(b)
         val pagePath = intent.getStringExtra("page") ?: ""
         val sigPath = intent.getStringExtra("sig") ?: ""
-        val pageBmp = try {
-            BitmapFactory.decodeFile(pagePath)
-        } catch (e: Throwable) {
-            null
-        }
+        val pageBmp = SafeBitmap.decode(pagePath)
         val sigBmp = SigKit.bitmap(File(sigPath))
         if (pageBmp == null || sigBmp == null) {
             finish()

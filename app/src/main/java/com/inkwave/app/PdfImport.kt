@@ -24,6 +24,7 @@ object PdfImport {
         object TooManyPages : Result()
         object TooBig : Result()
         object Failed : Result()
+        object Cancelled : Result()
     }
 
     /** Size in pixels for a page of [w] by [h] points, with the longer side at [longSide]. */
@@ -35,7 +36,7 @@ object PdfImport {
 
     fun metaText(name: String, now: Long, pages: Int): String = name.replace('\n', ' ').replace('\r', ' ').trim().ifEmpty { "Document" } + "\n" + now + "\n" + pages + "\n"
 
-    fun import(ctx: Context, uri: Uri, name: String): Result {
+    fun import(ctx: Context, uri: Uri, name: String, cancel: JobCancel? = null): Result {
         val id = "s" + System.currentTimeMillis()
         val dir = File(ScanImg.scansDir(ctx), id)
         var done = false
@@ -68,6 +69,7 @@ object PdfImport {
                 if (count < 1) return Result.Failed
                 if (count > MAX_PAGES) return Result.TooManyPages
                 for (n in 0 until count) {
+                    if (cancel != null && cancel.cancelled) return Result.Cancelled
                     val p = r.openPage(n)
                     try {
                         val sz = pixelSize(p.width, p.height, LONG_SIDE)
