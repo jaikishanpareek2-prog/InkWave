@@ -742,8 +742,10 @@ class MainActivity : ComponentActivity() {
                         err = 3
                     } else {
                         val done = HashMap<Any, PDImageXObject>()
-                        for (pi in 0 until doc.numberOfPages) {
+                        val pageTotal = doc.numberOfPages
+                        for (pi in 0 until pageTotal) {
                             j.check()
+                            runOnUiThread { if (!j.cancelled) busyMsg = tr("Making the file smaller... ", "Уменьшаю файл... ") + (pi + 1) + " / " + pageTotal }
                             val res = doc.getPage(pi).resources ?: continue
                             for (nm in res.xObjectNames.toList()) {
                                 j.check()
@@ -944,8 +946,10 @@ class MainActivity : ComponentActivity() {
         try {
             var n = 0
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            for (u in uris) {
+            for ((ui, u) in uris.withIndex()) {
                 job?.check()
+                val cj = job
+                runOnUiThread { if (cj != null && !cj.cancelled) busyMsg = tr("Making your PDF... ", "Создаю PDF... ") + (ui + 1) + " / " + uris.size }
                 val bmp = decode(u, 2200) ?: continue
                 val land = bmp.width > bmp.height
                 val pw = if (land) 842 else 595

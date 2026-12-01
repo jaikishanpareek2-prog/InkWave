@@ -1,6 +1,14 @@
 package com.inkwave.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,14 +40,34 @@ class JobCancel {
     }
 }
 
-/** The "please wait" dialog. With [onCancel] it also shows a Cancel button. */
+/** Reads a trailing "n / total" from a busy message and returns n / total, or null when there is none. */
+fun progressOf(msg: String): Float? {
+    val m = Regex("(\\d+) / (\\d+)$").find(msg.trim()) ?: return null
+    val n = m.groupValues[1].toLongOrNull() ?: return null
+    val t = m.groupValues[2].toLongOrNull() ?: return null
+    if (t <= 0 || n > t) return null
+    return n.toFloat() / t.toFloat()
+}
+
+/** The "please wait" dialog. With [onCancel] it also shows a Cancel button. A trailing "n / total" in [msg] shows a progress bar. */
 @Composable
 fun BusyDialog(msg: String, onCancel: (() -> Unit)?) {
+    val p = progressOf(msg)
     val body: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ExWaveSpinner(Modifier.size(28.dp))
-            Spacer(Modifier.width(16.dp))
-            InkText(msg, size = 16, color = Ink.colors.text)
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExWaveSpinner(Modifier.size(28.dp))
+                Spacer(Modifier.width(16.dp))
+                InkText(msg, size = 16, color = Ink.colors.text)
+            }
+            if (p != null) {
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Ink.colors.outline)
+                ) {
+                    Box(Modifier.fillMaxWidth(p).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(Ink.colors.primary))
+                }
+            }
         }
     }
     if (onCancel != null) {
