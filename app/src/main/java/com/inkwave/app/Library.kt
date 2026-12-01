@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,6 +70,9 @@ sealed class LibDlg {
     class Delete(val si: ScanItem) : LibDlg()
     object MoveMany : LibDlg()
     object DeleteMany : LibDlg()
+    class TrashItem(val t: TrashedScan) : LibDlg()
+    class DeleteForever(val t: TrashedScan) : LibDlg()
+    object EmptyTrash : LibDlg()
 }
 
 class LibraryActivity : ComponentActivity() {
@@ -84,6 +88,8 @@ class LibraryActivity : ComponentActivity() {
     private var rev by mutableIntStateOf(0)
     private var queryRaw by mutableStateOf("")
     private var showFav by mutableStateOf(false)
+    private var showTrash by mutableStateOf(false)
+    private val trashed = ArrayList<TrashedScan>()
     private var curFolder by mutableStateOf<String?>(null)
     private var dlg by mutableStateOf<LibDlg?>(null)
     private var busyMsg by mutableStateOf<String?>(null)
@@ -169,33 +175,46 @@ class LibraryActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item(key = "chip_all") {
-                        ExToggle(tr("All", "Все"), selected = !showFav && curFolder == null) {
+                        ExToggle(tr("All", "Все"), selected = !showFav && !showTrash && curFolder == null) {
                             showFav = false
+                            showTrash = false
                             curFolder = null
                         }
                     }
                     item(key = "chip_fav") {
-                        ExToggle("★ " + tr("Favorites", "Избранное"), selected = showFav) {
+                        ExToggle("★ " + tr("Favorites", "Избранное"), selected = showFav && !showTrash) {
                             showFav = true
+                            showTrash = false
                             curFolder = null
                         }
                     }
                     items(folders.toList(), key = { "f_" + it }) { fo ->
                         ExToggle(
                             fo,
-                            selected = !showFav && curFolder == fo,
+                            selected = !showFav && !showTrash && curFolder == fo,
                             leading = IconKind.FOLDER,
                             onLong = { dlg = LibDlg.FolderMenu(fo) }
                         ) {
                             showFav = false
+                            showTrash = false
                             curFolder = fo
                         }
                     }
                     item(key = "chip_new") {
                         ExToggle("+ " + tr("Folder", "Папка"), selected = false) { dlg = LibDlg.FolderName(null, null) }
                     }
+                    item(key = "chip_trash") {
+                        ExToggle(tr("Trash", "Корзина") + (if (trashed.isNotEmpty()) " " + trashed.size else ""), selected = showTrash) {
+                            sel.clear()
+                            showTrash = true
+                            showFav = false
+                            curFolder = null
+                        }
+                    }
                 }
-                if (all.isEmpty() || shown.isEmpty()) {
+                if (showTrash) {
+                    TrashList()
+                } else if (all.isEmpty() || shown.isEmpty()) {
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -229,7 +248,7 @@ class LibraryActivity : ComponentActivity() {
                     listOf(
                         "★" to { favMany() },
                         tr("Folder", "Папка") to { dlg = LibDlg.MoveMany },
-                        tr("Delete", "Удалить") to { dlg = LibDlg.DeleteMany }
+                        tr("Trash", "Корзина") to { dlg = LibDlg.DeleteMany }
                     ),
                     { sel.clear() },
                     Modifier
@@ -338,22 +357,23 @@ class LibraryActivity : ComponentActivity() {
         ScDialog(
             onDismiss = { dlg = null },
             confirm = {
-                ScTextBtn(tr("Delete", "Удалить"), {
-                    for (id in sel.toList()) {
-                        File(ScanImg.scansDir(this@LibraryActivity), id).deleteRecursively()
-                        thumbs.remove(id)
-                        favs.remove(id)
-                        folderOf.remove(id)
-                    }
+                ScTextBtn(tr("To Trash", "В корзину"), {
+                    var moved = 0
+                    for (id in sel.toList()) if (moveToTrash(id)) moved++
                     sel.clear()
                     saveLib()
                     dlg = null
                     load()
+                    toast(tr("Moved to Trash: ", "Перемещено в корзину: ") + moved)
                 })
             },
             dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
         ) {
-            InkText(tr("Delete ", "Удалить ") + n + tr(" scans?", " сканов?"), size = 15, color = Ink.colors.text)
+            InkText(
+                tr("Move " + n + " selected to Trash? You can bring them back for " + ScanTrash.KEEP_DAYS + " days.",
+                    "Переместить выбранные (" + n + ") в корзину? Их можно вернуть в течение " + ScanTrash.KEEP_DAYS + " дней."),
+                size = 15, color = Ink.colors.text
+            )
         }
     }
 
@@ -370,6 +390,9 @@ class LibraryActivity : ComponentActivity() {
             is LibDlg.Delete -> DeleteDlg(d.si)
             is LibDlg.MoveMany -> MoveManyDlg()
             is LibDlg.DeleteMany -> DeleteManyDlg()
+            is LibDlg.TrashItem -> TrashItemDlg(d.t)
+            is LibDlg.DeleteForever -> DeleteForeverDlg(d.t)
+            is LibDlg.EmptyTrash -> EmptyTrashDlg()
             null -> {
             }
         }
@@ -387,7 +410,7 @@ class LibraryActivity : ComponentActivity() {
     @Composable
     private fun ActionsDlg(si: ScanItem) {
         val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites ★", "В избранное ★")
-        val delLabel = tr("Delete", "Удалить")
+        val delLabel = tr("Move to Trash", "В корзину")
         val rows: List<Pair<String, () -> Unit>> = listOf(
             tr("Open", "Открыть") to { openPdf(si) },
             tr("Print", "Печать") to { printPdf(si) },
@@ -557,19 +580,175 @@ class LibraryActivity : ComponentActivity() {
         ScDialog(
             onDismiss = { dlg = null },
             confirm = {
-                ScTextBtn(tr("Delete", "Удалить"), {
-                    File(ScanImg.scansDir(this@LibraryActivity), si.id).deleteRecursively()
-                    thumbs.remove(si.id)
-                    favs.remove(si.id)
-                    folderOf.remove(si.id)
+                ScTextBtn(tr("To Trash", "В корзину"), {
+                    val ok = moveToTrash(si.id)
                     saveLib()
+                    dlg = null
+                    load()
+                    toast(if (ok) tr("Moved to Trash. You can restore it from the Trash tab.", "Перемещено в корзину. Вернуть можно на вкладке «Корзина».") else tr("Could not move to Trash", "Не получилось переместить в корзину"))
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(
+                tr("Move this scan to Trash? You can bring it back for " + ScanTrash.KEEP_DAYS + " days.",
+                    "Переместить этот скан в корзину? Его можно вернуть в течение " + ScanTrash.KEEP_DAYS + " дней."),
+                size = 15, color = Ink.colors.text
+            )
+        }
+    }
+
+    // Moves a scan to the Trash and forgets its folder and favourite mark here (the Trash remembers them).
+    private fun moveToTrash(id: String): Boolean {
+        val ok = ScanTrash.trash(filesDir, id, folderOf[id], favs.contains(id), System.currentTimeMillis())
+        if (ok) {
+            thumbs.remove(id)
+            favs.remove(id)
+            folderOf.remove(id)
+        }
+        return ok
+    }
+
+    private fun restoreFromTrash(t: TrashedScan) {
+        if (ScanTrash.restore(filesDir, t.id)) {
+            val fo = t.folder
+            if (fo != null) {
+                if (!folders.contains(fo)) folders.add(fo)
+                folderOf[t.id] = fo
+            }
+            if (t.favorite) favs.add(t.id)
+            saveLib()
+            toast(tr("Restored", "Восстановлено"))
+        } else {
+            toast(tr("Could not restore this scan", "Не получилось восстановить скан"))
+        }
+        load()
+    }
+
+    @Composable
+    private fun ColumnScope.TrashList() {
+        if (trashed.isEmpty()) {
+            Box(
+                Modifier.fillMaxWidth().padding(start = 30.dp, end = 30.dp, top = 40.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                InkText(
+                    tr("The Trash is empty. Deleted scans wait here for " + ScanTrash.KEEP_DAYS + " days.", "Корзина пуста. Удалённые сканы лежат здесь " + ScanTrash.KEEP_DAYS + " дней."),
+                    size = 16,
+                    color = Ink.colors.subtle
+                )
+            }
+            return
+        }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "trash_head") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    InkText(
+                        tr("Scans are removed for good after " + ScanTrash.KEEP_DAYS + " days.", "Сканы удаляются навсегда через " + ScanTrash.KEEP_DAYS + " дней."),
+                        Modifier.weight(1f),
+                        size = 13,
+                        color = Ink.colors.subtle,
+                        maxLines = 2
+                    )
+                    ScTextBtn(tr("Empty Trash", "Очистить"), { dlg = LibDlg.EmptyTrash })
+                }
+            }
+            items(trashed.toList(), key = { "t_" + it.id }) { t -> TrashCard(t) }
+        }
+    }
+
+    @Composable
+    private fun TrashCard(t: TrashedScan) {
+        val tb by produceState<Bitmap?>(null, t.id) {
+            value = withContext(Dispatchers.IO) {
+                try {
+                    BitmapFactory.decodeFile(File(File(ScanTrash.dir(filesDir), t.id), "thumb.jpg").absolutePath)
+                } catch (e: Throwable) {
+                    null
+                }
+            }
+        }
+        val left = ScanTrash.daysLeft(t.deletedAt, System.currentTimeMillis())
+        val meta = t.pages.toString() + tr(" pages", " стр.") + "  ·  " + tr("" + left + " days left", "осталось дней: " + left)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .scTap { dlg = LibDlg.TrashItem(t) }
+                .clip(Ink.shapes.card)
+                .background(Ink.colors.surface2)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(76.dp, 104.dp).clip(Ink.shapes.medium).background(Ink.colors.bg)) {
+                val bmp = tb
+                if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                InkText(t.name, size = 17, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                InkText(meta, size = 13, color = Ink.colors.subtle, maxLines = 2)
+            }
+        }
+    }
+
+    @Composable
+    private fun TrashItemDlg(t: TrashedScan) {
+        ScDialog(
+            title = t.name,
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column {
+                ScRow(tr("Restore", "Восстановить")) {
+                    dlg = null
+                    restoreFromTrash(t)
+                }
+                ScRow(tr("Delete for good", "Удалить навсегда"), danger = true) { dlg = LibDlg.DeleteForever(t) }
+            }
+        }
+    }
+
+    @Composable
+    private fun DeleteForeverDlg(t: TrashedScan) {
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Delete for good", "Удалить навсегда"), {
+                    ScanTrash.deleteForever(filesDir, t.id)
                     dlg = null
                     load()
                 })
             },
             dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
         ) {
-            InkText(tr("Delete this scan?", "Удалить этот скан?"), size = 15, color = Ink.colors.text)
+            InkText(
+                tr("Delete this scan for good? This cannot be undone.", "Удалить этот скан навсегда? Это нельзя отменить."),
+                size = 15, color = Ink.colors.text
+            )
+        }
+    }
+
+    @Composable
+    private fun EmptyTrashDlg() {
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Empty Trash", "Очистить корзину"), {
+                    ScanTrash.empty(filesDir)
+                    dlg = null
+                    load()
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(
+                tr("Delete everything in the Trash for good? This cannot be undone.", "Удалить всё из корзины навсегда? Это нельзя отменить."),
+                size = 15, color = Ink.colors.text
+            )
         }
     }
 
@@ -587,6 +766,12 @@ class LibraryActivity : ComponentActivity() {
 
     private fun load() {
         loadLib()
+        try {
+            ScanTrash.purgeExpired(filesDir, System.currentTimeMillis())
+            trashed.clear()
+            trashed.addAll(ScanTrash.list(filesDir, System.currentTimeMillis()))
+        } catch (e: Exception) {
+        }
         all.clear()
         val dirs = ScanImg.scansDir(this).listFiles()
         if (dirs != null) {

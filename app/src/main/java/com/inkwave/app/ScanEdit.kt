@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -77,6 +78,7 @@ class ScanEditActivity : ComponentActivity() {
     private var token = 0
     private var scanName by mutableStateOf("")
     private var scanNameAuto = ""
+    private var savedId: String? = null
     private var shownBmp by mutableStateOf<Bitmap?>(null)
     private var lastBmp: Bitmap? = null
     private var pressing = false
@@ -536,28 +538,72 @@ class ScanEditActivity : ComponentActivity() {
         }
     }
 
+    private fun savedUri(): Uri? {
+        val id = savedId ?: return null
+        return Uri.parse("content://com.inkwave.app.scans/" + id + "/scan.pdf")
+    }
+
+    private fun openSaved() {
+        val u = savedUri() ?: return
+        try {
+            val i = Intent(Intent.ACTION_VIEW)
+            i.setDataAndType(u, "application/pdf")
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(i)
+        } catch (e: Exception) {
+            toast(tr("No PDF viewer found", "Нет приложения для PDF"))
+        }
+    }
+
+    private fun shareSaved() {
+        val u = savedUri() ?: return
+        try {
+            val i = Intent(Intent.ACTION_SEND)
+            i.type = "application/pdf"
+            i.putExtra(Intent.EXTRA_STREAM, u)
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, tr("Share PDF", "Поделиться PDF")))
+        } catch (e: Exception) {
+            toast(tr("Could not share", "Не получилось поделиться"))
+        }
+    }
+
+    private fun printSaved() {
+        val u = savedUri() ?: return
+        try {
+            InkWavePrinter.printPdf(this, u, scanName)
+        } catch (e: Exception) {
+            toast(tr("Could not start printing", "Не удалось запустить печать"))
+        }
+    }
+
     @Composable
     private fun SavedDlg() {
         ScDialog(
+            title = tr("Your scan is saved", "Скан сохранён"),
             onDismiss = {},
             cancelable = false,
-            confirm = {
-                ScTextBtn(tr("My scans", "Мои сканы"), {
-                    dlg = null
-                    ScanSession.reset()
-                    startActivity(Intent(this@ScanEditActivity, LibraryActivity::class.java))
-                    finish()
-                })
-            },
             dismiss = {
-                ScTextBtn(tr("Close", "Закрыть"), {
+                ScTextBtn(tr("Done", "Готово"), {
                     dlg = null
                     ScanSession.reset()
                     finish()
                 })
             }
         ) {
-            InkText(tr("Your scan is saved", "Скан сохранён"), size = 16, color = Ink.colors.text)
+            Column {
+                ScRow(tr("Open", "Открыть")) { openSaved() }
+                ScRow(tr("Share", "Поделиться")) { shareSaved() }
+                ScRow(tr("Print", "Печать")) { printSaved() }
+                ScRow(tr("My scans", "Мои сканы")) {
+                    dlg = null
+                    ScanSession.reset()
+                    startActivity(Intent(this@ScanEditActivity, LibraryActivity::class.java))
+                    finish()
+                }
+            }
         }
     }
 
@@ -984,6 +1030,7 @@ class ScanEditActivity : ComponentActivity() {
                     toast(tr("Could not save the scan", "Не получилось сохранить скан"))
                 } else {
                     InkNotify.event(this, "scan", tr("Scan saved", "Скан сохранён"), tr("Your scan is ready in My scans.", "Ваш скан готов в разделе «Мои сканы»."))
+                    savedId = id
                     dlg = ScanDlg.Saved
                 }
             }
