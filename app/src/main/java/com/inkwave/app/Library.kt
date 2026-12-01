@@ -413,6 +413,7 @@ class LibraryActivity : ComponentActivity() {
         val delLabel = tr("Move to Trash", "В корзину")
         val rows: List<Pair<String, () -> Unit>> = listOf(
             tr("Open", "Открыть") to { openPdf(si) },
+            tr("Open in another app", "Открыть в другом приложении") to { openPdfElsewhere(si) },
             tr("Print", "Печать") to { printPdf(si) },
             tr("Share PDF", "Поделиться PDF") to { sharePdf(si) },
             tr("Share as pictures", "Поделиться картинками") to { shareImages(si) },
@@ -806,6 +807,14 @@ class LibraryActivity : ComponentActivity() {
     }
 
     private fun openPdf(si: ScanItem) {
+        try {
+            PdfViewActivity.open(this, uriOf(si))
+        } catch (e: Exception) {
+            toast(tr("Could not open the PDF", "Не удалось открыть PDF"))
+        }
+    }
+
+    private fun openPdfElsewhere(si: ScanItem) {
         try {
             val i = Intent(Intent.ACTION_VIEW)
             i.setDataAndType(uriOf(si), "application/pdf")

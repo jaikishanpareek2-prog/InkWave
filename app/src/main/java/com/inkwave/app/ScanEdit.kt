@@ -546,13 +546,9 @@ class ScanEditActivity : ComponentActivity() {
     private fun openSaved() {
         val u = savedUri() ?: return
         try {
-            val i = Intent(Intent.ACTION_VIEW)
-            i.setDataAndType(u, "application/pdf")
-            i.clipData = ClipData.newRawUri("", u)
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(i)
+            PdfViewActivity.open(this, u)
         } catch (e: Exception) {
-            toast(tr("No PDF viewer found", "Нет приложения для PDF"))
+            toast(tr("Could not open the PDF", "Не удалось открыть PDF"))
         }
     }
 

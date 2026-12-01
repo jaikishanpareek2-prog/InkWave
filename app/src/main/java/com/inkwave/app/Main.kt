@@ -604,12 +604,9 @@ class MainActivity : ComponentActivity() {
                     ScTextBtn(tr("Open", "Открыть"), {
                         savedDlg = null
                         try {
-                            val v = Intent(Intent.ACTION_VIEW)
-                            v.setDataAndType(sv, "application/pdf")
-                            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            startActivity(v)
+                            PdfViewActivity.open(this, sv)
                         } catch (e: Exception) {
-                            Toast.makeText(this, tr("No PDF viewer found", "Нет приложения для PDF"), Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, tr("Could not open the PDF", "Не удалось открыть PDF"), Toast.LENGTH_LONG).show()
                         }
                     })
                 },

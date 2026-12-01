@@ -883,12 +883,9 @@ class ToolActivity : ComponentActivity() {
                     ScTextBtn(tr("Open", "Открыть"), {
                         dlg = null
                         try {
-                            val v = Intent(Intent.ACTION_VIEW)
-                            v.setDataAndType(d.u, "application/pdf")
-                            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            startActivity(v)
+                            PdfViewActivity.open(this, d.u)
                         } catch (e: Exception) {
-                            toast(tr("No PDF viewer found", "Нет приложения для PDF"))
+                            toast(tr("Could not open the PDF", "Не удалось открыть PDF"))
                         }
                     })
                 },

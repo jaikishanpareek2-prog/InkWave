@@ -146,12 +146,9 @@ fun loadRecents(ctx: Context, limit: Int): RecentData {
 
 fun openScanPdf(ctx: Context, id: String) {
     try {
-        val i = Intent(Intent.ACTION_VIEW)
-        i.setDataAndType(Uri.parse("content://com.inkwave.app.scans/" + id + "/scan.pdf"), "application/pdf")
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(i)
+        PdfViewActivity.open(ctx, Uri.parse("content://com.inkwave.app.scans/" + id + "/scan.pdf"))
     } catch (e: Exception) {
-        Toast.makeText(ctx, tr("No PDF viewer found", "Нет приложения для PDF"), Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, tr("Could not open the PDF", "Не удалось открыть PDF"), Toast.LENGTH_LONG).show()
     }
 }
 

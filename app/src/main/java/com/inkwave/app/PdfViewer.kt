@@ -1,0 +1,565 @@
+package com.inkwave.app
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.util.LruCache
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Pure helpers for the viewer, kept apart so they can be tested without a phone. */
+object PdfViewMath {
+    const val MIN_ZOOM = 1f
+    const val MAX_ZOOM = 4f
+
+    fun clampZoom(z: Float): Float = if (z.isNaN()) MIN_ZOOM else z.coerceIn(MIN_ZOOM, MAX_ZOOM)
+
+    /** Double tap: zoom in to 2x from anything below 1.5x, otherwise back to 1x. */
+    fun doubleTapZoom(current: Float): Float = if (current < 1.5f) 2f else 1f
+
+    /** Height of a page shown [widthDp] wide, from the page's own size. Never zero. */
+    fun pageHeight(widthDp: Float, pageW: Int, pageH: Int): Float =
+        if (pageW <= 0 || pageH <= 0) widthDp * 1.414f else widthDp * pageH / pageW
+
+    /** Pixel width to render a page at: the shown width, never more than [cap], never less than 64. */
+    fun renderWidth(widthDp: Float, density: Float, cap: Int): Int = min((widthDp * density).toInt(), cap).coerceAtLeast(64)
+
+    fun pageLabel(index: Int, count: Int): String = (index + 1).coerceIn(1, count.coerceAtLeast(1)).toString() + " / " + count
+}
+
+/** Opens a PDF in InkWave. Only content:// links are accepted, because this screen can be reached from other apps. */
+class PdfViewActivity : ComponentActivity() {
+    private var uri: Uri? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        uri = intent.data?.takeIf { it.scheme == "content" }
+        val u = uri
+        setContent {
+            val ctx = LocalContext.current
+            val cfg = remember { ThemeStore.load(ctx) }
+            InkWaveTheme(cfg) {
+                InkSystemBars()
+                PdfViewScreen(
+                    uri = u,
+                    onBack = { finish() },
+                    onShare = { name -> if (u != null) shareUri(u, name) },
+                    onPrint = { name -> if (u != null) printUri(u, name) },
+                    onOther = { if (u != null) openElsewhere(u) }
+                )
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) File(cacheDir, COPY_NAME).delete()
+    }
+
+    private fun shareUri(u: Uri, name: String) {
+        try {
+            val i = Intent(Intent.ACTION_SEND)
+            i.type = "application/pdf"
+            i.putExtra(Intent.EXTRA_STREAM, u)
+            i.putExtra(Intent.EXTRA_SUBJECT, name)
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, tr("Share PDF", "Поделиться PDF")))
+        } catch (e: Exception) {
+            Toast.makeText(this, tr("Could not share", "Не получилось поделиться"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun printUri(u: Uri, name: String) {
+        try {
+            InkWavePrinter.printPdf(this, u, name)
+        } catch (e: Exception) {
+            Toast.makeText(this, tr("Could not start printing", "Не удалось запустить печать"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openElsewhere(u: Uri) {
+        try {
+            val i = Intent(Intent.ACTION_VIEW)
+            i.setDataAndType(u, "application/pdf")
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, tr("Open with", "Открыть в")))
+        } catch (e: Exception) {
+            Toast.makeText(this, tr("No other PDF app found", "Другого приложения для PDF нет"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    companion object {
+        const val COPY_NAME = "viewer_copy.pdf"
+
+        /** Opens [u] (a content:// link) in InkWave's own viewer. */
+        fun open(ctx: Context, u: Uri) {
+            val i = Intent(ctx, PdfViewActivity::class.java)
+            i.data = u
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            ctx.startActivity(i)
+        }
+    }
+}
+
+private sealed class PvState {
+    object Loading : PvState()
+    class Fail(val msg: String) : PvState()
+    class Ready(val doc: PvDoc, val name: String, val bytes: Long) : PvState()
+}
+
+private class PvDoc(val r: PdfRenderer, val pfd: ParcelFileDescriptor, val dims: List<IntArray>) {
+    private val cache = object : LruCache<String, Bitmap>(40 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+
+    @Volatile private var closed = false
+
+    fun render(i: Int, wPx: Int): Bitmap? {
+        val key = i.toString() + "@" + wPx
+        synchronized(cache) { cache.get(key)?.let { return it } }
+        return synchronized(this) {
+            if (closed) return null
+            try {
+                val p = r.openPage(i)
+                try {
+                    val h = (wPx.toLong() * p.height / p.width).toInt().coerceIn(1, 6000)
+                    val b = Bitmap.createBitmap(wPx, h, Bitmap.Config.ARGB_8888)
+                    b.eraseColor(android.graphics.Color.WHITE)
+                    p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    synchronized(cache) { cache.put(key, b) }
+                    b
+                } finally {
+                    p.close()
+                }
+            } catch (e: Throwable) {
+                null
+            }
+        }
+    }
+
+    fun close() {
+        synchronized(this) {
+            closed = true
+            try { r.close() } catch (e: Exception) {}
+            try { pfd.close() } catch (e: Exception) {}
+        }
+        synchronized(cache) { cache.evictAll() }
+    }
+}
+
+private const val PV_MAX_COPY = 250L * 1024L * 1024L
+
+private fun pvName(ctx: Context, uri: Uri): String {
+    var n = ""
+    try {
+        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) n = c.getString(0) ?: ""
+        }
+    } catch (e: Exception) {
+    }
+    if (n.isEmpty() && uri.authority == "com.inkwave.app.scans") {
+        // Our own scans: take the name from the scan's meta file.
+        val id = uri.pathSegments.firstOrNull()
+        if (id != null) {
+            try {
+                val m = File(File(ScanImg.scansDir(ctx), id), "meta.txt")
+                if (m.exists()) n = m.readLines().firstOrNull() ?: ""
+            } catch (e: Exception) {
+            }
+        }
+    }
+    if (n.isEmpty()) n = uri.lastPathSegment ?: "document"
+    if (n.endsWith(".pdf", ignoreCase = true)) n = n.dropLast(4)
+    return if (n.isBlank()) "document" else n
+}
+
+private fun pvSize(ctx: Context, uri: Uri): Long {
+    try {
+        ctx.contentResolver.openFileDescriptor(uri, "r")?.use { return it.statSize.coerceAtLeast(0L) }
+    } catch (e: Exception) {
+    }
+    return 0L
+}
+
+private fun pvOpen(ctx: Context, uri: Uri): PvState {
+    var pfd: ParcelFileDescriptor? = null
+    try {
+        // PdfRenderer closes the descriptor it is given, so test on one descriptor and read with a fresh one.
+        var seekable = false
+        val probe = ctx.contentResolver.openFileDescriptor(uri, "r")
+        if (probe != null) {
+            try {
+                PdfRenderer(probe).close()
+                seekable = true
+            } catch (e: java.io.IOException) {
+                try { probe.close() } catch (x: Exception) {}
+            }
+        }
+        if (seekable) pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
+        if (pfd == null) {
+            // Not seekable (for example a pipe from another app): work on a private copy.
+            val copy = File(ctx.cacheDir, PdfViewActivity.COPY_NAME)
+            var total = 0L
+            val input = ctx.contentResolver.openInputStream(uri) ?: return PvState.Fail(pvMsg("broken"))
+            input.use { i ->
+                FileOutputStream(copy).use { o ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = i.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > PV_MAX_COPY) {
+                            copy.delete()
+                            return PvState.Fail(pvMsg("toobig"))
+                        }
+                        o.write(buf, 0, n)
+                    }
+                }
+            }
+            pfd = ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        val r = PdfRenderer(pfd!!)
+        if (r.pageCount < 1) {
+            r.close()
+            pfd.close()
+            return PvState.Fail(pvMsg("empty"))
+        }
+        val dims = ArrayList<IntArray>(r.pageCount)
+        for (i in 0 until r.pageCount) {
+            val p = r.openPage(i)
+            dims.add(intArrayOf(p.width, p.height))
+            p.close()
+        }
+        return PvState.Ready(PvDoc(r, pfd, dims), pvName(ctx, uri), pvSize(ctx, uri))
+    } catch (e: SecurityException) {
+        try { pfd?.close() } catch (x: Exception) {}
+        return PvState.Fail(pvMsg("locked"))
+    } catch (e: Throwable) {
+        try { pfd?.close() } catch (x: Exception) {}
+        return PvState.Fail(pvMsg("broken"))
+    }
+}
+
+private fun pvMsg(code: String): String = when (code) {
+    "locked" -> tr(
+        "This PDF is password protected. Remove the password with Unlock in Tools, then open it again.",
+        "Этот PDF защищён паролем. Снимите пароль через «Снять пароль» в инструментах и откройте снова."
+    )
+    "toobig" -> tr("This file is too big to open safely on this phone.", "Этот файл слишком большой, чтобы безопасно открыть его на этом телефоне.")
+    "empty" -> tr("This PDF has no pages.", "В этом PDF нет страниц.")
+    "nolink" -> tr("InkWave could not get access to this file.", "InkWave не получил доступ к этому файлу.")
+    else -> tr("Could not read this PDF. It may be damaged.", "Не удалось прочитать PDF. Возможно, он повреждён.")
+}
+
+private fun pvSizeText(b: Long): String =
+    if (b <= 0L) "" else if (b < 1024L * 1024L) (b / 1024L).coerceAtLeast(1L).toString() + " KB" else String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0)
+
+@Composable
+private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit) {
+    val c = Ink.colors
+    val ctx = LocalContext.current
+    val state by produceState<PvState>(PvState.Loading, uri) {
+        value = withContext(Dispatchers.IO) { if (uri == null) PvState.Fail(pvMsg("nolink")) else pvOpen(ctx, uri) }
+    }
+    val st = state
+    DisposableEffect(st) {
+        onDispose { if (st is PvState.Ready) st.doc.close() }
+    }
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        when (st) {
+            is PvState.Ready -> PvReader(st, onBack, onShare, onPrint, onOther)
+            is PvState.Fail -> Column(
+                Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                InkCard(shape = Ink.shapes.hero, color = c.secondaryContainer) {
+                    InkText(st.msg, size = 16, align = TextAlign.Center)
+                }
+                Spacer(Modifier.height(20.dp))
+                InkButton(tr("Back", "Назад"), onBack, filled = true)
+            }
+            else -> Column(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ExWaveBar(Modifier.width(120.dp).height(28.dp))
+                Spacer(Modifier.height(16.dp))
+                InkText(tr("Opening your PDF...", "Открываю PDF..."), size = 16, weight = FontWeight.Medium, color = c.subtle)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PvReader(st: PvState.Ready, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit) {
+    val c = Ink.colors
+    val density = LocalDensity.current.density
+    val screenW = LocalConfiguration.current.screenWidthDp
+    val doc = st.doc
+    val count = doc.dims.size
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var live by remember { mutableFloatStateOf(1f) }
+    var chrome by remember { mutableStateOf(true) }
+    var menu by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
+    var jump by remember { mutableStateOf(false) }
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val current by remember { derivedStateOf { list.firstVisibleItemIndex.coerceIn(0, count - 1) } }
+    val pageW = (screenW - 24f) * zoom
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    // Two fingers zoom. One finger is left alone so the page still scrolls.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var scale = 1f
+                        var pinched = false
+                        do {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            if (ev.changes.count { it.pressed } >= 2) {
+                                val z = ev.calculateZoom()
+                                if (z != 1f) {
+                                    pinched = true
+                                    scale = (scale * z).coerceIn(0.5f, 6f)
+                                    live = PdfViewMath.clampZoom(zoom * scale) / zoom
+                                    ev.changes.forEach { it.consume() }
+                                }
+                            }
+                        } while (ev.changes.any { it.pressed })
+                        if (pinched) {
+                            zoom = PdfViewMath.clampZoom(zoom * scale)
+                            live = 1f
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { chrome = !chrome },
+                        onDoubleTap = { zoom = PdfViewMath.doubleTapZoom(zoom) }
+                    )
+                }
+        ) {
+            Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+                LazyColumn(
+                    Modifier
+                        .width((pageW + 24f).dp)
+                        .graphicsLayer {
+                            scaleX = live
+                            scaleY = live
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        },
+                    state = list,
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 84.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(count, key = { it }) { i -> PvPage(doc, i, pageW, density) }
+                }
+            }
+        }
+        if (chrome) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(c.bg.copy(alpha = 0.92f))
+                    .systemBarsPadding()
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
+                    .align(Alignment.TopCenter),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScRound(Modifier.semantics { contentDescription = tr("Back", "Назад") }, onClick = onBack) {
+                    InkIcon(IconKind.BACK, c.text, Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                InkText(st.name, modifier = Modifier.weight(1f), size = 20, weight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                ScRound(Modifier.semantics { contentDescription = tr("Print", "Печать") }, onClick = { onPrint(st.name) }) {
+                    InkIcon(IconKind.PRINTER, c.text, Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                ScRound(Modifier.semantics { contentDescription = tr("More", "Ещё") }, onClick = { menu = true }) {
+                    InkText("⋮", size = 22, color = c.text)
+                }
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 18.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(c.surface2)
+                    .scTap { jump = true }
+                    .padding(horizontal = 22.dp, vertical = 12.dp)
+                    .semantics { contentDescription = tr("Go to page", "Перейти на страницу") }
+            ) {
+                InkText(PdfViewMath.pageLabel(current, count), size = 16, weight = FontWeight.Bold)
+            }
+        }
+    }
+
+    if (menu) {
+        ScDialog(
+            title = st.name,
+            onDismiss = { menu = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { menu = false }) }
+        ) {
+            Column {
+                ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name) }
+                ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name) }
+                ScRow(tr("Open in another app", "Открыть в другом приложении")) { menu = false; onOther() }
+                ScRow(tr("Document info", "О документе")) { menu = false; info = true }
+            }
+        }
+    }
+    if (info) {
+        ScDialog(
+            title = tr("Document info", "О документе"),
+            onDismiss = { info = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { info = false }) }
+        ) {
+            Column {
+                InkText(st.name, size = 16, weight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                InkText(tr("Pages: ", "Страниц: ") + count, size = 15)
+                val sz = pvSizeText(st.bytes)
+                if (sz.isNotEmpty()) InkText(tr("Size: ", "Размер: ") + sz, size = 15)
+            }
+        }
+    }
+    if (jump) {
+        var target by remember { mutableFloatStateOf(current.toFloat()) }
+        ScDialog(
+            title = tr("Go to page", "Перейти на страницу"),
+            onDismiss = { jump = false },
+            confirm = {
+                ScTextBtn(tr("Go", "Перейти"), {
+                    jump = false
+                    scope.launch { list.scrollToItem(target.toInt().coerceIn(0, count - 1)) }
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { jump = false }) }
+        ) {
+            Column {
+                InkText(PdfViewMath.pageLabel(target.toInt(), count), size = 18, weight = FontWeight.Bold)
+                if (count > 1) {
+                    Slider(
+                        value = target,
+                        onValueChange = { target = it },
+                        valueRange = 0f..(count - 1).toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = c.primary,
+                            activeTrackColor = c.primary,
+                            inactiveTrackColor = c.surface2
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PvPage(doc: PvDoc, i: Int, wDp: Float, density: Float) {
+    val wPx = PdfViewMath.renderWidth(wDp, density, 2000)
+    val bmp by produceState<Bitmap?>(null, i, wPx) {
+        value = withContext(Dispatchers.IO) { doc.render(i, wPx) }
+    }
+    val d = doc.dims[i]
+    val hDp = PdfViewMath.pageHeight(wDp, d[0], d[1])
+    Box(
+        Modifier
+            .width(wDp.dp)
+            .height(hDp.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+    ) {
+        val b = bmp
+        if (b != null) {
+            Image(
+                bitmap = b.asImageBitmap(),
+                contentDescription = tr("Page ", "Страница ") + (i + 1),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
