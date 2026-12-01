@@ -25,7 +25,8 @@ object TempFiles {
 
     /** A new, empty file with a name nobody else has. */
     fun fresh(cacheDir: File, prefix: String, suffix: String): File =
-        File.createTempFile(prefix + "_", suffix, dir(cacheDir))
+        // createTempFile needs a prefix of at least three characters.
+        File.createTempFile((prefix + "_").padEnd(3, '_'), suffix, dir(cacheDir))
 
     fun delete(f: File?) {
         if (f == null) return
