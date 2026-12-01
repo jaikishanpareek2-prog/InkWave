@@ -112,7 +112,7 @@ val TOOLS = listOf(
     Tool(1, "Split", "Разделить", "Keep chosen pages", "Оставь нужные страницы", AQUA, SKY, true),
     Tool(2, "Rotate", "Повернуть", "Turn pages around", "Поверни страницы", ORCHID, SKY, true),
     Tool(3, "Reorder", "Порядок", "Move or delete pages", "Двигай и удаляй", SAFFRON, CORAL, true),
-    Tool(4, "Images to PDF", "Фото в PDF", "Photos to pages", "Фото в страницы", SKY, AQUA, true),
+    Tool(4, "Photos to PDF", "Фото в PDF", "Photos to pages", "Фото в страницы", SKY, AQUA, true),
     Tool(5, "PDF to images", "PDF в фото", "Pages to pictures", "Страницы в картинки", CORAL, ORCHID, true),
     Tool(6, "Compress", "Сжать", "Make files smaller", "Уменьши размер файла", AQUA, SAFFRON, true),
     Tool(7, "Watermark", "Водяной знак", "Stamp your mark", "Поставь свой знак", ORCHID, CORAL, true),

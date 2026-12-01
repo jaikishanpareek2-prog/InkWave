@@ -67,7 +67,7 @@ class BackupRestoreActivity : ComponentActivity() {
                     Modifier.fillMaxSize().background(Ink.colors.bg).verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BkHeader(tr("Backup & Restore", "Резервное копирование")) { if (busy == null) finish() }
+                    BkHeader(tr("Backup and Restore", "Резервное копирование")) { if (busy == null) finish() }
                     val working = busy
                     val done = result
                     if (working != null) BkStatus(true, working)

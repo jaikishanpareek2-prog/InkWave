@@ -702,7 +702,7 @@ private fun EmptyWorkspace(onScan: () -> Unit) {
             size = 14, color = c.subtle, align = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
-        InkButton(tr("Scan Document", "Сканировать"), onScan, Modifier.fillMaxWidth(), hap = Hap.STRONG)
+        InkButton(tr("Scan document", "Сканировать"), onScan, Modifier.fillMaxWidth(), hap = Hap.STRONG)
     }
 }
 

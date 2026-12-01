@@ -38,6 +38,9 @@ jobs:
       - name: Make the short report
         if: always()
         run: python3 .github/scripts/lint_summary.py
+      - name: Show the short report in the log
+        if: always()
+        run: cat lint-summary.txt || true
       - name: Keep the report
         # Only the report upload may fail softly (e.g. artifact storage quota); the checks above are mandatory.
         continue-on-error: true
