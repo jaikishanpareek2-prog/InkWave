@@ -440,6 +440,12 @@ class MainActivity : ComponentActivity() {
     private fun d(v: Int): Int = (v * dens).toInt()
 
     private var shownSig = 0
+    private var docMode = false
+
+    // When this screen was opened from a document, it closes itself at the end of the tool's steps.
+    private fun finishIfDoc() {
+        if (docMode) finish()
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -455,6 +461,17 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
         }
         PDFBoxResourceLoader.init(applicationContext)
+        val docId = intent.getIntExtra("docTool", -1)
+        val docUri = intent.data
+        if (docId >= 0 && docUri != null && DocTools.usesHome(docId)) {
+            // Started from a document: no home screen, just this tool's own steps, then back to the document.
+            docMode = true
+            window.decorView.post {
+                pwTool = docId
+                if (docId == 6) askLevel(docUri) else askPassword(docUri)
+            }
+            return
+        }
         setInkHome(
             HomeActions(
                 scan = { startScan() },
@@ -521,7 +538,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
-        if (res != RESULT_OK || data == null) return
+        if (res != RESULT_OK || data == null) {
+            if (req == 2) finishIfDoc()
+            return
+        }
         if (req == 1) {
             val list = ArrayList<Uri>()
             val cd = data.clipData
@@ -583,8 +603,8 @@ class MainActivity : ComponentActivity() {
             val names = listOf(tr("Small file", "Маленький файл"), tr("Balanced", "Баланс"), tr("Best quality", "Лучшее качество"))
             ScDialog(
                 title = tr("Compress the PDF", "Сжать PDF"),
-                onDismiss = { levelDlg = null },
-                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { levelDlg = null }) }
+                onDismiss = { levelDlg = null; finishIfDoc() },
+                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { levelDlg = null; finishIfDoc() }) }
             ) {
                 Column {
                     for (i in names.indices) ScRow(names[i]) {
@@ -599,7 +619,7 @@ class MainActivity : ComponentActivity() {
         val sv = savedDlg
         if (sv != null) {
             ScDialog(
-                onDismiss = { savedDlg = null },
+                onDismiss = { savedDlg = null; finishIfDoc() },
                 confirm = {
                     ScTextBtn(tr("Open", "Открыть"), {
                         savedDlg = null
@@ -608,9 +628,10 @@ class MainActivity : ComponentActivity() {
                         } catch (e: Exception) {
                             Toast.makeText(this, tr("Could not open the PDF", "Не удалось открыть PDF"), Toast.LENGTH_LONG).show()
                         }
+                        finishIfDoc()
                     })
                 },
-                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { savedDlg = null }) }
+                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { savedDlg = null; finishIfDoc() }) }
             ) { InkText(tr("Your PDF is saved", "PDF сохранён"), size = 16, color = c.text) }
         }
     }
@@ -624,7 +645,7 @@ class MainActivity : ComponentActivity() {
         var err by remember(src) { mutableStateOf<String?>(null) }
         ScDialog(
             title = if (protect) tr("Protect with a password", "Защитить паролем") else tr("Unlock the PDF", "Разблокировать PDF"),
-            onDismiss = { pwDlg = null },
+            onDismiss = { pwDlg = null; finishIfDoc() },
             confirm = {
                 ScTextBtn(tr("Continue", "Продолжить"), {
                     if (p1.isEmpty()) {
@@ -637,7 +658,7 @@ class MainActivity : ComponentActivity() {
                     }
                 })
             },
-            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { pwDlg = null }) }
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { pwDlg = null; finishIfDoc() }) }
         ) {
             Column {
                 MnField(p1, { p1 = it; err = null }, tr("Password", "Пароль"))
@@ -751,6 +772,7 @@ class MainActivity : ComponentActivity() {
                         else -> tr("Could not compress the PDF", "Не получилось сжать PDF")
                     }
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    finishIfDoc()
                 }
             }
         }.start()
@@ -815,6 +837,7 @@ class MainActivity : ComponentActivity() {
                         else -> tr("Could not process the PDF", "Не получилось обработать PDF")
                     }
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    finishIfDoc()
                 }
             }
         }.start()
@@ -927,6 +950,7 @@ class MainActivity : ComponentActivity() {
                 busyMsg = null
                 if (!ok) {
                     Toast.makeText(this, tr("Could not save", "Не получилось сохранить"), Toast.LENGTH_LONG).show()
+                    finishIfDoc()
                 } else {
                     InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
                     savedDlg = u

@@ -71,6 +71,7 @@ sealed class LibDlg {
     object MoveMany : LibDlg()
     object DeleteMany : LibDlg()
     class TrashItem(val t: TrashedScan) : LibDlg()
+    class Tools(val si: ScanItem) : LibDlg()
     class DeleteForever(val t: TrashedScan) : LibDlg()
     object EmptyTrash : LibDlg()
 }
@@ -391,6 +392,13 @@ class LibraryActivity : ComponentActivity() {
             is LibDlg.MoveMany -> MoveManyDlg()
             is LibDlg.DeleteMany -> DeleteManyDlg()
             is LibDlg.TrashItem -> TrashItemDlg(d.t)
+            is LibDlg.Tools -> DocToolsDialog(
+                onDismiss = { dlg = null },
+                onPick = { id ->
+                    dlg = null
+                    try { DocTools.launch(this, id, uriOf(d.si)) } catch (e: Exception) { toast(tr("Could not open the tool", "Не удалось открыть инструмент")) }
+                }
+            )
             is LibDlg.DeleteForever -> DeleteForeverDlg(d.t)
             is LibDlg.EmptyTrash -> EmptyTrashDlg()
             null -> {
@@ -414,6 +422,7 @@ class LibraryActivity : ComponentActivity() {
         val rows: List<Pair<String, () -> Unit>> = listOf(
             tr("Open", "Открыть") to { openPdf(si) },
             tr("Open in another app", "Открыть в другом приложении") to { openPdfElsewhere(si) },
+            tr("Tools", "Инструменты") to { dlg = LibDlg.Tools(si) },
             tr("Print", "Печать") to { printPdf(si) },
             tr("Share PDF", "Поделиться PDF") to { sharePdf(si) },
             tr("Share as pictures", "Поделиться картинками") to { shareImages(si) },

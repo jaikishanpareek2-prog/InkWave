@@ -540,7 +540,8 @@ class EditPdfActivity : ComponentActivity() {
                 EditScreen()
             }
         }
-        pickPdf()
+        val given = intent.data
+        if (given != null) loadPdf(given) else pickPdf()
     }
 
     @Composable

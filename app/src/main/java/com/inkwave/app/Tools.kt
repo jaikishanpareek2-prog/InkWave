@@ -237,7 +237,8 @@ class ToolActivity : ComponentActivity() {
                 ToolDialogs()
             }
         }
-        pick()
+        val given = intent.data
+        if (given != null) addDocs(listOf(given)) else pick()
     }
 
     private fun inkBuilder(): AlertDialog.Builder {

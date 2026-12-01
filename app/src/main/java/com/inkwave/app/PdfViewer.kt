@@ -117,7 +117,8 @@ class PdfViewActivity : ComponentActivity() {
                     onBack = { finish() },
                     onShare = { name -> if (u != null) shareUri(u, name) },
                     onPrint = { name -> if (u != null) printUri(u, name) },
-                    onOther = { if (u != null) openElsewhere(u) }
+                    onOther = { if (u != null) openElsewhere(u) },
+                    onTool = { id -> if (u != null) DocTools.launch(this@PdfViewActivity, id, u) }
                 )
             }
         }
@@ -330,7 +331,7 @@ private fun pvSizeText(b: Long): String =
     if (b <= 0L) "" else if (b < 1024L * 1024L) (b / 1024L).coerceAtLeast(1L).toString() + " KB" else String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0)
 
 @Composable
-private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit) {
+private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit, onTool: (Int) -> Unit) {
     val c = Ink.colors
     val ctx = LocalContext.current
     val state by produceState<PvState>(PvState.Loading, uri) {
@@ -342,7 +343,7 @@ private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Un
     }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         when (st) {
-            is PvState.Ready -> PvReader(st, onBack, onShare, onPrint, onOther)
+            is PvState.Ready -> PvReader(st, uri, onBack, onShare, onPrint, onOther, onTool)
             is PvState.Fail -> Column(
                 Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
                 verticalArrangement = Arrangement.Center,
@@ -368,7 +369,7 @@ private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Un
 }
 
 @Composable
-private fun PvReader(st: PvState.Ready, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit) {
+private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit, onTool: (Int) -> Unit) {
     val c = Ink.colors
     val density = LocalDensity.current.density
     val screenW = LocalConfiguration.current.screenWidthDp
@@ -378,6 +379,10 @@ private fun PvReader(st: PvState.Ready, onBack: () -> Unit, onShare: (String) ->
     var live by remember { mutableFloatStateOf(1f) }
     var chrome by remember { mutableStateOf(true) }
     var menu by remember { mutableStateOf(false) }
+    var tools by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val canImport = uri != null && uri.authority != "com.inkwave.app.scans"
     var info by remember { mutableStateOf(false) }
     var jump by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -484,12 +489,41 @@ private fun PvReader(st: PvState.Ready, onBack: () -> Unit, onShare: (String) ->
             dismiss = { ScTextBtn(tr("Close", "Закрыть"), { menu = false }) }
         ) {
             Column {
+                if (canImport) ScRow(tr("Add to My scans", "Добавить в Мои сканы")) {
+                    menu = false
+                    importing = true
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { PdfImport.import(ctx, uri!!, st.name) }
+                        importing = false
+                        val msg = when (r) {
+                            is PdfImport.Result.Ok -> tr("Added to My scans", "Добавлено в «Мои сканы»")
+                            is PdfImport.Result.Locked -> pvMsg("locked")
+                            is PdfImport.Result.TooManyPages -> tr("Too many pages to add (the limit is " + PdfImport.MAX_PAGES + ")", "Слишком много страниц (максимум " + PdfImport.MAX_PAGES + ")")
+                            is PdfImport.Result.TooBig -> pvMsg("toobig")
+                            else -> tr("Could not add this PDF", "Не удалось добавить этот PDF")
+                        }
+                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+                ScRow(tr("Tools", "Инструменты")) { menu = false; tools = true }
                 ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name) }
                 ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name) }
                 ScRow(tr("Open in another app", "Открыть в другом приложении")) { menu = false; onOther() }
                 ScRow(tr("Document info", "О документе")) { menu = false; info = true }
             }
         }
+    }
+    if (importing) {
+        ScDialog(onDismiss = {}, cancelable = false) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExWaveSpinner(Modifier.size(28.dp))
+                Spacer(Modifier.width(16.dp))
+                InkText(tr("Adding to My scans...", "Добавляю в «Мои сканы»..."), size = 16)
+            }
+        }
+    }
+    if (tools) {
+        DocToolsDialog(onDismiss = { tools = false }, onPick = { id -> tools = false; onTool(id) })
     }
     if (info) {
         ScDialog(
