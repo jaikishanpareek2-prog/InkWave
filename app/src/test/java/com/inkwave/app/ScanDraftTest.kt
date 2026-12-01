@@ -52,7 +52,7 @@ class ScanDraftTest {
     @Test fun damagedTextIsRefused() {
         val d = tmp.newFolder("d")
         assertNull(ScanDraft.parse("hello", d, d))
-        assertNull(ScanDraft.parse("INKWAVE_DRAFT\t1\nP\tx\t-\tbad", d, d))
+        assertNull(ScanDraft.parse("INKWAVE_DRAFT\t1\nP\tx\t-\tbad\t0\t0\t0\t0\t0", d, d))
     }
 
     @Test fun sweepKeepsFreshDraftButNotOld() {

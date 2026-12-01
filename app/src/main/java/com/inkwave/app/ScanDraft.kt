@@ -82,13 +82,17 @@ object ScanDraft {
                     "S" -> idMode = f[1] == "1"
                     "P" -> {
                         val raw = File(rawDir, unesc(f[1]))
+                        val corners = parseFloats(f[2])
+                        val filter = f[3].toInt()
+                        val rot = f[4].toInt()
+                        val blur = f[7].toInt()
                         if (unesc(f[1]).contains("/") || !raw.isFile) {
                             cur = null
                         } else {
-                            val pg = ScanPage(raw, parseFloats(f[2]), f[3].toInt(), f[4].toInt())
+                            val pg = ScanPage(raw, corners, filter, rot)
                             pg.auto = f[5] == "1"
                             pg.smart = f[6] == "1"
-                            pg.blur = f[7].toInt()
+                            pg.blur = blur
                             pg.blurOff = f[8] == "1"
                             out.add(pg)
                             cur = pg
