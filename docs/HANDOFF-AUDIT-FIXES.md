@@ -6,7 +6,31 @@ Read this whole file before touching anything. Part 1 to 4 tell you who the user
 
 ---
 
-## 0. Status on 2026-12-02 (read this first)
+## 00. Update 2026-12-02 (latest, read before section 0)
+
+### The user's current direction
+Jaikishan wants InkWave to be the best, big APK is fine (200+ MB ok), and plans to publish it on the Orion store and make his girlfriend proud. He said the inside screens (camera, editors, tools) did not look premium next to Home, and sent screen recordings of another scanner app as inspiration for the camera mode strip, a tools hub with grouped icon grids, a bottom bar, and an ID photo size list. He wants InkWave's own identity, not a copy (do not copy that app's name, logo or branding). He is on the free plan: keep replies very short, warm, no hyphens in prose, a few emojis, English and Russian for everything visible, no tick marks, never build before his clear "Yes", batches of two, finish each feature fully. Nothing has been tested on a device by Claude.
+
+### Built since the earlier report (all on main, CI Build and Check green)
+- Camera.kt: CameraActivity is now a ComponentActivity with Compose chrome (CameraScreen, CamSide, CamHelp) around the unchanged Camera2 engine (TextureView in a FrameLayout passed to AndroidView). Close, flash (only when hasFlash), a round "?" help button that opens CamHelp (explains Single, Batch, ID card, Flash), a short "Front side / Back side" label only in ID card mode, a mode strip (Single, Batch, ID card) with an animated underline, My scans and Photos side buttons, a ring shutter, and a Done button in batch and ID modes. The bottom is a solid rounded panel; the preview fits above it. State: mode, pageCount, helpDlg, flashOn, hasFlash are Compose state.
+- New icons in InkHome.kt IconKind: CLOSE, FLASH, IMAGE, ROTATE_L, ROTATE_R, CROP, PLUS, COPY, PEN, MARKUP, TEXT, TRASH, UNDO, SELECT, STAR, MORE. Use InkIcon, never text symbols.
+- ScUi.kt: ScChoice (selected state solid in the main colour, no tick, hpad param) and ScAction (icon above a name, min 76 x 72 dp).
+- ScanEdit.kt: filter chips use ScChoice, page switcher uses BACK and CHEVRON icons, the action row is ScAction items in three groups with dividers (Retake, Left, Right, Crop | Add page, Copy, Earlier, Later | Sign, Markup, Read text), title shows a MARKUP icon instead of a pencil glyph.
+- Tools.kt page editor: ScAction row (All, Rotate, Delete, Duplicate, Undo, Earlier, Later, Add PDF); labels lost ✍ and ✏.
+- EditPdf.kt: undo is a round UNDO icon button, bottom bar is three ScAction items, text dialog uses ScChoice for B, I and alignment, busy dialog is BusyDialog, "OK" is translated. Markup.kt tool chips use ScChoice. Sign.kt 5 degree buttons use rotate icons.
+- Library.kt: STAR and MORE icons replace the star and three dot glyphs, chips use leading icons, floating action pill says "Favorite" in words.
+- Remaining text glyph: Sign.kt:207 (native TextView "✕") only.
+- Not changed: the Tools hub on Home (already Home style: ExToggle chips, ToolTile). Settings screens had no glyphs or plain chips.
+
+### Decisions pending with the user (do not decide for him)
+1. ID photo background feature. Findings: Google ML Kit selfie segmentation (com.google.mlkit:segmentation-selfie:16.0.0-beta6) adds about 4.5 MB and works offline, but it is a closed SDK with Google terms (not read) and in beta. The Orion store is for open source and cleaned apps, so Claude recommended an open model: MediaPipe selfie segmentation (believed Apache 2.0, VERIFY the licence text) with the open TensorFlow Lite (LiteRT) runtime. He has not yet answered "Yes, open model". Then build: pick a photo or take one, segment the person, fill a plain background colour, crop to common ID sizes (visa, passport, ID card list with search and tabs as in his reference), save into My scans. Needs bitmap care (use SafeBitmap) and unit tests for the sizing and mask maths.
+2. Orion store listing. Research (github.com/RookieEnough/Orion-Store): apps are listed from public releases on GitHub, GitLab or Codeberg, submitted through the Orion client or a repository submission form, approved before going live; no fee or review rules were found. InkWave's repo jaikishanpareek2-prog/InkWave is private, so he must decide whether to make the repo or its releases public. Do not change visibility yourself. Also needed before publishing: first official v* release (release.yml was never executed), release signing identity kept as is, NOTICE.md TODOs, privacy note, screenshots.
+3. Other AI features he liked in the reference (all need his yes, one at a time, each with a licence check, and none can be tested without his phone): offline translation (ML Kit translate is closed; look for an open alternative), Smart Erase (needs an inpainting model; plain blur or paint over looks bad), Restore Photo, Count, Formula, photo translation. Honest limit told to him: Claude cannot train a model here, only integrate existing ones.
+
+### Suggested next batches (ask him first)
+A. ID photo background plus ID size list (see decision 1). B. Camera mode strip extra modes that already work end to end (for example Extract text via OCR, Sign) only when finished completely; no buttons that do nothing. C. Accessibility pass (performClick on the 8 touch listeners listed in lint, contentDescriptions, 48 dp targets) and rotation support for the portrait locked screens. D. Editor state for ToolActivity and EditPdf after process death. E. targetSdk review (his decision). F. Navigation stages 3 to 7 (bottom bar concept not approved).
+
+## 0. Status on 2026-12-02 (earlier part of the same day)
 
 Head of main: f428323 (CI Build and Check both green on it). Nothing has been tested on a device by Claude, including the shrinker (minify) release build.
 
