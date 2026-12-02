@@ -180,7 +180,7 @@ fun ComponentActivity.setInkHome(a: HomeActions) {
 
 // ---------- icons ----------
 
-enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE }
+enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE, CLOSE, FLASH, IMAGE }
 
 @Composable
 fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
@@ -345,6 +345,24 @@ fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
                 drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.56f, s * 0.34f))
                 drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.66f, s * 0.50f))
                 drawCircle(tint, radius = sw * 0.75f, center = Offset(s * 0.42f, s * 0.64f))
+            }
+            IconKind.CLOSE -> {
+                drawLine(tint, Offset(s * 0.24f, s * 0.24f), Offset(s * 0.76f, s * 0.76f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.76f, s * 0.24f), Offset(s * 0.24f, s * 0.76f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.FLASH -> {
+                val p = Path()
+                p.moveTo(s * 0.58f, s * 0.12f); p.lineTo(s * 0.26f, s * 0.56f); p.lineTo(s * 0.48f, s * 0.56f)
+                p.lineTo(s * 0.40f, s * 0.88f); p.lineTo(s * 0.74f, s * 0.42f); p.lineTo(s * 0.52f, s * 0.42f)
+                p.close()
+                drawPath(p, tint, style = st)
+            }
+            IconKind.IMAGE -> {
+                drawRoundRect(tint, topLeft = Offset(s * 0.14f, s * 0.2f), size = androidx.compose.ui.geometry.Size(s * 0.72f, s * 0.6f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.1f), style = st)
+                val p = Path()
+                p.moveTo(s * 0.2f, s * 0.72f); p.lineTo(s * 0.42f, s * 0.46f); p.lineTo(s * 0.58f, s * 0.64f); p.lineTo(s * 0.68f, s * 0.54f); p.lineTo(s * 0.8f, s * 0.72f)
+                drawPath(p, tint, style = st)
+                drawCircle(tint, radius = sw * 0.8f, center = Offset(s * 0.68f, s * 0.35f))
             }
             IconKind.FOLDER -> {
                 val p = Path()

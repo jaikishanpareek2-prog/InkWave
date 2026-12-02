@@ -1,6 +1,45 @@
 package com.inkwave.app
 
 import android.Manifest
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.Color as ComposeColor
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ContentValues
@@ -38,7 +77,7 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
 
-class CameraActivity : Activity() {
+class CameraActivity : ComponentActivity() {
     private lateinit var tv: TextureView
     private lateinit var holder: FrameLayout
     private var cam: CameraDevice? = null
@@ -47,26 +86,23 @@ class CameraActivity : Activity() {
     private var thread: HandlerThread? = null
     private var bg: Handler? = null
     private var sensorOri = 90
-    private var hasFlash = false
+    private var hasFlash by mutableStateOf(false)
     private var prevSize: Size? = null
-    private var flashOn = false
-    private var mode = 0
+    private var flashOn by mutableStateOf(false)
+    private var mode by mutableIntStateOf(0)
+    private var pageCount by mutableIntStateOf(0)
     private var replaceIndex = -1
     private var fromEdit = false
     private var opening = false
     private var shooting = false
     private var problemShown = false
     private var fileSeq = 0
-    private var hint: TextView? = null
-    private var doneBtn: TextView? = null
-    private var flashBtn: TextView? = null
     private var accent = SAFFRON
     private var onAccent = INDIGO
     private var surf = Color.rgb(30, 30, 40)
     private var tcol = Color.WHITE
     private var bgc = Color.BLACK
     private var face: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    private val chips = ArrayList<TextView>()
     private val dens get() = resources.displayMetrics.density
 
     private fun d(v: Int): Int = (v * dens).toInt()
@@ -116,168 +152,109 @@ class CameraActivity : Activity() {
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
         }
 
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(d(14), d(30), d(14), d(8))
-        val close = pill("✕") { finish() }
-        close.contentDescription = tr("Close", "Закрыть")
-        top.addView(close, LinearLayout.LayoutParams(d(48), d(48)))
-        val hv = TextView(this)
-        hv.setTextColor(tcol)
-        hv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        hv.typeface = face
-        hv.gravity = Gravity.CENTER
-        hv.setPadding(d(16), d(10), d(16), d(10))
-        val hbg = GradientDrawable()
-        hbg.setColor(Color.argb(150, Color.red(surf), Color.green(surf), Color.blue(surf)))
-        hbg.cornerRadius = d(24).toFloat()
-        hv.background = hbg
-        hint = hv
-        val hlp = LinearLayout.LayoutParams(0, WRAP, 1f)
-        hlp.setMargins(d(10), 0, d(10), 0)
-        top.addView(hv, hlp)
-        val fl = pill("⚡") { toggleFlash() }
-        fl.contentDescription = tr("Flash", "Вспышка")
-        flashBtn = fl
-        top.addView(fl, LinearLayout.LayoutParams(d(48), d(48)))
-        root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
-
-        val bottom = LinearLayout(this)
-        bottom.orientation = LinearLayout.VERTICAL
-        bottom.setPadding(d(14), d(30), d(14), d(22))
-        val bbg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(235, Color.red(bgc), Color.green(bgc), Color.blue(bgc))))
-        bottom.background = bbg
-        val modeRow = LinearLayout(this)
-        modeRow.orientation = LinearLayout.HORIZONTAL
-        modeRow.gravity = Gravity.CENTER
-        modeRow.setPadding(d(4), d(4), d(4), d(4))
-        val mbg = GradientDrawable()
-        mbg.setColor(Color.argb(190, Color.red(surf), Color.green(surf), Color.blue(surf)))
-        mbg.cornerRadius = d(28).toFloat()
-        modeRow.background = mbg
-        val names = arrayOf(tr("Single", "Один"), tr("Batch", "Серия"), tr("ID card", "Документ ID"))
-        for (i in 0 until 3) {
-            val c = TextView(this)
-            c.text = names[i]
-            c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            c.typeface = face
-            c.gravity = Gravity.CENTER
-            c.setPadding(d(18), d(10), d(18), d(10))
-            springTouch(c, 0.94f)
-            TouchPad.expand(c, 6)
-            c.setOnClickListener {
-                mode = i
-                updateUi()
+        val act = this
+        setContent {
+            InkWaveTheme(ThemeStore.load(act).copy(mode = ThemeMode.DARK)) {
+                CameraScreen(root)
             }
-            chips.add(c)
-            val lp = LinearLayout.LayoutParams(WRAP, WRAP)
-            lp.setMargins(d(2), 0, d(2), 0)
-            modeRow.addView(c, lp)
         }
-        val mrp = LinearLayout.LayoutParams(WRAP, WRAP)
-        mrp.gravity = Gravity.CENTER_HORIZONTAL
-        bottom.addView(modeRow, mrp)
-
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICAL
-        val imp = pill(tr("Photos", "Фото")) { importPhotos() }
-        val ilp = LinearLayout.LayoutParams(0, d(56), 1f)
-        ilp.rightMargin = d(14)
-        row.addView(imp, ilp)
-        val shutter = View(this)
-        val ring = GradientDrawable()
-        ring.shape = GradientDrawable.OVAL
-        ring.setColor(Color.argb(0, 0, 0, 0))
-        ring.setStroke(d(6), accent)
-        val core = GradientDrawable()
-        core.shape = GradientDrawable.OVAL
-        core.setColor(Color.WHITE)
-        val sg = android.graphics.drawable.LayerDrawable(arrayOf(ring, core))
-        sg.setLayerInset(1, d(11), d(11), d(11), d(11))
-        shutter.background = sg
-        shutter.contentDescription = tr("Take photo", "Сделать снимок")
-        springTouch(shutter, 0.88f)
-        shutter.setOnClickListener { shoot() }
-        row.addView(shutter, LinearLayout.LayoutParams(d(88), d(88)))
-        val dn = pill(tr("Done", "Готово")) { goEdit() }
-        dn.setTextColor(onAccent)
-        val dg = GradientDrawable()
-        dg.setColor(accent)
-        dg.cornerRadius = d(28).toFloat()
-        dn.background = dg
-        doneBtn = dn
-        val dlp = LinearLayout.LayoutParams(0, d(56), 1f)
-        dlp.leftMargin = d(14)
-        row.addView(dn, dlp)
-        val rp = LinearLayout.LayoutParams(MATCH, WRAP)
-        rp.topMargin = d(14)
-        bottom.addView(row, rp)
-        root.addView(bottom, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-        setContentView(root)
         updateUi()
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 21)
         }
     }
 
-    // Expressive press: dips quickly, then springs back with a small overshoot.
-    private fun springTouch(v: View, down: Float = 0.92f) {
-        v.setOnTouchListener { view, e ->
-            when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN ->
-                    view.animate().scaleX(down).scaleY(down).setDuration(90)
-                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(340)
-                        .setInterpolator(android.view.animation.OvershootInterpolator(2.4f)).start()
+    @Composable
+    private fun CameraScreen(root: View) {
+        val c = Ink.colors
+        val glass = c.surface.copy(alpha = 0.78f)
+        val hintText = when (mode) {
+            0 -> tr("Single scan", "Один документ")
+            1 -> tr("Batch: take as many as you like", "Серия: снимай сколько нужно")
+            else -> if (pageCount == 0) tr("ID card: front side", "Документ: лицевая сторона") else tr("ID card: back side", "Документ: обратная сторона")
+        }
+        Box(Modifier.fillMaxSize().background(ComposeColor.Black)) {
+            AndroidView(factory = { root }, modifier = Modifier.fillMaxSize())
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ScRound(Modifier.semantics { contentDescription = tr("Close", "Закрыть") }, tone = glass, onClick = { finish() }) {
+                    InkIcon(IconKind.CLOSE, c.text, Modifier.size(22.dp))
+                }
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.clip(RoundedCornerShape(24.dp)).background(glass).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        InkText(hintText, size = 14, color = c.text, maxLines = 1)
+                    }
+                }
+                if (hasFlash) {
+                    ScRound(
+                        Modifier.semantics { contentDescription = tr("Flash", "Вспышка") },
+                        tone = if (flashOn) c.primary else glass,
+                        onClick = { toggleFlash() }
+                    ) {
+                        InkIcon(IconKind.FLASH, if (flashOn) c.onPrimary else c.text, Modifier.size(22.dp))
+                    }
+                } else {
+                    Spacer(Modifier.size(48.dp))
+                }
             }
-            false
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(ComposeColor.Transparent, c.bg.copy(alpha = 0.92f))))
+                    .navigationBarsPadding().padding(top = 36.dp, bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (mode != 0 && pageCount > 0) {
+                    InkButton(tr("Done ", "Готово ") + pageCount, { goEdit() })
+                    Spacer(Modifier.height(12.dp))
+                }
+                val names = listOf(tr("Single", "Один"), tr("Batch", "Серия"), tr("ID card", "Документ ID"))
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    names.forEachIndexed { i, n ->
+                        val sel = mode == i
+                        val bar by animateDpAsState(if (sel) 22.dp else 0.dp, label = "modeBar")
+                        Column(
+                            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(20.dp))
+                                .scTap { mode = i; updateUi() }
+                                .semantics { selected = sel }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            InkText(n, size = 15, weight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) c.primary else c.text.copy(alpha = 0.8f), maxLines = 1)
+                            Spacer(Modifier.height(4.dp))
+                            Box(Modifier.height(3.dp).width(bar).clip(CircleShape).background(c.primary))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    CamSide(IconKind.LIBRARY, tr("My scans", "Мои сканы"), glass) { startActivity(Intent(this@CameraActivity, LibraryActivity::class.java)) }
+                    Box(
+                        Modifier.size(84.dp)
+                            .scTap { shoot() }
+                            .semantics { contentDescription = tr("Take photo", "Сделать снимок") }
+                            .border(5.dp, c.primary, CircleShape)
+                            .padding(10.dp).clip(CircleShape).background(ComposeColor.White)
+                    )
+                    CamSide(IconKind.IMAGE, tr("Photos", "Фото"), glass) { importPhotos() }
+                }
+            }
         }
     }
 
-    private fun pill(text: String, f: () -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextColor(tcol)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        t.gravity = Gravity.CENTER
-        t.typeface = Typeface.create(face, Typeface.BOLD)
-        val g = GradientDrawable()
-        g.setColor(Color.argb(190, Color.red(surf), Color.green(surf), Color.blue(surf)))
-        g.cornerRadius = d(28).toFloat()
-        t.background = g
-        springTouch(t)
-        t.setOnClickListener { f() }
-        return t
+    @Composable
+    private fun CamSide(icon: IconKind, label: String, tone: ComposeColor, onClick: () -> Unit) {
+        Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            ScRound(size = 52, tone = tone, onClick = onClick) { InkIcon(icon, Ink.colors.text, Modifier.size(24.dp)) }
+            Spacer(Modifier.height(4.dp))
+            InkText(label, size = 12, color = Ink.colors.text, maxLines = 1)
+        }
     }
 
     private fun updateUi() {
-        for (i in 0 until chips.size) {
-            val g = GradientDrawable()
-            g.cornerRadius = d(24).toFloat()
-            if (i == mode) {
-                g.setColor(accent)
-                chips[i].setTextColor(onAccent)
-                chips[i].typeface = Typeface.create(face, Typeface.BOLD)
-            } else {
-                g.setColor(Color.argb(0, 0, 0, 0))
-                chips[i].setTextColor(tcol)
-                chips[i].typeface = face
-            }
-            chips[i].background = g
-        }
-        val n = ScanSession.pages.size
-        hint?.text = when (mode) {
-            0 -> tr("Single scan", "Один документ")
-            1 -> tr("Batch: take as many as you like", "Серия: снимай сколько нужно")
-            else -> if (n == 0) tr("ID card: front side", "Документ: лицевая сторона") else tr("ID card: back side", "Документ: обратная сторона")
-        }
-        doneBtn?.text = if (mode != 0 && n > 0) tr("Done ", "Готово ") + n else ""
-        doneBtn?.visibility = if (mode != 0 && n > 0) View.VISIBLE else View.INVISIBLE
-        flashBtn?.visibility = if (hasFlash) View.VISIBLE else View.INVISIBLE
-        flashBtn?.text = if (flashOn) "⚡ ON" else "⚡"
+        pageCount = ScanSession.pages.size
     }
 
     private fun toggleFlash() {
