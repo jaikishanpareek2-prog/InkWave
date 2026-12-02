@@ -22,6 +22,8 @@ Lint (Android Lint, debug): 167 findings, 154 warnings and 13 hints, zero errors
 
 Recommended next pair (ask him first, he must say yes): (a) accessibility pass: performClick on the 8 touch listeners, contentDescriptions, 48 dp targets; (b) editor state for ToolActivity and EditPdf plus a "Leave without saving?" prompt. After that: rotation support for the portrait locked screens (bigger, needs his yes), targetSdk review (his decision, behaviour changes), navigation stages 3 to 7 (bottom bar concept not approved).
 
+Also on main after this report was first written: commit 3eb6f60 "Touch areas, labels and Leave without saving" (not by this session: adds TouchPad.kt, Camera.kt/ScanEdit.kt/Sign.kt/Tools.kt changes). Read that diff before touching accessibility or the Back prompt; items 3 and 8 in section 5 may be partly done by it.
+
 Corrections to older text below: the App Lock clock, flash cover and backup restore tests were done by his own commit d483b82; the lint count 165 is now 167; Appendix A statuses for A6 (partly), A9, A10, A13, A21 (partly) have moved as described in section 5.
 
 ## 1. The user and the rules (do not break these)
