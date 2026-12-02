@@ -45,6 +45,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.multipdf.LayerUtility
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.util.Matrix as PdfMatrix
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import android.app.AlertDialog
 import android.content.Context
@@ -204,7 +216,7 @@ class ToolActivity : ComponentActivity() {
 
     private fun d(v: Int): Int = (v * dens).toInt()
 
-    private fun isEditor(): Boolean = tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 11 || tool == 12 || tool == 15
+    private fun isEditor(): Boolean = tool == 0 || tool == 1 || tool == 2 || tool == 3 || tool == 11 || tool == 12 || tool == 15 || tool == 17 || tool == 18
 
     private fun title(): String = when (tool) {
         0 -> tr("Merge PDFs", "Объединить PDF")
@@ -212,6 +224,8 @@ class ToolActivity : ComponentActivity() {
         2 -> tr("Rotate pages", "Повернуть страницы")
         3 -> tr("Reorder pages", "Порядок страниц")
         15 -> tr("Delete pages", "Удалить страницы")
+        17 -> tr("Crop pages", "Обрезать страницы")
+        18 -> tr("Multi page layout", "Несколько страниц на листе")
         11 -> tr("Sign a PDF", "Подписать PDF")
         12 -> tr("Markup a PDF", "Пометки в PDF")
         5 -> tr("PDF to images", "PDF в фото")
@@ -367,16 +381,16 @@ class ToolActivity : ComponentActivity() {
             acts.add(f)
         }
         add(tr("All", "Все"), IconKind.SELECT) { toggleAll() }
-        if (tool != 15) add(tr("Rotate", "Повернуть"), IconKind.ROTATE_R) { rotateSel() }
-        add(tr("Delete", "Удалить"), IconKind.TRASH) { deleteSel() }
-        if (tool != 15) add(tr("Duplicate", "Копия"), IconKind.COPY) { duplicateSel() }
-        add(tr("Undo", "Отменить"), IconKind.UNDO) { undo() }
-        if (tool == 0 || tool == 3) {
+        if (tool != 15 && tool != 17 && tool != 18) add(tr("Rotate", "Повернуть"), IconKind.ROTATE_R) { rotateSel() }
+        if (tool != 17) add(tr("Delete", "Удалить"), IconKind.TRASH) { deleteSel() }
+        if (tool != 15 && tool != 17 && tool != 18) add(tr("Duplicate", "Копия"), IconKind.COPY) { duplicateSel() }
+        if (tool != 17) add(tr("Undo", "Отменить"), IconKind.UNDO) { undo() }
+        if (tool == 0 || tool == 3 || tool == 18) {
             add(tr("Earlier", "Раньше"), IconKind.BACK) { moveSel(-1) }
             add(tr("Later", "Позже"), IconKind.CHEVRON) { moveSel(1) }
         }
         if (tool == 0) add(tr("Add PDF", "Добавить PDF"), IconKind.PLUS) { pick() }
-        val label = if (tool == 1) tr("Save selected pages", "Сохранить выбранные") else if (tool == 11) tr("Place signature", "Поставить подпись") else if (tool == 12) tr("Draw on the page", "Рисовать на странице") else tr("Save PDF", "Сохранить PDF")
+        val label = if (tool == 17) tr("Crop pages", "Обрезать страницы") else if (tool == 18) tr("Choose layout", "Выбрать раскладку") else if (tool == 1) tr("Save selected pages", "Сохранить выбранные") else if (tool == 11) tr("Place signature", "Поставить подпись") else if (tool == 12) tr("Draw on the page", "Рисовать на странице") else tr("Save PDF", "Сохранить PDF")
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gs,
@@ -885,6 +899,8 @@ class ToolActivity : ComponentActivity() {
                     }
                 }
             }
+            is ToolDlg.Crop -> CropDialog()
+            is ToolDlg.Layout -> LayoutDialog()
             is ToolDlg.Saved -> ScDialog(
                 title = tr("Your PDF is saved", "PDF сохранён"),
                 onDismiss = { dlg = null },
@@ -1052,6 +1068,14 @@ class ToolActivity : ComponentActivity() {
     }
 
     private fun save() {
+        if (tool == 17) {
+            askCrop()
+            return
+        }
+        if (tool == 18) {
+            askLayout()
+            return
+        }
         if (tool == 11) {
             startSign()
             return
@@ -1204,6 +1228,521 @@ class ToolActivity : ComponentActivity() {
         }
     }
 
+    // ---------- Crop pages and Multi page layout ----------
+
+    private fun cropTargets(): List<PageRef> {
+        val s = pages.filter { it.sel }
+        return if (s.isEmpty()) pages.toList() else s
+    }
+
+    private fun askCrop() {
+        if (pages.isEmpty()) {
+            toast(tr("There are no pages to crop", "Нет страниц для обрезки"))
+            return
+        }
+        dlg = ToolDlg.Crop
+    }
+
+    private fun askLayout() {
+        if (pages.isEmpty()) {
+            toast(tr("There are no pages to save", "Нет страниц для сохранения"))
+            return
+        }
+        dlg = ToolDlg.Layout
+    }
+
+    @Composable
+    private fun CropSlider(label: String, v: Float, onChange: (Float) -> Unit) {
+        val c = Ink.colors
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            InkText(label, Modifier.width(78.dp), size = 14, color = c.text, maxLines = 1)
+            Slider(
+                value = v,
+                onValueChange = onChange,
+                valueRange = 0f..0.45f,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.outline)
+            )
+            InkText((v * 100f).toInt().toString() + "%", Modifier.width(44.dp), size = 14, color = c.subtle, maxLines = 1)
+        }
+    }
+
+    @Composable
+    private fun CropDialog() {
+        val c = Ink.colors
+        val rv = rev
+        var l by remember { mutableFloatStateOf(0f) }
+        var t by remember { mutableFloatStateOf(0f) }
+        var r by remember { mutableFloatStateOf(0f) }
+        var b by remember { mutableFloatStateOf(0f) }
+        val targets = cropTargets()
+        val first = targets.firstOrNull()
+        val bmp = if (first != null) thumb(first) else null
+        val frame = c.primary.toArgb()
+        val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+        val summary = if (pages.any { it.sel }) tr("Crop " + targets.size + " selected page(s)", "Обрезать выбранные страницы: " + targets.size) else tr("Crop all " + pages.size + " pages", "Обрезать все страницы: " + pages.size)
+        ScDialog(
+            title = tr("Crop pages", "Обрезать страницы"),
+            onDismiss = { dlg = null },
+            confirm = { ScTextBtn(tr("Crop", "Обрезать"), { dlg = null; runCrop(l, t, r, b) }) },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                InkText(summary, size = 14, color = c.subtle)
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(c.surface3)
+                        .drawBehind {
+                            val w = size.width
+                            val h = size.height
+                            val bm = bmp
+                            if (bm != null) {
+                                drawIntoCanvas { cv ->
+                                    val a = cv.nativeCanvas
+                                    val pad = 10.dp.toPx()
+                                    val sc = min((w - 2f * pad) / bm.width, (h - 2f * pad) / bm.height)
+                                    val dw = bm.width * sc
+                                    val dh = bm.height * sc
+                                    val x0 = (w - dw) / 2f
+                                    val y0 = (h - dh) / 2f
+                                    paint.style = Paint.Style.FILL
+                                    paint.color = Color.WHITE
+                                    a.drawBitmap(bm, null, RectF(x0, y0, x0 + dw, y0 + dh), paint)
+                                    val cl = x0 + dw * l
+                                    val cr = x0 + dw * (1f - r)
+                                    val ct = y0 + dh * t
+                                    val cb = y0 + dh * (1f - b)
+                                    paint.color = Color.argb(120, 0, 0, 0)
+                                    a.drawRect(x0, y0, x0 + dw, ct, paint)
+                                    a.drawRect(x0, cb, x0 + dw, y0 + dh, paint)
+                                    a.drawRect(x0, ct, cl, cb, paint)
+                                    a.drawRect(cr, ct, x0 + dw, cb, paint)
+                                    paint.color = frame
+                                    paint.style = Paint.Style.STROKE
+                                    paint.strokeWidth = 2.5f * density
+                                    a.drawRect(cl, ct, cr, cb, paint)
+                                }
+                            }
+                        }
+                )
+                Spacer(Modifier.height(8.dp))
+                CropSlider(tr("Top", "Сверху"), t) { t = it }
+                CropSlider(tr("Bottom", "Снизу"), b) { b = it }
+                CropSlider(tr("Left", "Слева"), l) { l = it }
+                CropSlider(tr("Right", "Справа"), r) { r = it }
+                Spacer(Modifier.height(4.dp))
+                InkText(tr("The cut edges are hidden, not erased.", "Обрезанные края скрыты, а не стёрты."), size = 12, color = c.subtle)
+            }
+        }
+    }
+
+    @Composable
+    private fun LayoutDialog() {
+        val c = Ink.colors
+        var per by remember { mutableIntStateOf(1) }
+        var paper by remember { mutableIntStateOf(0) }
+        var border by remember { mutableStateOf(true) }
+        val nums = listOf(2, 4, 6)
+        val sheets = (pages.size + nums[per] - 1) / nums[per]
+        ScDialog(
+            title = tr("Multi page layout", "Несколько страниц на листе"),
+            onDismiss = { dlg = null },
+            confirm = { ScTextBtn(tr("Make PDF", "Создать PDF"), { dlg = null; runLayout(nums[per], paper, border) }) },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                InkText(tr("Pages on one sheet", "Страниц на листе"), size = 14, color = c.subtle)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 0..2) ScChoice(nums[i].toString(), per == i, Modifier.weight(1f)) { per = i }
+                }
+                InkText(tr("Paper", "Бумага"), size = 14, color = c.subtle)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChoice("A4", paper == 0, Modifier.weight(1f)) { paper = 0 }
+                    ScChoice("Letter", paper == 1, Modifier.weight(1f)) { paper = 1 }
+                }
+                InkText(tr("Lines around the pages", "Рамки вокруг страниц"), size = 14, color = c.subtle)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChoice(tr("On", "Есть"), border, Modifier.weight(1f)) { border = true }
+                    ScChoice(tr("Off", "Нет"), !border, Modifier.weight(1f)) { border = false }
+                }
+                InkText(tr("Result: ", "Итого: ") + pages.size + tr(" pages on ", " стр. на ") + sheets + tr(" sheet(s)", " лист(ах)"), size = 14, color = c.text)
+            }
+        }
+    }
+
+    private fun runCrop(l: Float, t: Float, r: Float, b: Float) {
+        val snap = pages.map { PageRef(it.doc, it.idx, it.rot, false) }
+        val anySel = pages.any { it.sel }
+        val flags = BooleanArray(pages.size) { !anySel || pages[it].sel }
+        val m = floatArrayOf(l, t, r, b)
+        runCustom(
+            snap.size,
+            { out, prog -> buildPdfCrop(snap, flags, m, out, prog) },
+            { out, prog -> buildCropImages(snap, flags, m, out, prog) }
+        )
+    }
+
+    private fun runLayout(per: Int, paper: Int, border: Boolean) {
+        val snap = pages.map { PageRef(it.doc, it.idx, it.rot, false) }
+        runCustom(
+            snap.size,
+            { out, prog -> buildLayout(snap, per, paper, border, out, prog) },
+            { out, prog -> buildLayoutImages(snap, per, paper, border, out, prog) }
+        )
+    }
+
+    // Same steps as runExport: busy dialog with Cancel, temp file, then the save picker.
+    private fun runCustom(total: Int, keep: (File, (Int) -> Unit) -> Boolean, fallback: (File, (Int) -> Unit) -> Boolean) {
+        showBusy(tr("Making your PDF...", "Создаю PDF..."), true)
+        TempFiles.delete(outPdf)
+        val out = TempFiles.fresh(cacheDir, "tool_out", ".pdf")
+        outPdf = out
+        val j = startJob()
+        exec.execute {
+            val prog: (Int) -> Unit = { n ->
+                j.check()
+                runOnUiThread { if (!j.cancelled) busyMsg = tr("Page ", "Страница ") + n + " / " + total }
+            }
+            var ok = try {
+                keep(out, prog)
+            } catch (e: Throwable) {
+                false
+            }
+            if (!ok && !j.cancelled) {
+                ok = try {
+                    fallback(out, prog)
+                } catch (e: Throwable) {
+                    false
+                }
+            }
+            runOnUiThread {
+                if (j.cancelled) {
+                    TempFiles.delete(out)
+                    return@runOnUiThread
+                }
+                busyMsg = null
+                if (!ok) {
+                    toast(tr("Could not make the PDF", "Не получилось создать PDF"))
+                } else {
+                    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                    val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    i.addCategory(Intent.CATEGORY_OPENABLE)
+                    i.type = "application/pdf"
+                    i.putExtra(Intent.EXTRA_TITLE, "InkWave_" + stamp + ".pdf")
+                    startActivityForResult(i, 11)
+                }
+            }
+        }
+    }
+
+    // margins m = left, top, right, bottom as fractions of the page as you see it
+    private fun cropRect(box: PDRectangle, rotIn: Int, m: FloatArray): PDRectangle {
+        val rot = ((rotIn % 360) + 360) % 360
+        val bw = box.width
+        val bh = box.height
+        val dw = if (rot == 90 || rot == 270) bh else bw
+        val dh = if (rot == 90 || rot == 270) bw else bh
+        val xa = m[0] * dw
+        val xb = dw * (1f - m[2])
+        val ya = m[3] * dh
+        val yb = dh * (1f - m[1])
+        fun toU(x: Float, y: Float): Float = when (rot) {
+            90 -> bw - y
+            180 -> bw - x
+            270 -> y
+            else -> x
+        }
+        fun toV(x: Float, y: Float): Float = when (rot) {
+            90 -> x
+            180 -> bh - y
+            270 -> bh - x
+            else -> y
+        }
+        val u1 = toU(xa, ya)
+        val u2 = toU(xb, yb)
+        val v1 = toV(xa, ya)
+        val v2 = toV(xb, yb)
+        val ux0 = min(u1, u2)
+        val ux1 = max(u1, u2)
+        val vy0 = min(v1, v2)
+        val vy1 = max(v1, v2)
+        return PDRectangle(box.lowerLeftX + ux0, box.lowerLeftY + vy0, ux1 - ux0, vy1 - vy0)
+    }
+
+    // Keeps the real pages and only sets a smaller visible area.
+    private fun buildPdfCrop(refs: List<PageRef>, flags: BooleanArray, m: FloatArray, out: File, onProg: (Int) -> Unit): Boolean {
+        val target = PDDocument()
+        val sources = HashMap<Int, PDDocument>()
+        try {
+            var n = 0
+            for ((k, pr) in refs.withIndex()) {
+                var src = sources[pr.doc]
+                if (src == null) {
+                    val st = contentResolver.openInputStream(docs[pr.doc].uri) ?: return false
+                    val loaded = st.use { s -> PDDocument.load(s) }
+                    sources[pr.doc] = loaded
+                    src = loaded
+                }
+                if (src.isEncrypted) return false
+                if (pr.idx < 0 || pr.idx >= src.numberOfPages) return false
+                val np = target.importPage(src.getPage(pr.idx))
+                np.setAnnotations(ArrayList<PDAnnotation>())
+                val rot = ((pr.rot % 360) + 360) % 360
+                if (rot != 0) np.setRotation(((np.getRotation() + rot) % 360 + 360) % 360)
+                if (flags[k]) {
+                    val nb = cropRect(np.getCropBox(), np.getRotation(), m)
+                    np.setCropBox(nb)
+                    np.setMediaBox(nb)
+                }
+                n++
+                onProg(n)
+            }
+            if (n == 0) return false
+            FileOutputStream(out).use { o -> target.save(o) }
+            return true
+        } catch (e: Throwable) {
+            return false
+        } finally {
+            try {
+                target.close()
+            } catch (e: Throwable) {
+            }
+            for (sd in sources.values) {
+                try {
+                    sd.close()
+                } catch (e: Throwable) {
+                }
+            }
+        }
+    }
+
+    // Picture method when PdfBox cannot read the file.
+    private fun buildCropImages(refs: List<PageRef>, flags: BooleanArray, m: FloatArray, out: File, onProg: (Int) -> Unit): Boolean {
+        val doc = PdfDocument()
+        try {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            var n = 0
+            for ((k, pr) in refs.withIndex()) {
+                val sz = pageSize(pr.doc, pr.idx)
+                val bmp0 = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: continue
+                val rot = ((pr.rot % 360) + 360) % 360
+                val bmp = if (rot == 0) {
+                    bmp0
+                } else {
+                    val mx = Matrix()
+                    mx.postRotate(rot.toFloat())
+                    val r2 = Bitmap.createBitmap(bmp0, 0, 0, bmp0.width, bmp0.height, mx, true)
+                    bmp0.recycle()
+                    r2
+                }
+                val pw = if (rot % 180 == 0) sz[0] else sz[1]
+                val ph = if (rot % 180 == 0) sz[1] else sz[0]
+                val ml = if (flags[k]) m[0] else 0f
+                val mt = if (flags[k]) m[1] else 0f
+                val mr = if (flags[k]) m[2] else 0f
+                val mb = if (flags[k]) m[3] else 0f
+                val ow = max(1, (pw * (1f - ml - mr)).toInt())
+                val oh = max(1, (ph * (1f - mt - mb)).toInt())
+                val srcRect = android.graphics.Rect(
+                    (bmp.width * ml).toInt(),
+                    (bmp.height * mt).toInt(),
+                    (bmp.width * (1f - mr)).toInt(),
+                    (bmp.height * (1f - mb)).toInt()
+                )
+                val pg = doc.startPage(PdfDocument.PageInfo.Builder(ow, oh, n + 1).create())
+                pg.canvas.drawBitmap(bmp, srcRect, RectF(0f, 0f, ow.toFloat(), oh.toFloat()), paint)
+                doc.finishPage(pg)
+                bmp.recycle()
+                n++
+                onProg(n)
+            }
+            if (n == 0) return false
+            FileOutputStream(out).use { doc.writeTo(it) }
+            return true
+        } catch (e: JobCancelled) {
+            throw e
+        } catch (e: Exception) {
+            return false
+        } finally {
+            doc.close()
+        }
+    }
+
+    private fun layoutGrid(per: Int): IntArray = when (per) {
+        2 -> intArrayOf(2, 1)
+        4 -> intArrayOf(2, 2)
+        else -> intArrayOf(3, 2)
+    }
+
+    // 2 and 6 pages sit best on a landscape sheet, 4 pages on a portrait sheet.
+    private fun sheetSize(per: Int, paper: Int): FloatArray {
+        val pw = if (paper == 0) 595.28f else 612f
+        val ph = if (paper == 0) 841.89f else 792f
+        return if (per == 4) floatArrayOf(pw, ph) else floatArrayOf(ph, pw)
+    }
+
+    // left, bottom, width, height of the k-th cell, counted from the bottom left of the sheet
+    private fun cellOf(k: Int, per: Int, sw: Float, sh: Float): FloatArray {
+        val g = layoutGrid(per)
+        val cols = g[0]
+        val rows = g[1]
+        val mg = 24f
+        val gap = 12f
+        val cw = (sw - 2f * mg - (cols - 1) * gap) / cols
+        val ch = (sh - 2f * mg - (rows - 1) * gap) / rows
+        val col = k % cols
+        val row = k / cols
+        return floatArrayOf(mg + col * (cw + gap), sh - mg - (row + 1) * ch - row * gap, cw, ch)
+    }
+
+    // Keeps the real pages (text and quality stay sharp) and places them on new sheets.
+    private fun buildLayout(refs: List<PageRef>, per: Int, paper: Int, border: Boolean, out: File, onProg: (Int) -> Unit): Boolean {
+        val target = PDDocument()
+        val lu = LayerUtility(target)
+        val sources = HashMap<Int, PDDocument>()
+        val origRot = HashMap<Int, Int>()
+        var cs: PDPageContentStream? = null
+        try {
+            val ss = sheetSize(per, paper)
+            var n = 0
+            for ((i, pr) in refs.withIndex()) {
+                var src = sources[pr.doc]
+                if (src == null) {
+                    val st = contentResolver.openInputStream(docs[pr.doc].uri) ?: return false
+                    val loaded = st.use { s -> PDDocument.load(s) }
+                    sources[pr.doc] = loaded
+                    src = loaded
+                }
+                if (src.isEncrypted) return false
+                if (pr.idx < 0 || pr.idx >= src.numberOfPages) return false
+                val pg = src.getPage(pr.idx)
+                val key = pr.doc * 100000 + pr.idx
+                val r: Int = origRot[key] ?: run {
+                    val v = ((pg.getRotation() % 360) + 360) % 360
+                    origRot[key] = v
+                    pg.setRotation(0)
+                    v
+                }
+                val box = pg.getCropBox()
+                val bw = box.width
+                val bh = box.height
+                val k = i % per
+                if (k == 0) {
+                    cs?.close()
+                    val sheet = PDPage(PDRectangle(ss[0], ss[1]))
+                    target.addPage(sheet)
+                    cs = PDPageContentStream(target, sheet)
+                }
+                val cur = cs ?: return false
+                val form = lu.importPageAsForm(src, pr.idx)
+                val dw = if (r == 90 || r == 270) bh else bw
+                val dh = if (r == 90 || r == 270) bw else bh
+                val cell = cellOf(k, per, ss[0], ss[1])
+                val s = min(cell[2] / dw, cell[3] / dh)
+                val px = cell[0] + (cell[2] - dw * s) / 2f
+                val py = cell[1] + (cell[3] - dh * s) / 2f
+                val x0 = box.lowerLeftX
+                val y0 = box.lowerLeftY
+                val mat = when (r) {
+                    90 -> PdfMatrix(0f, -s, s, 0f, px - s * y0, py + s * (bw + x0))
+                    180 -> PdfMatrix(-s, 0f, 0f, -s, px + s * (bw + x0), py + s * (bh + y0))
+                    270 -> PdfMatrix(0f, s, -s, 0f, px + s * (bh + y0), py - s * x0)
+                    else -> PdfMatrix(s, 0f, 0f, s, px - s * x0, py - s * y0)
+                }
+                cur.saveGraphicsState()
+                cur.transform(mat)
+                cur.drawForm(form)
+                cur.restoreGraphicsState()
+                if (border) {
+                    cur.setStrokingColor(0.55f, 0.55f, 0.6f)
+                    cur.setLineWidth(0.6f)
+                    cur.addRect(px, py, dw * s, dh * s)
+                    cur.stroke()
+                }
+                n++
+                onProg(n)
+            }
+            cs?.close()
+            cs = null
+            if (n == 0) return false
+            FileOutputStream(out).use { o -> target.save(o) }
+            return true
+        } catch (e: Throwable) {
+            return false
+        } finally {
+            try {
+                cs?.close()
+            } catch (e: Throwable) {
+            }
+            try {
+                target.close()
+            } catch (e: Throwable) {
+            }
+            for (sd in sources.values) {
+                try {
+                    sd.close()
+                } catch (e: Throwable) {
+                }
+            }
+        }
+    }
+
+    // Picture method when PdfBox cannot read the file.
+    private fun buildLayoutImages(refs: List<PageRef>, per: Int, paper: Int, border: Boolean, out: File, onProg: (Int) -> Unit): Boolean {
+        val doc = PdfDocument()
+        try {
+            val ss = sheetSize(per, paper)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val line = Paint(Paint.ANTI_ALIAS_FLAG)
+            line.style = Paint.Style.STROKE
+            line.strokeWidth = 0.6f
+            line.color = Color.rgb(140, 140, 150)
+            var n = 0
+            var sheetNo = 0
+            var page: PdfDocument.Page? = null
+            for ((i, pr) in refs.withIndex()) {
+                val k = i % per
+                if (k == 0) {
+                    val prev = page
+                    if (prev != null) doc.finishPage(prev)
+                    sheetNo++
+                    val np = doc.startPage(PdfDocument.PageInfo.Builder(ss[0].toInt(), ss[1].toInt(), sheetNo).create())
+                    np.canvas.drawColor(Color.WHITE)
+                    page = np
+                }
+                val cur = page ?: return false
+                val bmp = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: continue
+                val cell = cellOf(k, per, ss[0], ss[1])
+                val s = min(cell[2] / bmp.width, cell[3] / bmp.height)
+                val dw = bmp.width * s
+                val dh = bmp.height * s
+                val left = cell[0] + (cell[2] - dw) / 2f
+                val top = ss[1] - (cell[1] + cell[3]) + (cell[3] - dh) / 2f
+                val dst = RectF(left, top, left + dw, top + dh)
+                cur.canvas.drawBitmap(bmp, null, dst, paint)
+                if (border) cur.canvas.drawRect(dst, line)
+                bmp.recycle()
+                n++
+                onProg(n)
+            }
+            val last = page
+            if (last != null) doc.finishPage(last)
+            if (n == 0) return false
+            FileOutputStream(out).use { doc.writeTo(it) }
+            return true
+        } catch (e: JobCancelled) {
+            throw e
+        } catch (e: Exception) {
+            return false
+        } finally {
+            doc.close()
+        }
+    }
+
     private fun saveTo(u: Uri) {
         val src = outPdf ?: return
         showBusy(tr("Saving...", "Сохраняю..."))
@@ -1286,6 +1825,8 @@ private sealed class ToolDlg {
     class Message(val text: String) : ToolDlg()
     object Watermark : ToolDlg()
     object Numbers : ToolDlg()
+    object Crop : ToolDlg()
+    object Layout : ToolDlg()
     object Leave : ToolDlg()
 }
 

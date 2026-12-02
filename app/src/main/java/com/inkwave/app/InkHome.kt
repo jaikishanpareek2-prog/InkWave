@@ -836,7 +836,12 @@ private fun ToolTile(tool: Tool, onClick: () -> Unit, modifier: Modifier) {
             .padding(horizontal = 8.dp, vertical = if (compact) 8.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CookieBadge(if (compact) 40.dp else 50.dp, t.badge) { ToolGlyph(tool.id, t.fg, if (compact) 24.dp else 29.dp) }
+        CookieBadge(if (compact) 40.dp else 50.dp, t.badge) {
+            val gs = if (compact) 24.dp else 29.dp
+            if (tool.id == 17) InkIcon(IconKind.CROP, t.fg, Modifier.size(gs))
+            else if (tool.id == 18) InkIcon(IconKind.COPY, t.fg, Modifier.size(gs))
+            else ToolGlyph(tool.id, t.fg, gs)
+        }
         Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
         InkText(tr(tool.en, tool.ru), size = 14, weight = FontWeight.Bold, color = t.fg, align = TextAlign.Center, maxLines = 2)
     }

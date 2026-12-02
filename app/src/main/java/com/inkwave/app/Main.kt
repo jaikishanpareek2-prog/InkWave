@@ -124,11 +124,13 @@ val TOOLS = listOf(
     Tool(13, "Print PDF", "Печать PDF", "Print a PDF document", "Распечатать PDF документ", SKY, AQUA, true),
     Tool(14, "Word & Excel", "Word и Excel", "Open files, save as PDF", "Открой файлы, сохрани в PDF", AQUA, SAFFRON, true),
     Tool(15, "Delete pages", "Удалить страницы", "Remove pages you do not need", "Убери ненужные страницы", CORAL, ORCHID, true),
-    Tool(16, "Edit PDF", "Править PDF", "Change text, add text and photos", "Меняй текст, добавляй текст и фото", AQUA, CORAL, true)
+    Tool(16, "Edit PDF", "Править PDF", "Change text, add text and photos", "Меняй текст, добавляй текст и фото", AQUA, CORAL, true),
+    Tool(17, "Crop pages", "Обрезать страницы", "Cut the edges of pages", "Обрежь края страниц", SKY, SAFFRON, true),
+    Tool(18, "Multi page layout", "Несколько на листе", "Many pages on one sheet", "Много страниц на одном листе", ORCHID, AQUA, true)
 )
 
 val SECTIONS = listOf(
-    Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3, 15)),
+    Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3, 15, 17, 18)),
     Triple("Convert", "Конвертировать", listOf(4, 5, 14)),
     Triple("Edit", "Редактировать", listOf(16, 6, 7, 8, 12)),
     Triple("Protect", "Защита", listOf(9, 10, 11)),
