@@ -248,7 +248,7 @@ fun ScTrash(tint: Color, modifier: Modifier = Modifier) {
 
 /** A selectable choice such as a filter. The chosen one is solid in the main colour, no tick mark. */
 @Composable
-fun ScChoice(text: String, selected: Boolean, modifier: Modifier = Modifier, height: Int = 44, onClick: () -> Unit) {
+fun ScChoice(text: String, selected: Boolean, modifier: Modifier = Modifier, height: Int = 44, hpad: Int = 18, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) Ink.colors.primary else Ink.colors.surface3, Ink.motion.effects<Color>(), label = "scChoice")
     val fg = if (selected) Ink.colors.onPrimary else Ink.colors.text
     Row(
@@ -258,7 +258,7 @@ fun ScChoice(text: String, selected: Boolean, modifier: Modifier = Modifier, hei
             .height(height.dp)
             .clip(Ink.shapes.chip)
             .background(bg)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = hpad.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {

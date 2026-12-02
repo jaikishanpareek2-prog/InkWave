@@ -534,9 +534,9 @@ class SignPlaceActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScChip("↺ 5°", Modifier.weight(1f), height = 48) { rotV -= 5f }
+                    ScChip("5°", Modifier.weight(1f), leading = IconKind.ROTATE_L, height = 48) { rotV -= 5f }
                     ScChip(tr("Straight", "Ровно"), Modifier.weight(1f), height = 48) { rotV = 0f }
-                    ScChip("↻ 5°", Modifier.weight(1f), height = 48) { rotV += 5f }
+                    ScChip("5°", Modifier.weight(1f), leading = IconKind.ROTATE_R, height = 48) { rotV += 5f }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

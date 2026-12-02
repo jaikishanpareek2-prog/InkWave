@@ -524,11 +524,11 @@ class MarkupActivity : ComponentActivity() {
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (i in 0 until 4) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 48) { pickTool(ids[i]) }
+                        for (i in 0 until 4) ScChoice(labels[i], curTool == ids[i], Modifier.weight(1f), height = 48, hpad = 4) { pickTool(ids[i]) }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (i in 4 until 7) ScChip(labels[i], Modifier.weight(1f), selected = curTool == ids[i], hpad = 4, height = 48) { pickTool(ids[i]) }
+                        for (i in 4 until 7) ScChoice(labels[i], curTool == ids[i], Modifier.weight(1f), height = 48, hpad = 4) { pickTool(ids[i]) }
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

@@ -93,6 +93,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -563,7 +565,9 @@ class EditPdfActivity : ComponentActivity() {
                 ) {
                     ScRound(onClick = { askLeave() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
                     InkText(tr("Edit PDF", "Править PDF"), Modifier.weight(1f).padding(start = 12.dp), size = 20, color = c.text, maxLines = 1)
-                    ScChip("↶", Modifier.alpha(if (undoOn) 1f else 0.4f), height = 44) { if (undoOn) undo() }
+                    ScRound(Modifier.alpha(if (undoOn) 1f else 0.4f).semantics { contentDescription = tr("Undo", "Отменить") }, onClick = { if (undoOn) undo() }) {
+                        InkIcon(IconKind.UNDO, c.text, Modifier.size(22.dp))
+                    }
                     Spacer(Modifier.width(8.dp))
                     EpBigButton(tr("Save", "Сохранить"), primary = true) { save() }
                 }
@@ -599,9 +603,9 @@ class EditPdfActivity : ComponentActivity() {
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    ScChip(names[0], Modifier.weight(1f), height = 48) { startAddText() }
-                    ScChip(names[1], Modifier.weight(1f), height = 48) { pickImage() }
-                    ScChip(names[2], Modifier.weight(1f), height = 48) { showPagesDialog() }
+                    ScAction(names[0], IconKind.TEXT, Modifier.weight(1f)) { startAddText() }
+                    ScAction(names[1], IconKind.IMAGE, Modifier.weight(1f)) { pickImage() }
+                    ScAction(names[2], IconKind.LIBRARY, Modifier.weight(1f)) { showPagesDialog() }
                 }
             }
             EditDialogs()
@@ -614,15 +618,7 @@ class EditPdfActivity : ComponentActivity() {
         val td = textDlg
         if (td != null) TextDialog(td)
         val bm = busyMsg
-        if (bm != null) {
-            ScDialog(onDismiss = {}, cancelable = false) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ExWaveSpinner(Modifier.size(28.dp))
-                    Spacer(Modifier.width(16.dp))
-                    InkText(bm, size = 16, color = c.text)
-                }
-            }
-        }
+        if (bm != null) BusyDialog(bm, null)
         if (leaveAsk) {
             ScDialog(
                 title = tr("Leave without saving?", "Выйти без сохранения?"),
@@ -953,7 +949,7 @@ class EditPdfActivity : ComponentActivity() {
             title = td.title,
             onDismiss = { textDlg = null },
             confirm = {
-                ScTextBtn("OK", {
+                ScTextBtn(tr("OK", "ОК"), {
                     val st = TS(fsize, bold, italic, color, align, font)
                     textDlg = null
                     applyText(td.pg, td.existing, td.bi, td.blk, td.nx, td.ny, text, st, td.defColor)
@@ -969,8 +965,8 @@ class EditPdfActivity : ComponentActivity() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ScChip("B", selected = bold, height = 44) { bold = !bold }
-                    ScChip("I", selected = italic, height = 44) { italic = !italic }
+                    ScChoice("B", bold) { bold = !bold }
+                    ScChoice("I", italic) { italic = !italic }
                     ScChip(fontNames[font], height = 44) { font = (font + 1) % 3 }
                     ScChip("A−", height = 44) { fsize = max(4f, fsize - 1f) }
                     InkText(fsize.toInt().toString(), Modifier.width(36.dp), size = 15, color = c.text, align = TextAlign.Center)
@@ -992,7 +988,7 @@ class EditPdfActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (i in 0 until 3) ScChip(an[i], Modifier.weight(1f), selected = align == i, height = 44) { align = i }
+                    for (i in 0 until 3) ScChoice(an[i], align == i, Modifier.weight(1f)) { align = i }
                 }
                 if (td.canRemove) {
                     Spacer(Modifier.height(8.dp))
