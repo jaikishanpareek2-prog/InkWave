@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -91,6 +92,7 @@ class CameraActivity : ComponentActivity() {
     private var flashOn by mutableStateOf(false)
     private var mode by mutableIntStateOf(0)
     private var pageCount by mutableIntStateOf(0)
+    private var helpDlg by mutableStateOf(false)
     private var replaceIndex = -1
     private var fromEdit = false
     private var opening = false
@@ -156,6 +158,7 @@ class CameraActivity : ComponentActivity() {
         setContent {
             InkWaveTheme(ThemeStore.load(act).copy(mode = ThemeMode.DARK)) {
                 CameraScreen(root)
+                if (helpDlg) CamHelp()
             }
         }
         updateUi()
@@ -168,12 +171,9 @@ class CameraActivity : ComponentActivity() {
     private fun CameraScreen(root: View) {
         val c = Ink.colors
         val glass = c.surface.copy(alpha = 0.78f)
-        val hintText = when (mode) {
-            0 -> tr("Single scan", "Один документ")
-            1 -> tr("Batch: take as many as you like", "Серия: снимай сколько нужно")
-            else -> if (pageCount == 0) tr("ID card: front side", "Документ: лицевая сторона") else tr("ID card: back side", "Документ: обратная сторона")
-        }
-        Box(Modifier.fillMaxSize().background(ComposeColor.Black)) {
+        val sideText = if (pageCount == 0) tr("Front side", "Лицевая сторона") else tr("Back side", "Обратная сторона")
+        Column(Modifier.fillMaxSize().background(ComposeColor.Black)) {
+          Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(factory = { root }, modifier = Modifier.fillMaxSize())
             Row(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -183,10 +183,16 @@ class CameraActivity : ComponentActivity() {
                     InkIcon(IconKind.CLOSE, c.text, Modifier.size(22.dp))
                 }
                 Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.clip(RoundedCornerShape(24.dp)).background(glass).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        InkText(hintText, size = 14, color = c.text, maxLines = 1)
+                    if (mode == 2) {
+                        Box(Modifier.clip(RoundedCornerShape(24.dp)).background(glass).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            InkText(sideText, size = 14, color = c.text, maxLines = 1)
+                        }
                     }
                 }
+                ScRound(Modifier.semantics { contentDescription = tr("Help", "Помощь") }, tone = glass, onClick = { helpDlg = true }) {
+                    InkText("?", size = 20, weight = FontWeight.Bold, color = c.text)
+                }
+                Spacer(Modifier.width(8.dp))
                 if (hasFlash) {
                     ScRound(
                         Modifier.semantics { contentDescription = tr("Flash", "Вспышка") },
@@ -199,10 +205,11 @@ class CameraActivity : ComponentActivity() {
                     Spacer(Modifier.size(48.dp))
                 }
             }
+          }
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(ComposeColor.Transparent, c.bg.copy(alpha = 0.92f))))
-                    .navigationBarsPadding().padding(top = 36.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth()
+                    .background(c.bg, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .navigationBarsPadding().padding(top = 14.dp, bottom = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (mode != 0 && pageCount > 0) {
@@ -240,6 +247,29 @@ class CameraActivity : ComponentActivity() {
                     )
                     CamSide(IconKind.IMAGE, tr("Photos", "Фото"), glass) { importPhotos() }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun CamHelp() {
+        ScDialog(
+            title = tr("How the camera works", "Как работает камера"),
+            onDismiss = { helpDlg = false },
+            confirm = { ScTextBtn(tr("Got it", "Понятно"), { helpDlg = false }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                InkText(tr("Single", "Один"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
+                InkText(tr("Take one photo and go straight to editing.", "Один снимок, сразу переход к правке."), size = 14, color = Ink.colors.subtle)
+                Spacer(Modifier.height(10.dp))
+                InkText(tr("Batch", "Серия"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
+                InkText(tr("Take as many pages as you like, then press Done.", "Снимай сколько нужно страниц, потом нажми «Готово»."), size = 14, color = Ink.colors.subtle)
+                Spacer(Modifier.height(10.dp))
+                InkText(tr("ID card", "Документ ID"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
+                InkText(tr("Take the front, then the back. Both go on one page.", "Сначала лицевая, потом обратная сторона. Обе на одной странице."), size = 14, color = Ink.colors.subtle)
+                Spacer(Modifier.height(10.dp))
+                InkText(tr("Flash", "Вспышка"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
+                InkText(tr("The bolt turns the flash on for your next photo.", "Молния включает вспышку для следующего снимка."), size = 14, color = Ink.colors.subtle)
             }
         }
     }
