@@ -121,6 +121,7 @@ class CameraActivity : Activity() {
         top.gravity = Gravity.CENTER_VERTICAL
         top.setPadding(d(14), d(30), d(14), d(8))
         val close = pill("✕") { finish() }
+        close.contentDescription = tr("Close", "Закрыть")
         top.addView(close, LinearLayout.LayoutParams(d(48), d(48)))
         val hv = TextView(this)
         hv.setTextColor(tcol)
@@ -137,6 +138,7 @@ class CameraActivity : Activity() {
         hlp.setMargins(d(10), 0, d(10), 0)
         top.addView(hv, hlp)
         val fl = pill("⚡") { toggleFlash() }
+        fl.contentDescription = tr("Flash", "Вспышка")
         flashBtn = fl
         top.addView(fl, LinearLayout.LayoutParams(d(48), d(48)))
         root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
@@ -163,6 +165,7 @@ class CameraActivity : Activity() {
             c.gravity = Gravity.CENTER
             c.setPadding(d(18), d(10), d(18), d(10))
             springTouch(c, 0.94f)
+            TouchPad.expand(c, 6)
             c.setOnClickListener {
                 mode = i
                 updateUi()

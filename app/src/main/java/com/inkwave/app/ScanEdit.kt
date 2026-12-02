@@ -68,6 +68,7 @@ sealed class ScanDlg {
     object SignNew : ScanDlg()
     object Ocr : ScanDlg()
     object Saved : ScanDlg()
+    object Leave : ScanDlg()
 }
 
 class ScanEditActivity : ComponentActivity() {
@@ -141,6 +142,7 @@ class ScanEditActivity : ComponentActivity() {
     private fun Screen() {
         val rv = rev
         BackHandler(enabled = showCrop) { closeCrop() }
+        BackHandler(enabled = !showCrop && dlg == null && savedId == null && ScanSession.pages.isNotEmpty()) { dlg = ScanDlg.Leave }
         Box(
             Modifier
                 .fillMaxSize()
@@ -355,6 +357,7 @@ class ScanEditActivity : ComponentActivity() {
             ScanDlg.SignNew -> SignNewDlg()
             ScanDlg.Ocr -> OcrDlg()
             ScanDlg.Saved -> SavedDlg()
+            ScanDlg.Leave -> LeaveDlg()
             null -> {
             }
         }
@@ -595,6 +598,24 @@ class ScanEditActivity : ComponentActivity() {
             InkWavePrinter.printPdf(this, u, scanName)
         } catch (e: Exception) {
             toast(tr("Could not start printing", "Не удалось запустить печать"))
+        }
+    }
+
+    @Composable
+    private fun LeaveDlg() {
+        ScDialog(
+            title = tr("Leave without saving?", "Выйти без сохранения?"),
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Leave", "Выйти"), {
+                    dlg = null
+                    ScanSession.reset()
+                    finish()
+                })
+            },
+            dismiss = { ScTextBtn(tr("Stay", "Остаться"), { dlg = null }) }
+        ) {
+            InkText(tr("This scan has not been saved yet. If you leave now, it will be lost.", "Этот скан ещё не сохранён. Если выйти сейчас, он будет потерян."), size = 15, color = Ink.colors.text)
         }
     }
 

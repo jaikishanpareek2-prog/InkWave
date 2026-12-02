@@ -124,6 +124,7 @@ object SigKit {
         g.cornerRadius = 22 * d
         t.background = g
         t.setOnClickListener { f() }
+        TouchPad.expand(t, 6)
         return t
     }
 

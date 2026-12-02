@@ -2,6 +2,7 @@ package com.inkwave.app
 
 import android.app.Activity
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -270,6 +271,7 @@ class ToolActivity : ComponentActivity() {
     @Composable
     private fun ToolScreen() {
         val rv = rev
+        BackHandler(enabled = undoStack.isNotEmpty() && dlg == null && busyMsg == null) { dlg = ToolDlg.Leave }
         val sel = pages.count { it.sel }
         val c = Ink.colors
         Column(
@@ -915,6 +917,14 @@ class ToolActivity : ComponentActivity() {
                     }
                 })
             }
+            is ToolDlg.Leave -> ScDialog(
+                title = tr("Leave without saving?", "Выйти без сохранения?"),
+                onDismiss = { dlg = null },
+                confirm = { ScTextBtn(tr("Leave", "Выйти"), { dlg = null; finish() }) },
+                dismiss = { ScTextBtn(tr("Stay", "Остаться"), { dlg = null }) }
+            ) {
+                InkText(tr("Your changes to these pages have not been saved. If you leave now, they will be lost.", "Изменения страниц не сохранены. Если выйти сейчас, они будут потеряны."), size = 15, color = c.text)
+            }
             is ToolDlg.Message -> ScDialog(
                 onDismiss = { },
                 cancelable = false,
@@ -1284,6 +1294,7 @@ private sealed class ToolDlg {
     class Message(val text: String) : ToolDlg()
     object Watermark : ToolDlg()
     object Numbers : ToolDlg()
+    object Leave : ToolDlg()
 }
 
 @Composable
