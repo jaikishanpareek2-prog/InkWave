@@ -162,7 +162,7 @@ fun ExSearch(value: String, onChange: (String) -> Unit, hint: String, modifier: 
                             .size(40.dp)
                             .scTap { onChange("") },
                         contentAlignment = Alignment.Center
-                    ) { InkText("✕", size = 16, color = c.subtle) }
+                    ) { InkIcon(IconKind.CLOSE, c.subtle, Modifier.size(20.dp)) }
                 }
             }
         }
@@ -186,7 +186,7 @@ fun ExFloatingPill(count: Int, actions: List<Pair<String, () -> Unit>>, onClear:
                 .scTap(onClick = onClear)
                 .clip(CircleShape),
             contentAlignment = Alignment.Center
-        ) { InkText("✕", size = 18, weight = FontWeight.Bold, color = c.onPrimaryContainer) }
+        ) { InkIcon(IconKind.CLOSE, c.onPrimaryContainer, Modifier.size(22.dp)) }
         InkText(count.toString(), Modifier.padding(horizontal = 10.dp), size = 18, weight = FontWeight.Bold, color = c.onPrimaryContainer, maxLines = 1)
         for (a in actions) {
             Box(

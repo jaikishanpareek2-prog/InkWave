@@ -359,32 +359,24 @@ class ToolActivity : ComponentActivity() {
         val c = Ink.colors
         val gs = rememberLazyGridState()
         val names = ArrayList<String>()
+        val icons = ArrayList<IconKind>()
         val acts = ArrayList<() -> Unit>()
-        names.add(tr("All", "Все"))
-        acts.add { toggleAll() }
-        if (tool != 15) {
-            names.add(tr("Rotate", "Повернуть"))
-            acts.add { rotateSel() }
+        fun add(n: String, i: IconKind, f: () -> Unit) {
+            names.add(n)
+            icons.add(i)
+            acts.add(f)
         }
-        names.add(tr("Delete", "Удалить"))
-        acts.add { deleteSel() }
-        if (tool != 15) {
-            names.add(tr("Duplicate", "Копия"))
-            acts.add { duplicateSel() }
-        }
-        names.add(tr("Undo", "Отменить"))
-        acts.add { undo() }
+        add(tr("All", "Все"), IconKind.SELECT) { toggleAll() }
+        if (tool != 15) add(tr("Rotate", "Повернуть"), IconKind.ROTATE_R) { rotateSel() }
+        add(tr("Delete", "Удалить"), IconKind.TRASH) { deleteSel() }
+        if (tool != 15) add(tr("Duplicate", "Копия"), IconKind.COPY) { duplicateSel() }
+        add(tr("Undo", "Отменить"), IconKind.UNDO) { undo() }
         if (tool == 0 || tool == 3) {
-            names.add("◀")
-            acts.add { moveSel(-1) }
-            names.add("▶")
-            acts.add { moveSel(1) }
+            add(tr("Earlier", "Раньше"), IconKind.BACK) { moveSel(-1) }
+            add(tr("Later", "Позже"), IconKind.CHEVRON) { moveSel(1) }
         }
-        if (tool == 0) {
-            names.add("+ PDF")
-            acts.add { pick() }
-        }
-        val label = if (tool == 1) tr("Save selected pages", "Сохранить выбранные") else if (tool == 11) tr("Place signature ✍", "Поставить подпись ✍") else if (tool == 12) tr("Draw on the page ✏", "Рисовать на странице ✏") else tr("Save PDF", "Сохранить PDF")
+        if (tool == 0) add(tr("Add PDF", "Добавить PDF"), IconKind.PLUS) { pick() }
+        val label = if (tool == 1) tr("Save selected pages", "Сохранить выбранные") else if (tool == 11) tr("Place signature", "Поставить подпись") else if (tool == 12) tr("Draw on the page", "Рисовать на странице") else tr("Save PDF", "Сохранить PDF")
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             state = gs,
@@ -448,7 +440,7 @@ class ToolActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(names.size) { i ->
-                    ScChip(names[i], Modifier.height(48.dp), tone = c.surface3, height = 48) { acts[i]() }
+                    ScAction(names[i], icons[i], tone = c.surface3) { acts[i]() }
                 }
             }
             Spacer(Modifier.height(10.dp))

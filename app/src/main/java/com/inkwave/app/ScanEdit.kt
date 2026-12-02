@@ -160,8 +160,21 @@ class ScanEditActivity : ComponentActivity() {
         val pg = pages.getOrNull(idx)
         val total = pages.size
         val fn = if (tr("a", "b") == "a") FILTERS_EN else FILTERS_RU
-        val toolNames = arrayOf(tr("Retake", "Переснять"), tr("Left", "Влево"), tr("Right", "Вправо"), tr("Crop", "Рамка"), tr("+ Page", "+ Страница"), tr("Copy page", "Копия"), tr("◀ Move", "◀ Сдвинуть"), tr("Move ▶", "Сдвинуть ▶"), tr("Sign ✍", "Подпись ✍"), tr("Markup ✏", "Пометки ✏"), tr("Read text", "Читать текст"))
-        val toolActs = arrayOf<() -> Unit>({ retake() }, { rotate(-90) }, { rotate(90) }, { openCrop() }, { addPage() }, { duplicatePage() }, { movePage(-1) }, { movePage(1) }, { signMenu() }, { openMarkup() }, { readText() })
+        val tools = listOf<Triple<String, IconKind, () -> Unit>?>(
+            Triple(tr("Retake", "Переснять"), IconKind.SCAN) { retake() },
+            Triple(tr("Left", "Влево"), IconKind.ROTATE_L) { rotate(-90) },
+            Triple(tr("Right", "Вправо"), IconKind.ROTATE_R) { rotate(90) },
+            Triple(tr("Crop", "Рамка"), IconKind.CROP) { openCrop() },
+            null,
+            Triple(tr("Add page", "Добавить"), IconKind.PLUS) { addPage() },
+            Triple(tr("Copy", "Копия"), IconKind.COPY) { duplicatePage() },
+            Triple(tr("Earlier", "Раньше"), IconKind.BACK) { movePage(-1) },
+            Triple(tr("Later", "Позже"), IconKind.CHEVRON) { movePage(1) },
+            null,
+            Triple(tr("Sign", "Подпись"), IconKind.PEN) { signMenu() },
+            Triple(tr("Markup", "Пометки"), IconKind.MARKUP) { openMarkup() },
+            Triple(tr("Read text", "Читать текст"), IconKind.TEXT) { readText() }
+        )
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier
@@ -170,17 +183,17 @@ class ScanEditActivity : ComponentActivity() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ScRound(onClick = { finish() }) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
-                InkText(
-                    scanName + "  ✎",
+                Row(
                     Modifier
                         .weight(1f)
                         .padding(start = 12.dp)
                         .scTap { dlg = ScanDlg.Rename },
-                    size = 18,
-                    weight = FontWeight.Bold,
-                    color = Ink.colors.text,
-                    maxLines = 1
-                )
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InkText(scanName, Modifier.weight(1f, fill = false), size = 18, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 1)
+                    Spacer(Modifier.width(8.dp))
+                    InkIcon(IconKind.MARKUP, Ink.colors.subtle, Modifier.size(18.dp))
+                }
             }
             Box(
                 Modifier
@@ -250,14 +263,14 @@ class ScanEditActivity : ComponentActivity() {
                     Box(
                         Modifier.size(48.dp).scTap { go(-1) },
                         contentAlignment = Alignment.Center
-                    ) { InkText("◀", size = 15, color = Ink.colors.text) }
+                    ) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
                     Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {
                         InkText((idx + 1).toString() + " / " + total, size = 14, weight = FontWeight.Bold, color = Ink.colors.text)
                     }
                     Box(
                         Modifier.size(48.dp).scTap { go(1) },
                         contentAlignment = Alignment.Center
-                    ) { InkText("▶", size = 15, color = Ink.colors.text) }
+                    ) { InkIcon(IconKind.CHEVRON, Ink.colors.text, Modifier.size(22.dp)) }
                 }
                 Spacer(Modifier.width(16.dp))
                 ScPill(
@@ -282,7 +295,7 @@ class ScanEditActivity : ComponentActivity() {
             ) {
                 items(fn.size) { i ->
                     val on = pg != null && pg.filter == i && rv >= 0
-                    ScChip((if (on) "\u2713 " else "") + fn[i], selected = on) { pickFilter(i) }
+                    ScChoice(fn[i], on) { pickFilter(i) }
                 }
             }
             LazyRow(
@@ -292,8 +305,13 @@ class ScanEditActivity : ComponentActivity() {
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(toolNames.size) { i ->
-                    ScChip(toolNames[i], height = 48) { toolActs[i]() }
+                items(tools.size) { i ->
+                    val t = tools[i]
+                    if (t == null) {
+                        Box(Modifier.padding(vertical = 14.dp).width(2.dp).height(44.dp).clip(RoundedCornerShape(1.dp)).background(Ink.colors.outline.copy(alpha = 0.5f)))
+                    } else {
+                        ScAction(t.first, t.second) { t.third() }
+                    }
                 }
             }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
@@ -489,7 +507,7 @@ class ScanEditActivity : ComponentActivity() {
                                     rev++
                                 },
                             contentAlignment = Alignment.Center
-                        ) { InkText("✕", size = 18, color = Ink.colors.subtle) }
+                        ) { InkIcon(IconKind.CLOSE, Ink.colors.subtle, Modifier.size(22.dp)) }
                     }
                 }
             }

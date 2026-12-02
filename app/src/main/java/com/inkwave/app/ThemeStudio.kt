@@ -769,7 +769,7 @@ fun StudioScreen(
                             .background(c.primary.copy(alpha = 0.14f), CircleShape)
                             .semantics { contentDescription = tr("Close", "Закрыть") },
                         contentAlignment = Alignment.Center
-                    ) { InkText("✕", size = 16, weight = FontWeight.Bold, color = c.text) }
+                    ) { InkIcon(IconKind.CLOSE, c.text, Modifier.size(20.dp)) }
                 }
                 Box(Modifier.weight(1f, fill = false)) {
                     key(last) {

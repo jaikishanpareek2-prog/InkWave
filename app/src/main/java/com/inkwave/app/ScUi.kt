@@ -1,6 +1,10 @@
 package com.inkwave.app
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -238,5 +242,46 @@ fun ScTrash(tint: Color, modifier: Modifier = Modifier) {
         drawLine(tint, Offset(w * 0.24f, h * 0.26f), Offset(w * 0.30f, h * 0.88f), strokeWidth = sw, cap = StrokeCap.Round)
         drawLine(tint, Offset(w * 0.30f, h * 0.88f), Offset(w * 0.70f, h * 0.88f), strokeWidth = sw, cap = StrokeCap.Round)
         drawLine(tint, Offset(w * 0.70f, h * 0.88f), Offset(w * 0.76f, h * 0.26f), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}
+
+
+/** A selectable choice such as a filter. The chosen one is solid in the main colour, no tick mark. */
+@Composable
+fun ScChoice(text: String, selected: Boolean, modifier: Modifier = Modifier, height: Int = 44, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) Ink.colors.primary else Ink.colors.surface3, Ink.motion.effects<Color>(), label = "scChoice")
+    val fg = if (selected) Ink.colors.onPrimary else Ink.colors.text
+    Row(
+        modifier
+            .scTap(onClick = onClick)
+            .semantics { this.selected = selected }
+            .height(height.dp)
+            .clip(Ink.shapes.chip)
+            .background(bg)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        InkText(text, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
+    }
+}
+
+/** An action with an icon above its name, so people can tell actions apart at a glance. */
+@Composable
+fun ScAction(label: String, icon: IconKind, modifier: Modifier = Modifier, tone: Color? = null, onClick: () -> Unit) {
+    Column(
+        modifier
+            .scTap(onClick = onClick)
+            .widthIn(min = 76.dp)
+            .heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(tone ?: Ink.colors.surface3)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        InkIcon(icon, Ink.colors.text, Modifier.size(24.dp))
+        Spacer(Modifier.height(4.dp))
+        InkText(label, size = 12, weight = FontWeight.Medium, color = Ink.colors.text, maxLines = 1)
     }
 }

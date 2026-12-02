@@ -180,7 +180,7 @@ fun ComponentActivity.setInkHome(a: HomeActions) {
 
 // ---------- icons ----------
 
-enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE, CLOSE, FLASH, IMAGE }
+enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE, CLOSE, FLASH, IMAGE, ROTATE_L, ROTATE_R, CROP, PLUS, COPY, PEN, MARKUP, TEXT, TRASH, UNDO, SELECT }
 
 @Composable
 fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
@@ -364,6 +364,76 @@ fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
                 drawPath(p, tint, style = st)
                 drawCircle(tint, radius = sw * 0.8f, center = Offset(s * 0.68f, s * 0.35f))
             }
+            IconKind.ROTATE_L, IconKind.ROTATE_R -> {
+                val flip = if (kind == IconKind.ROTATE_R) -1f else 1f
+                fun x(v: Float) = if (flip > 0f) s * v else s * (1f - v)
+                val p = Path()
+                p.moveTo(x(0.30f), s * 0.34f)
+                p.cubicTo(x(0.42f), s * 0.18f, x(0.74f), s * 0.18f, x(0.82f), s * 0.46f)
+                p.cubicTo(x(0.88f), s * 0.72f, x(0.62f), s * 0.88f, x(0.40f), s * 0.80f)
+                drawPath(p, tint, style = st)
+                val a = Path()
+                a.moveTo(x(0.14f), s * 0.20f); a.lineTo(x(0.30f), s * 0.34f); a.lineTo(x(0.16f), s * 0.46f)
+                drawPath(a, tint, style = st)
+            }
+            IconKind.CROP -> {
+                drawLine(tint, Offset(s * 0.30f, s * 0.12f), Offset(s * 0.30f, s * 0.70f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.30f, s * 0.70f), Offset(s * 0.88f, s * 0.70f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.12f, s * 0.30f), Offset(s * 0.70f, s * 0.30f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.70f, s * 0.30f), Offset(s * 0.70f, s * 0.88f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.PLUS -> {
+                drawLine(tint, Offset(s * 0.5f, s * 0.2f), Offset(s * 0.5f, s * 0.8f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.2f, s * 0.5f), Offset(s * 0.8f, s * 0.5f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.COPY -> {
+                drawRoundRect(tint, topLeft = Offset(s * 0.34f, s * 0.14f), size = Size(s * 0.50f, s * 0.56f), cornerRadius = CornerRadius(s * 0.08f), style = st)
+                drawRoundRect(tint, topLeft = Offset(s * 0.16f, s * 0.30f), size = Size(s * 0.50f, s * 0.56f), cornerRadius = CornerRadius(s * 0.08f), style = st)
+            }
+            IconKind.PEN -> {
+                val p = Path()
+                p.moveTo(s * 0.12f, s * 0.70f)
+                p.cubicTo(s * 0.26f, s * 0.30f, s * 0.38f, s * 0.30f, s * 0.40f, s * 0.54f)
+                p.cubicTo(s * 0.42f, s * 0.74f, s * 0.56f, s * 0.66f, s * 0.66f, s * 0.46f)
+                p.cubicTo(s * 0.72f, s * 0.34f, s * 0.78f, s * 0.40f, s * 0.88f, s * 0.50f)
+                drawPath(p, tint, style = st)
+                drawLine(tint, Offset(s * 0.14f, s * 0.86f), Offset(s * 0.86f, s * 0.86f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.MARKUP -> {
+                val p = Path()
+                p.moveTo(s * 0.20f, s * 0.80f); p.lineTo(s * 0.24f, s * 0.60f); p.lineTo(s * 0.66f, s * 0.18f)
+                p.lineTo(s * 0.82f, s * 0.34f); p.lineTo(s * 0.40f, s * 0.76f); p.close()
+                drawPath(p, tint, style = st)
+                drawLine(tint, Offset(s * 0.56f, s * 0.28f), Offset(s * 0.72f, s * 0.44f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.TEXT -> {
+                drawLine(tint, Offset(s * 0.20f, s * 0.24f), Offset(s * 0.80f, s * 0.24f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.5f, s * 0.24f), Offset(s * 0.5f, s * 0.80f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.38f, s * 0.80f), Offset(s * 0.62f, s * 0.80f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            IconKind.TRASH -> {
+                drawLine(tint, Offset(s * 0.16f, s * 0.26f), Offset(s * 0.84f, s * 0.26f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.38f, s * 0.26f), Offset(s * 0.38f, s * 0.16f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(s * 0.62f, s * 0.26f), Offset(s * 0.62f, s * 0.16f), strokeWidth = sw, cap = StrokeCap.Round)
+                val p = Path()
+                p.moveTo(s * 0.24f, s * 0.26f); p.lineTo(s * 0.30f, s * 0.84f); p.lineTo(s * 0.70f, s * 0.84f); p.lineTo(s * 0.76f, s * 0.26f)
+                drawPath(p, tint, style = st)
+            }
+            IconKind.UNDO -> {
+                val p = Path()
+                p.moveTo(s * 0.34f, s * 0.22f); p.lineTo(s * 0.18f, s * 0.38f); p.lineTo(s * 0.34f, s * 0.54f)
+                drawPath(p, tint, style = st)
+                val q = Path()
+                q.moveTo(s * 0.20f, s * 0.38f)
+                q.lineTo(s * 0.58f, s * 0.38f)
+                q.cubicTo(s * 0.84f, s * 0.38f, s * 0.84f, s * 0.78f, s * 0.58f, s * 0.78f)
+                q.lineTo(s * 0.36f, s * 0.78f)
+                drawPath(q, tint, style = st)
+            }
+            IconKind.SELECT -> {
+                drawRoundRect(tint, topLeft = Offset(s * 0.16f, s * 0.16f), size = Size(s * 0.68f, s * 0.68f), cornerRadius = CornerRadius(s * 0.12f), style = st)
+                drawRoundRect(tint, topLeft = Offset(s * 0.34f, s * 0.34f), size = Size(s * 0.32f, s * 0.32f), cornerRadius = CornerRadius(s * 0.05f))
+            }
             IconKind.FOLDER -> {
                 val p = Path()
                 p.moveTo(s * 0.16f, s * 0.30f); p.lineTo(s * 0.40f, s * 0.30f); p.lineTo(s * 0.48f, s * 0.40f)
@@ -521,7 +591,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
                     .semantics { contentDescription = tr("Clear", "Очистить") },
                 contentAlignment = Alignment.Center
             ) {
-                InkText("✕", size = 16, color = c.subtle)
+                InkIcon(IconKind.CLOSE, c.subtle, Modifier.size(20.dp))
             }
         }
     }
