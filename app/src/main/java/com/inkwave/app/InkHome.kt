@@ -180,7 +180,7 @@ fun ComponentActivity.setInkHome(a: HomeActions) {
 
 // ---------- icons ----------
 
-enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE, CLOSE, FLASH, IMAGE, ROTATE_L, ROTATE_R, CROP, PLUS, COPY, PEN, MARKUP, TEXT, TRASH, UNDO, SELECT }
+enum class IconKind { SCAN, SLIDERS, SEARCH, DROP, BACK, CHEVRON, LOCK, INFO, FOLDER, HAPTIC, WAVE, COMPACT, SPARK, CONTRAST, HOME, SHAPES, GEAR, PRINTER, BELL, CLOUD, SHIELD, LIBRARY, PALETTE, CLOSE, FLASH, IMAGE, ROTATE_L, ROTATE_R, CROP, PLUS, COPY, PEN, MARKUP, TEXT, TRASH, UNDO, SELECT, STAR, MORE }
 
 @Composable
 fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
@@ -433,6 +433,23 @@ fun InkIcon(kind: IconKind, tint: Color, modifier: Modifier = Modifier) {
             IconKind.SELECT -> {
                 drawRoundRect(tint, topLeft = Offset(s * 0.16f, s * 0.16f), size = Size(s * 0.68f, s * 0.68f), cornerRadius = CornerRadius(s * 0.12f), style = st)
                 drawRoundRect(tint, topLeft = Offset(s * 0.34f, s * 0.34f), size = Size(s * 0.32f, s * 0.32f), cornerRadius = CornerRadius(s * 0.05f))
+            }
+            IconKind.STAR -> {
+                val p = Path()
+                for (i in 0 until 10) {
+                    val ang = Math.toRadians((-90.0 + i * 36.0))
+                    val r = if (i % 2 == 0) s * 0.38f else s * 0.16f
+                    val x = s * 0.5f + (r * Math.cos(ang)).toFloat()
+                    val y = s * 0.54f + (r * Math.sin(ang)).toFloat()
+                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close()
+                drawPath(p, tint, style = st)
+            }
+            IconKind.MORE -> {
+                drawCircle(tint, radius = sw * 0.62f, center = Offset(s * 0.5f, s * 0.22f))
+                drawCircle(tint, radius = sw * 0.62f, center = Offset(s * 0.5f, s * 0.5f))
+                drawCircle(tint, radius = sw * 0.62f, center = Offset(s * 0.5f, s * 0.78f))
             }
             IconKind.FOLDER -> {
                 val p = Path()

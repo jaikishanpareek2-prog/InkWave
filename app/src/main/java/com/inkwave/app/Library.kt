@@ -183,7 +183,7 @@ class LibraryActivity : ComponentActivity() {
                         }
                     }
                     item(key = "chip_fav") {
-                        ExToggle("★ " + tr("Favorites", "Избранное"), selected = showFav && !showTrash) {
+                        ExToggle(tr("Favorites", "Избранное"), selected = showFav && !showTrash, leading = IconKind.STAR) {
                             showFav = true
                             showTrash = false
                             curFolder = null
@@ -202,7 +202,7 @@ class LibraryActivity : ComponentActivity() {
                         }
                     }
                     item(key = "chip_new") {
-                        ExToggle("+ " + tr("Folder", "Папка"), selected = false) { dlg = LibDlg.FolderName(null, null) }
+                        ExToggle(tr("Folder", "Папка"), selected = false, leading = IconKind.PLUS) { dlg = LibDlg.FolderName(null, null) }
                     }
                     item(key = "chip_trash") {
                         ExToggle(tr("Trash", "Корзина") + (if (trashed.isNotEmpty()) " " + trashed.size else ""), selected = showTrash) {
@@ -247,7 +247,7 @@ class LibraryActivity : ComponentActivity() {
                 ExFloatingPill(
                     sel.size,
                     listOf(
-                        "★" to { favMany() },
+                        tr("Favorite", "Избранное") to { favMany() },
                         tr("Folder", "Папка") to { dlg = LibDlg.MoveMany },
                         tr("Trash", "Корзина") to { dlg = LibDlg.DeleteMany }
                     ),
@@ -304,7 +304,13 @@ class LibraryActivity : ComponentActivity() {
                     .weight(1f)
                     .padding(horizontal = 16.dp)
             ) {
-                InkText((if (fav) "★ " else "") + name, size = 17, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (fav) {
+                        InkIcon(IconKind.STAR, Ink.colors.primary, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    InkText(name, Modifier.weight(1f, fill = false), size = 17, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2)
+                }
                 Spacer(Modifier.height(4.dp))
                 InkText(meta, size = 13, color = Ink.colors.subtle, maxLines = 2)
             }
@@ -318,7 +324,7 @@ class LibraryActivity : ComponentActivity() {
                         .size(40.dp)
                         .scTap { dlg = LibDlg.Actions(si) },
                     contentAlignment = Alignment.Center
-                ) { InkText("⋮", size = 22, color = Ink.colors.text) }
+                ) { InkIcon(IconKind.MORE, Ink.colors.text, Modifier.size(22.dp)) }
             }
         }
     }
@@ -347,7 +353,7 @@ class LibraryActivity : ComponentActivity() {
                         rev++
                     }
                 }
-                ScRow(tr("+ New folder...", "+ Новая папка...")) { dlg = LibDlg.FolderName(null, null) }
+                ScRow(tr("New folder...", "Новая папка...")) { dlg = LibDlg.FolderName(null, null) }
             }
         }
     }
@@ -410,7 +416,7 @@ class LibraryActivity : ComponentActivity() {
 
     @Composable
     private fun ActionsDlg(si: ScanItem) {
-        val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites ★", "В избранное ★")
+        val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites", "В избранное")
         val delLabel = tr("Move to Trash", "В корзину")
         val rows: List<Pair<String, () -> Unit>> = listOf(
             tr("Open", "Открыть") to { openPdf(si) },
@@ -464,7 +470,7 @@ class LibraryActivity : ComponentActivity() {
                         rev++
                     }
                 }
-                ScRow(tr("+ New folder...", "+ Новая папка...")) { dlg = LibDlg.FolderName(null, si) }
+                ScRow(tr("New folder...", "Новая папка...")) { dlg = LibDlg.FolderName(null, si) }
             }
         }
     }
