@@ -156,7 +156,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
 @Composable private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) { val c = Ink.colors; InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }) }
 @Composable private fun ChoiceRow(pos: RowPos, icon: IconKind, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(c.onPrimary)) } })
+    InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), action = true, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(c.onPrimary)) } })
 }
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors
@@ -187,7 +187,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
         InkRow(RowPos.FIRST, tr("Open system print settings", "Открыть настройки печати Android"), tr("Manage installed print services and printer preferences", "Управление службами печати и параметрами принтера"), modifier = Modifier.inkClick {
             try { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }
             catch (_: Exception) { android.widget.Toast.makeText(ctx, tr("Print settings are not available on this device.", "Настройки печати недоступны на этом устройстве."), android.widget.Toast.LENGTH_LONG).show() }
-        }, icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) })
+        }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) })
         InkRow(RowPos.LAST, tr("Get printer plugins", "Найти плагины принтера"), tr("Find your printer brand's print service in Google Play", "Найдите службу печати вашего бренда в Google Play"), modifier = Modifier.inkClick {
             val q = android.net.Uri.encode("print service plugin")
             try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + q + "&c=apps")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -195,7 +195,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                 try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/search?q=" + q + "&c=apps")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 catch (_: Exception) { android.widget.Toast.makeText(ctx, tr("Google Play is not available on this device.", "Google Play недоступен на этом устройстве."), android.widget.Toast.LENGTH_LONG).show() }
             }
-        }, icon = { InkIcon(IconKind.PRINTER, c.onPrimaryContainer, Modifier.size(24.dp)) })
+        }, action = true, chevron = true, icon = { InkIcon(IconKind.PRINTER, c.onPrimaryContainer, Modifier.size(24.dp)) })
     }
 }
 

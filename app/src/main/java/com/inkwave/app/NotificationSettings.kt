@@ -101,7 +101,7 @@ class NotificationSettingsActivity : ComponentActivity() {
                     ToggleCard(tr("OCR completed", "OCR завершён"), tr("Notify when text recognition finishes", "Уведомлять после завершения распознавания текста"), ocr, master) { ocr = !ocr; NotificationPrefs.set(ctx, "ocr", ocr) }
                     ToggleCard(tr("Backup completed", "Резервная копия завершена"), tr("Notify after local or cloud backup work", "Уведомлять после локального или облачного копирования"), backup, master) { backup = !backup; NotificationPrefs.set(ctx, "backup", backup) }
                     ToggleCard(tr("Errors", "Ошибки"), tr("Notify when a background operation fails", "Уведомлять о сбоях фоновых операций"), errors, master) { errors = !errors; NotificationPrefs.set(ctx, "errors", errors) }
-                    InkRow(RowPos.LAST, tr("Android notification settings", "Настройки уведомлений Android"), tr("Control permission, sound and lock-screen behavior", "Управляйте разрешениями, звуком и экраном блокировки"), modifier = Modifier.inkClick { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply { putExtra(Settings.EXTRA_APP_PACKAGE, packageName) }) }, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
+                    InkRow(RowPos.LAST, tr("Android notification settings", "Настройки уведомлений Android"), tr("Control permission, sound and lock-screen behavior", "Управляйте разрешениями, звуком и экраном блокировки"), modifier = Modifier.inkClick { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply { putExtra(Settings.EXTRA_APP_PACKAGE, packageName) }) }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
                 }
                 }
             }
@@ -122,5 +122,5 @@ class NotificationSettingsActivity : ComponentActivity() {
 
 @Composable private fun ToggleCard(title: String, sub: String, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Ink.colors
-    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.inkClick(onClick = onClick) else Modifier), icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { InkSwitch(checked) })
+    InkRow(RowPos.MIDDLE, title, sub, modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.inkClick(onClick = onClick) else Modifier), action = true, icon = { InkIcon(IconKind.INFO, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { InkSwitch(checked) })
 }

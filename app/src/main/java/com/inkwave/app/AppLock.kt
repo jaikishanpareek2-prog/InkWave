@@ -520,14 +520,16 @@ private fun AlSettingsScreen(onBack: () -> Unit) {
                                     tr("Change PIN", "Изменить PIN"),
                                     tr("Confirm your current PIN, then choose a new one.", "Подтвердите текущий PIN, затем задайте новый."),
                                     modifier = Modifier.inkClick { pin = ""; msg = ""; step = 1 },
-                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    action = true, chevron = true
                                 )
                                 InkRow(
                                     RowPos.LAST,
                                     tr("Disable App Lock", "Отключить блокировку"),
                                     tr("Turn off the lock after confirming your current PIN.", "Отключите блокировку после подтверждения текущего PIN."),
                                     modifier = Modifier.inkClick { pin = ""; msg = ""; step = 2 },
-                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    action = true, chevron = true
                                 )
                             } else {
                                 InkRow(
@@ -535,7 +537,8 @@ private fun AlSettingsScreen(onBack: () -> Unit) {
                                     tr("Set PIN and enable App Lock", "Задать PIN и включить блокировку"),
                                     tr("Choose a private 4 to 6 digit code. InkWave keeps a salted hash, never the PIN itself.", "Задайте личный PIN из 4–6 цифр. InkWave хранит хеш с солью, а не сам PIN."),
                                     modifier = Modifier.inkClick { pin = ""; msg = ""; step = 3 },
-                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    action = true, chevron = true
                                 )
                             }
                         }

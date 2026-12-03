@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,23 +69,55 @@ fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, onClic
         )
 }
 
+// Information badge: flat, outlined, no fill. It never looks pressable.
 @Composable
 fun ScPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    leading: IconKind? = null,
+    hpad: Int = 12,
+    height: Int = 32,
+    tone: Color? = null
+) {
+    val c = Ink.colors
+    Row(
+        modifier
+            .height(height.dp)
+            .clip(Ink.shapes.chip)
+            .then(if (tone != null) Modifier.background(tone) else Modifier.border(1.dp, c.outline, Ink.shapes.chip))
+            .padding(horizontal = hpad.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (leading != null) {
+            InkIcon(leading, if (tone != null) c.text else c.subtle, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        InkText(text, size = 13, weight = FontWeight.Medium, color = if (tone != null) c.text else c.subtle, maxLines = 1)
+    }
+}
+
+// Action chip: filled, so it reads as a button.
+@Composable
+fun ScChip(
     text: String,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     tone: Color? = null,
     leading: IconKind? = null,
     hpad: Int = 14,
-    height: Int = 40
+    height: Int = 40,
+    onLong: (() -> Unit)? = null,
+    onClick: () -> Unit
 ) {
     val bg by animateColorAsState(
         if (selected) Ink.colors.secondaryContainer else (tone ?: Ink.colors.surface3),
-        Ink.motion.effects<Color>(), label = "scPill"
+        Ink.motion.effects<Color>(), label = "scChip"
     )
     val fg = Ink.colors.text
     Row(
         modifier
+            .scTap(onLong = onLong, onClick = onClick)
             .height(height.dp)
             .clip(Ink.shapes.chip)
             .background(bg)
@@ -98,21 +131,6 @@ fun ScPill(
         }
         InkText(text, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
     }
-}
-
-@Composable
-fun ScChip(
-    text: String,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    tone: Color? = null,
-    leading: IconKind? = null,
-    hpad: Int = 14,
-    height: Int = 40,
-    onLong: (() -> Unit)? = null,
-    onClick: () -> Unit
-) {
-    ScPill(text, modifier.scTap(onLong = onLong, onClick = onClick), selected, tone, leading, hpad, height)
 }
 
 @Composable
@@ -203,6 +221,7 @@ fun ScRow(text: String, danger: Boolean = false, onClick: () -> Unit) {
         contentAlignment = Alignment.CenterStart
     ) {
         InkText(text, size = 16, weight = FontWeight.Medium, color = if (danger) Color(0xFFE5484D) else Ink.colors.text, maxLines = 1)
+        if (!danger) InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.align(Alignment.CenterEnd).size(18.dp))
     }
 }
 

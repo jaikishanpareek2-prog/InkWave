@@ -212,6 +212,7 @@ fun Modifier.inkClick(
         .graphicsLayer {
             scaleX = sc
             scaleY = sc
+            alpha = if (pressed) 0.8f else 1f
         }
         .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button) {
             InkHaptics.fire(view, m.haptics, hap)
@@ -408,11 +409,8 @@ fun InkSection(title: String, icon: IconKind? = null, content: @Composable Colum
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Box(
-                    Modifier.size(44.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
-                    contentAlignment = Alignment.Center
-                ) { InkIcon(icon, c.onPrimaryContainer, Modifier.size(20.dp)) }
-                Spacer(Modifier.width(12.dp))
+                InkIcon(icon, c.primary, Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
             }
             InkText(title, size = 22, weight = FontWeight.Bold)
         }
@@ -656,7 +654,9 @@ fun InkRow(
     sub: String,
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
-    trailing: @Composable () -> Unit = {}
+    trailing: @Composable () -> Unit = {},
+    action: Boolean = false,
+    chevron: Boolean = false
 ) {
     val c = Ink.colors
     val compact = Ink.cfg.compact
@@ -668,17 +668,19 @@ fun InkRow(
             .padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Rows you can press keep the coloured badge; information rows show a plain icon.
         Box(
-            Modifier.size(if (compact) 44.dp else 48.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)),
+            Modifier.size(if (compact) 44.dp else 48.dp).then(if (action) Modifier.background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)) else Modifier),
             contentAlignment = Alignment.Center
         ) { icon() }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(if (action) 14.dp else 10.dp))
         Column(Modifier.weight(1f)) {
             InkText(title, size = 16, weight = FontWeight.Bold)
             if (sub.isNotEmpty()) InkText(sub, size = 14, color = c.subtle)
         }
         Spacer(Modifier.width(8.dp))
         trailing()
+        if (chevron) InkIcon(IconKind.CHEVRON, c.subtle, Modifier.size(20.dp))
     }
 }
 
@@ -728,7 +730,8 @@ fun InkToggleRow(
             onChange(it)
         }),
         icon = icon,
-        trailing = { InkSwitch(checked) }
+        trailing = { InkSwitch(checked) },
+        action = true
     )
 }
 

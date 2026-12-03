@@ -89,7 +89,7 @@ class DriveBackupActivity : ComponentActivity() {
                                 tr("Create and upload a ZIP backup to InkWave's private Drive folder.", "Создайте ZIP-копию и загрузите её в закрытую папку InkWave на Диске."),
                                 modifier = Modifier.inkClick { if (!working) authorize(Action.BACKUP) },
                                 icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
-                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                                chevron = true, action = true
                             )
                             InkRow(
                                 RowPos.MIDDLE,
@@ -97,7 +97,7 @@ class DriveBackupActivity : ComponentActivity() {
                                 tr("Restore the latest cloud copy. New items are added and existing documents are kept.", "Восстановите последнюю облачную копию. Новые элементы добавляются, существующие документы сохраняются."),
                                 modifier = Modifier.inkClick { if (!working) confirm = Action.RESTORE },
                                 icon = { InkIcon(IconKind.DROP, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
-                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                                chevron = true, action = true
                             )
                             InkRow(
                                 RowPos.LAST,
@@ -117,7 +117,7 @@ class DriveBackupActivity : ComponentActivity() {
                                     }
                                 },
                                 icon = { InkIcon(IconKind.SPARK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
-                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                                chevron = true, action = true
                             )
                         }
                     }

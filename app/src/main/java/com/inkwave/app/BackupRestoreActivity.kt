@@ -90,7 +90,7 @@ class BackupRestoreActivity : ComponentActivity() {
                                 tr("Save scans, your document library and signatures into a ZIP file you choose where to store. The ZIP is not encrypted, so keep it somewhere private. Theme and settings are not included.", "Сохраните сканы, библиотеку документов и подписи в ZIP-файл и выберите место хранения. ZIP не зашифрован, храните его в безопасном месте. Тема и настройки не входят в копию."),
                                 modifier = Modifier.inkClick { if (busy == null) creator.launch("InkWave-backup.zip") },
                                 icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
-                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                                chevron = true, action = true
                             )
                             InkRow(
                                 RowPos.MIDDLE,
@@ -98,7 +98,7 @@ class BackupRestoreActivity : ComponentActivity() {
                                 tr("Choose an InkWave ZIP. Missing documents and library items are added; existing documents are kept.", "Выберите ZIP-копию InkWave. Недостающие документы и элементы библиотеки будут добавлены, существующие документы сохранятся."),
                                 modifier = Modifier.inkClick { if (busy == null) confirmRestore = true },
                                 icon = { InkIcon(IconKind.DROP, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
-                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                                chevron = true, action = true
                             )
                             InkRow(
                                 RowPos.LAST,
@@ -106,7 +106,7 @@ class BackupRestoreActivity : ComponentActivity() {
                                 tr("Upload or restore your latest cloud backup. Cloud copies are stored in InkWave's private Drive app folder, hidden from the normal Drive file list. You can also set up automatic backups.", "Загрузите копию в облако или восстановите последнюю. Облачные копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов. Также можно включить автоматическое копирование."),
                                 modifier = Modifier.inkClick { if (busy == null) startActivity(android.content.Intent(this@BackupRestoreActivity, DriveBackupActivity::class.java)) },
                                 icon = { InkIcon(IconKind.SPARK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
-                                trailing = { InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.size(20.dp)) }
+                                chevron = true, action = true
                             )
                         }
                     }
