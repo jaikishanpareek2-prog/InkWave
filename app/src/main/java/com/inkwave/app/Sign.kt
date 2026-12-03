@@ -208,10 +208,18 @@ object SigKit {
             x.setTextColor(nativeInkPalette(act).text)
             x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             x.gravity = Gravity.CENTER
+            x.contentDescription = tr("Delete signature", "Удалить подпись")
             x.setOnClickListener {
-                f.delete()
-                dlg?.dismiss()
-                pick(act, onPick)
+                val b = InkDlg.builder(act)
+                b.setTitle(tr("Delete this signature?", "Удалить эту подпись?"))
+                b.setMessage(tr("It will be removed from your saved signatures. This cannot be undone.", "Она будет удалена из сохранённых подписей. Это нельзя отменить."))
+                b.setPositiveButton(tr("Delete", "Удалить")) { _, _ ->
+                    f.delete()
+                    dlg?.dismiss()
+                    pick(act, onPick)
+                }
+                b.setNegativeButton(tr("Keep", "Оставить"), null)
+                InkDlg.show(b, act)
             }
             row.addView(x, LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()))
             val lp = LinearLayout.LayoutParams(MATCH, WRAP)

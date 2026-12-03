@@ -56,6 +56,7 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.media.ImageReader
 import android.net.Uri
@@ -326,6 +327,7 @@ class CameraActivity : ComponentActivity() {
         }
         reader = null
         opening = false
+        shooting = false
     }
 
     override fun onRequestPermissionsResult(req: Int, perms: Array<String>, res: IntArray) {
@@ -506,7 +508,14 @@ class CameraActivity : ComponentActivity() {
                 rq.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
             }
             rq.set(CaptureRequest.JPEG_ORIENTATION, sensorOri)
-            s.capture(rq.build(), null, bg)
+            s.capture(rq.build(), object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureFailed(session: CameraCaptureSession, request: CaptureRequest, failure: CaptureFailure) {
+                    runOnUiThread {
+                        shooting = false
+                        toast(tr("Could not take the photo. Try again.", "Не получилось сделать снимок. Попробуйте ещё раз."))
+                    }
+                }
+            }, bg)
         } catch (e: Exception) {
             shooting = false
             toast(tr("Could not take the photo", "Не получилось сделать снимок"))

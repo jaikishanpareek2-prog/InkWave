@@ -934,7 +934,8 @@ class LibraryActivity : ComponentActivity() {
                     var ok = true
                     try {
                         val src = File(File(ScanImg.scansDir(this), si.id), "scan.pdf")
-                        contentResolver.openOutputStream(u)?.use { o -> FileInputStream(src).use { i -> i.copyTo(o) } }
+                        val o = contentResolver.openOutputStream(u)
+                        if (o == null) ok = false else o.use { out -> FileInputStream(src).use { i -> i.copyTo(out) } }
                     } catch (e: Exception) {
                         ok = false
                     }
@@ -1002,7 +1003,8 @@ class LibraryActivity : ComponentActivity() {
         Thread {
             var ok = true
             try {
-                contentResolver.openOutputStream(u)?.use { o -> FileInputStream(src).use { i -> i.copyTo(o) } }
+                val o = contentResolver.openOutputStream(u)
+                if (o == null) ok = false else o.use { out -> FileInputStream(src).use { i -> i.copyTo(out) } }
             } catch (e: Exception) {
                 ok = false
             }

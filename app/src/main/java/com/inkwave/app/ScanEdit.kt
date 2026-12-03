@@ -69,6 +69,7 @@ sealed class ScanDlg {
     object Ocr : ScanDlg()
     object Saved : ScanDlg()
     object Leave : ScanDlg()
+    class MarksLoss(val then: () -> Unit) : ScanDlg()
 }
 
 class ScanEditActivity : ComponentActivity() {
@@ -78,6 +79,7 @@ class ScanEditActivity : ComponentActivity() {
     private var rev by mutableIntStateOf(0)
     private var token = 0
     private var scanName by mutableStateOf("")
+    private var delSig by mutableStateOf<File?>(null)
     private var scanNameAuto = ""
     private var savedId: String? = null
 
@@ -182,7 +184,7 @@ class ScanEditActivity : ComponentActivity() {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ScRound(onClick = { finish() }) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
+                ScRound(onClick = { if (ScanSession.pages.isNotEmpty() && savedId == null) dlg = ScanDlg.Leave else finish() }) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
                 Row(
                     Modifier
                         .weight(1f)
@@ -367,7 +369,9 @@ class ScanEditActivity : ComponentActivity() {
 
     @Composable
     private fun Dialogs() {
-        when (dlg) {
+        val shown = dlg
+        when (shown) {
+            is ScanDlg.MarksLoss -> MarksLossDlg(shown.then)
             ScanDlg.Rename -> RenameDlg()
             ScanDlg.DelLast -> DelLastDlg()
             ScanDlg.SignMenu -> SignMenuDlg()
@@ -377,6 +381,24 @@ class ScanEditActivity : ComponentActivity() {
             ScanDlg.Saved -> SavedDlg()
             ScanDlg.Leave -> LeaveDlg()
             null -> {
+            }
+        }
+        val ds = delSig
+        if (ds != null) {
+            ScDialog(
+                title = tr("Delete this signature?", "Удалить эту подпись?"),
+                onDismiss = { delSig = null },
+                confirm = {
+                    ScTextBtn(tr("Delete", "Удалить"), {
+                        ds.delete()
+                        delSig = null
+                        if (SigKit.list(this@ScanEditActivity).isEmpty()) dlg = ScanDlg.SignNew
+                        rev++
+                    })
+                },
+                dismiss = { ScTextBtn(tr("Keep", "Оставить"), { delSig = null }) }
+            ) {
+                InkText(tr("It will be removed from your saved signatures. This cannot be undone.", "Она будет удалена из сохранённых подписей. Это нельзя отменить."), size = 15, color = Ink.colors.text)
             }
         }
         val bm = busyMsg
@@ -501,11 +523,7 @@ class ScanEditActivity : ComponentActivity() {
                         Box(
                             Modifier
                                 .size(44.dp)
-                                .scTap {
-                                    f.delete()
-                                    if (SigKit.list(this@ScanEditActivity).isEmpty()) dlg = ScanDlg.SignNew
-                                    rev++
-                                },
+                                .scTap { delSig = f },
                             contentAlignment = Alignment.Center
                         ) { InkIcon(IconKind.CLOSE, Ink.colors.subtle, Modifier.size(22.dp)) }
                     }
@@ -620,6 +638,18 @@ class ScanEditActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun MarksLossDlg(then: () -> Unit) {
+        ScDialog(
+            title = tr("Remove signature and marks?", "Убрать подпись и пометки?"),
+            onDismiss = { dlg = null },
+            confirm = { ScTextBtn(tr("Remove and continue", "Убрать и продолжить"), { dlg = null; then() }) },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(tr("Changing this page will remove its signature and marks. Sign and mark last to avoid doing it twice.", "Если изменить эту страницу, её подпись и пометки будут убраны. Подписывай и рисуй в конце, чтобы не делать дважды."), size = 15, color = Ink.colors.text)
+        }
+    }
+
+    @Composable
     private fun LeaveDlg() {
         ScDialog(
             title = tr("Leave without saving?", "Выйти без сохранения?"),
@@ -690,7 +720,17 @@ class ScanEditActivity : ComponentActivity() {
         render(false)
     }
 
+    private fun hasMarks(): Boolean = page().sigs.isNotEmpty() || page().marks.isNotEmpty()
+
     private fun rotate(deg: Int) {
+        if (hasMarks()) {
+            dlg = ScanDlg.MarksLoss { doRotate(deg) }
+            return
+        }
+        doRotate(deg)
+    }
+
+    private fun doRotate(deg: Int) {
         val p = page()
         p.rot = ((p.rot + deg) % 360 + 360) % 360
         clearSigs()
@@ -971,8 +1011,17 @@ class ScanEditActivity : ComponentActivity() {
 
     private fun applyCrop() {
         val cv = cropView ?: return
+        val corners = cv.corners.copyOf()
+        if (hasMarks()) {
+            dlg = ScanDlg.MarksLoss { doApplyCrop(corners) }
+            return
+        }
+        doApplyCrop(corners)
+    }
+
+    private fun doApplyCrop(corners: FloatArray) {
         val p = page()
-        p.corners = cv.corners.copyOf()
+        p.corners = corners
         p.auto = true
         clearSigs()
         closeCrop()
@@ -984,7 +1033,6 @@ class ScanEditActivity : ComponentActivity() {
         if (p.sigs.isNotEmpty() || p.marks.isNotEmpty()) {
             p.sigs.clear()
             p.marks.clear()
-            toast(tr("Signature and markup removed because the page changed. Sign and mark last", "Подпись и пометки убраны, потому что страница изменилась. Подписывай и рисуй в конце"))
         }
     }
 
@@ -1055,20 +1103,26 @@ class ScanEditActivity : ComponentActivity() {
         val idm = ScanSession.idMode
         exec.execute {
             var ok = true
+            var failedPage = 0
             try {
                 val dir = File(ScanImg.scansDir(this), id)
                 dir.mkdirs()
                 val outs = ArrayList<Bitmap>()
                 val side = if (snap.size <= 6) 3000 else if (snap.size <= 15) 2500 else 2000
-                for (p in snap) {
+                for ((pi, p) in snap.withIndex()) {
                     var b: Bitmap? = try {
                         ScanImg.process(p, side, true)
                     } catch (e: Throwable) {
                         null
                     }
-                    if (b == null && side > 2000) b = ScanImg.process(p, 2000, true)
-                    if (b != null) outs.add(b)
+                    if (b == null && side > 2000) b = try { ScanImg.process(p, 2000, true) } catch (e: Throwable) { null }
+                    if (b == null) {
+                        failedPage = pi + 1
+                        break
+                    }
+                    outs.add(b)
                 }
+                if (failedPage > 0) throw Exception("page " + failedPage)
                 if (outs.isEmpty()) throw Exception("no pages")
                 val finals: List<Bitmap> = if (idm) listOf(ScanImg.composeId(outs)) else outs
                 for ((i, b) in finals.withIndex()) {
@@ -1087,11 +1141,16 @@ class ScanEditActivity : ComponentActivity() {
                 }
             } catch (e: Throwable) {
                 ok = false
+                try { File(ScanImg.scansDir(this), id).deleteRecursively() } catch (x: Throwable) { }
             }
             runOnUiThread {
                 busyMsg = null
                 if (!ok) {
-                    toast(tr("Could not save the scan", "Не получилось сохранить скан"))
+                    if (failedPage > 0) {
+                        toast(tr("Page " + failedPage + " could not be processed, so nothing was saved. Your pages are still here.", "Страницу " + failedPage + " не удалось обработать, поэтому ничего не сохранено. Ваши страницы на месте."))
+                    } else {
+                        toast(tr("Could not save the scan. Your pages are still here.", "Не получилось сохранить скан. Ваши страницы на месте."))
+                    }
                 } else {
                     InkNotify.event(this, "scan", tr("Scan saved", "Скан сохранён"), tr("Your scan is ready in My scans.", "Ваш скан готов в разделе «Мои сканы»."))
                     savedId = id
