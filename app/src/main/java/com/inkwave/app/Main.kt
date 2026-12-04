@@ -554,8 +554,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var langStamp = AppLang.stamp
+
     override fun onResume() {
         super.onResume()
+        if (langStamp != AppLang.stamp) { langStamp = AppLang.stamp; recreate() }
         Mx.invalidate()
         if (Mx.signature() != shownSig) recreate()
     }

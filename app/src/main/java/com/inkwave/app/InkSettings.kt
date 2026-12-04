@@ -77,7 +77,7 @@ class SettingsActivity : ComponentActivity() {
                 owner.lifecycle.addObserver(obs)
                 onDispose { owner.lifecycle.removeObserver(obs) }
             }
-            InkWaveTheme(cfg) { InkSystemBars(); SettingsScreen(onBack = { finish() }) }
+            InkWaveTheme(cfg) { InkSystemBars(); SettingsScreen(onBack = { finish() }, cfg = cfg, onCfg = { cfg = it; ThemeStore.save(ctx, it) }) }
         }
     }
 }
@@ -158,6 +158,34 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val c = Ink.colors
     InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), action = true, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(c.onPrimary)) } })
 }
+@Composable private fun LanguagePage() {
+    val ctx = LocalContext.current; val act = ctx as? androidx.activity.ComponentActivity
+    var sel by remember { mutableStateOf(AppLang.choice(ctx)) }
+    fun pick(v: String) { if (v == sel) return; sel = v; AppLang.set(ctx, v); act?.recreate() }
+    InkGroup {
+        ChoiceRow(RowPos.FIRST, IconKind.SPARK, tr("Same as the phone", "Как в телефоне"), tr("Uses your Android language when it is English or Russian", "Берёт язык Android, если это английский или русский"), sel == AppLang.SYSTEM) { pick(AppLang.SYSTEM) }
+        ChoiceRow(RowPos.MIDDLE, IconKind.SPARK, "English", "", sel == "en") { pick("en") }
+        ChoiceRow(RowPos.LAST, IconKind.SPARK, "Русский", "", sel == "ru") { pick("ru") }
+    }
+    InkText(tr("Scanned text for search is read in the chosen language.", "Текст сканов для поиска читается на выбранном языке."), size = 13, color = Ink.colors.subtle)
+}
+@Composable private fun AccessibilityPage(cfg: ThemeConfig, onCfg: (ThemeConfig) -> Unit) {
+    val c = Ink.colors
+    InkText(tr("Text size", "Размер текста"), size = 18, weight = FontWeight.Bold)
+    InkGroup {
+        ChoiceRow(RowPos.FIRST, IconKind.TEXT, tr("Normal", "Обычный"), "", cfg.textScale < 1.05f) { onCfg(cfg.copy(textScale = 1f)) }
+        ChoiceRow(RowPos.MIDDLE, IconKind.TEXT, tr("Large", "Крупный"), "", cfg.textScale in 1.05f..1.2f) { onCfg(cfg.copy(textScale = 1.15f)) }
+        ChoiceRow(RowPos.LAST, IconKind.TEXT, tr("Largest", "Самый крупный"), "", cfg.textScale > 1.2f) { onCfg(cfg.copy(textScale = 1.3f)) }
+    }
+    InkText(tr("This adds to your Android font size.", "Это добавляется к размеру шрифта Android."), size = 13, color = c.subtle)
+    Spacer(Modifier.height(4.dp))
+    InkGroup {
+        InkToggleRow(RowPos.FIRST, tr("High contrast", "Высокая контрастность"), tr("Clearer text and borders", "Более чёткий текст и границы"), cfg.highContrast, { onCfg(cfg.copy(highContrast = it)) }) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkToggleRow(RowPos.MIDDLE, tr("Reduce animations", "Меньше анимаций"), tr("Calmer movement. InkWave also follows Android's remove animations setting.", "Спокойнее движение. InkWave также учитывает настройку Android «Убрать анимации»."), cfg.motion != MotionMode.FULL, { onCfg(cfg.copy(motion = if (it) MotionMode.REDUCED else MotionMode.FULL)) }) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkToggleRow(RowPos.MIDDLE, tr("Haptic feedback", "Вибро отклик"), tr("Small taps when you press things", "Лёгкие касания при нажатии"), cfg.haptics, { onCfg(cfg.copy(haptics = it)) }) { InkIcon(IconKind.HAPTIC, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkToggleRow(RowPos.LAST, tr("Compact mode", "Компактный режим"), tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"), cfg.compact, { onCfg(cfg.copy(compact = it)) }) { InkIcon(IconKind.COMPACT, c.onPrimaryContainer, Modifier.size(24.dp)) }
+    }
+}
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors
     var smart by remember { mutableStateOf(SmartScan.enabled(ctx)) }
@@ -199,7 +227,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     }
 }
 
-@Composable fun SettingsScreen(onBack: () -> Unit) {
+@Composable fun SettingsScreen(onBack: () -> Unit, cfg: ThemeConfig, onCfg: (ThemeConfig) -> Unit) {
     val c = Ink.colors; val ctx = LocalContext.current; var page by rememberSaveable { mutableStateOf(0) }
     val usage by produceState("...") { value = withContext(Dispatchers.IO) { try { val dir = ScanImg.scansDir(ctx); val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }; n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir)) } catch (_: Exception) { "-" } } }
     val version = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" } }
@@ -208,7 +236,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
         val hubScroll = rememberScrollState()
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); else -> tr("Settings", "Настройки") }
+                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); 6 -> tr("Language", "Язык"); 7 -> tr("Accessibility", "Доступность"); else -> tr("Settings", "Настройки") }
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
                 Column(Modifier.weight(1f).verticalScroll(if (p == 0) hubScroll else rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
@@ -217,6 +245,8 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                         3 -> AboutPage(version)
                         4 -> ScannerPage()
                         5 -> PrinterPage()
+                        6 -> LanguagePage()
+                        7 -> AccessibilityPage(cfg, onCfg)
                         else -> ShapeClockHost {
                             Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
@@ -236,6 +266,12 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                                 }
                             }
                             Entrance(4) {
+                                HubRow {
+                                    HubTile(IconKind.SPARK, tr("Language", "Язык"), tr("English, Russian or follow the phone", "English, русский или как в телефоне"), 300f, 9, Modifier.weight(1f).fillMaxHeight()) { page = 6 }
+                                    HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Text size, contrast, motion", "Размер текста, контраст, анимации"), 100f, 10, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
+                                }
+                            }
+                            Entrance(5) {
                                 HubRow {
                                     HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
                                     HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 8, Modifier.weight(1f).fillMaxHeight()) { page = 3 }

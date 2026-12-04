@@ -63,7 +63,8 @@ data class ThemeConfig(
     val heroShape: HeroShape = HeroShape.AUTO,
     val compact: Boolean = false,
     val font: String = "nunito",
-    val shapesMove: Boolean = true
+    val shapesMove: Boolean = true,
+    val textScale: Float = 1f
 )
 
 class Accent(
@@ -398,7 +399,8 @@ object ThemeStore {
             heroShape = enumOr(p.getString("heroShape", null), d.heroShape),
             compact = p.getBoolean("compact", d.compact),
             font = p.getString("font", d.font) ?: d.font,
-            shapesMove = p.getBoolean("shapesMove", d.shapesMove)
+            shapesMove = p.getBoolean("shapesMove", d.shapesMove),
+            textScale = p.getFloat("tscale", d.textScale).coerceIn(1f, 1.4f)
         )
     }
 
@@ -422,6 +424,7 @@ object ThemeStore {
             .putBoolean("compact", c.compact)
             .putString("font", c.font)
             .putBoolean("shapesMove", c.shapesMove)
+            .putFloat("tscale", c.textScale)
             .apply()
         Mx.invalidate()
     }
@@ -567,7 +570,11 @@ fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
         LocalInkColors provides colors,
         LocalInkShapes provides shapes,
         LocalInkMotion provides motion,
-        LocalInkCfg provides cfg
+        LocalInkCfg provides cfg,
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+            androidx.compose.ui.platform.LocalDensity.current.density,
+            androidx.compose.ui.platform.LocalDensity.current.fontScale * cfg.textScale
+        )
     ) {
         MaterialExpressiveTheme(
             colorScheme = scheme,

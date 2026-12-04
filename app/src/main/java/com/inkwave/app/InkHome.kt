@@ -678,7 +678,7 @@ private val SETTINGS_HITS: List<SettingsHit> = listOf(
     SettingsHit("Notifications", "Уведомления", "notifications alerts sound", IconKind.BELL) { ctx ->
         ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java))
     },
-    SettingsHit("Settings", "Настройки", "settings scanner printer print privacy about documents storage", IconKind.INFO) { ctx ->
+    SettingsHit("Settings", "Настройки", "settings scanner printer print privacy about documents storage language english russian accessibility text size font contrast", IconKind.INFO) { ctx ->
         ctx.startActivity(Intent(ctx, SettingsActivity::class.java))
     }
 )
