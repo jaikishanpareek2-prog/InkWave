@@ -166,7 +166,7 @@ fun ScTopBar(title: String, trailing: String? = null, onBack: () -> Unit) {
 }
 
 @Composable
-fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, autoFocus: Boolean = false) {
+fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, autoFocus: Boolean = false, password: Boolean = false) {
     val fr = remember { FocusRequester() }
     if (autoFocus) {
         LaunchedEffect(Unit) {
@@ -180,6 +180,7 @@ fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: M
         value = value,
         onValueChange = onChange,
         singleLine = true,
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         textStyle = TextStyle(color = Ink.colors.text, fontSize = 16.sp, fontFamily = InkFonts.family(Ink.cfg.font)),
         cursorBrush = SolidColor(Ink.colors.primary),
         modifier = modifier.focusRequester(fr),

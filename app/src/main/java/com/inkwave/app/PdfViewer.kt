@@ -37,6 +37,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -180,6 +185,7 @@ class PdfViewActivity : ComponentActivity() {
 private sealed class PvState {
     object Loading : PvState()
     class Fail(val msg: String) : PvState()
+    object Locked : PvState()
     class Ready(val doc: PvDoc, val name: String, val bytes: Long) : PvState()
 }
 
@@ -257,7 +263,7 @@ private fun pvSize(ctx: Context, uri: Uri): Long {
     return 0L
 }
 
-private fun pvOpen(ctx: Context, uri: Uri): PvState {
+private fun pvOpen(ctx: Context, uri: Uri, nameUri: Uri = uri): PvState {
     var pfd: ParcelFileDescriptor? = null
     try {
         // PdfRenderer closes the descriptor it is given, so test on one descriptor and read with a fresh one.
@@ -306,10 +312,10 @@ private fun pvOpen(ctx: Context, uri: Uri): PvState {
             dims.add(intArrayOf(p.width, p.height))
             p.close()
         }
-        return PvState.Ready(PvDoc(r, pfd, dims), pvName(ctx, uri), pvSize(ctx, uri))
+        return PvState.Ready(PvDoc(r, pfd, dims), pvName(ctx, nameUri), pvSize(ctx, uri))
     } catch (e: SecurityException) {
         try { pfd?.close() } catch (x: Exception) {}
-        return PvState.Fail(pvMsg("locked"))
+        return PvState.Locked
     } catch (e: Throwable) {
         try { pfd?.close() } catch (x: Exception) {}
         return PvState.Fail(pvMsg("broken"))
@@ -334,16 +340,68 @@ private fun pvSizeText(b: Long): String =
 private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit, onTool: (Int) -> Unit) {
     val c = Ink.colors
     val ctx = LocalContext.current
-    val state by produceState<PvState>(PvState.Loading, uri) {
-        value = withContext(Dispatchers.IO) { if (uri == null) PvState.Fail(pvMsg("nolink")) else pvOpen(ctx, uri) }
+    var openUri by remember(uri) { mutableStateOf(uri) }
+    var unlockedFile by remember { mutableStateOf<File?>(null) }
+    val state by produceState<PvState>(PvState.Loading, openUri) {
+        val ou = openUri
+        value = withContext(Dispatchers.IO) { if (ou == null || uri == null) PvState.Fail(pvMsg("nolink")) else pvOpen(ctx, ou, uri) }
     }
     val st = state
     DisposableEffect(st) {
         onDispose { if (st is PvState.Ready) st.doc.close() }
     }
+    DisposableEffect(Unit) {
+        onDispose { TempFiles.delete(unlockedFile) }
+    }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         when (st) {
             is PvState.Ready -> PvReader(st, uri, onBack, onShare, onPrint, onOther, onTool)
+            is PvState.Locked -> {
+                var pw by remember { mutableStateOf("") }
+                var err by remember { mutableStateOf<String?>(null) }
+                var busy by remember { mutableStateOf(false) }
+                val scope2 = rememberCoroutineScope()
+                fun go() {
+                    if (busy || uri == null || pw.isEmpty()) return
+                    busy = true
+                    err = null
+                    scope2.launch {
+                        val out = TempFiles.fresh(ctx.cacheDir, "viewer", ".pdf")
+                        val r = withContext(Dispatchers.IO) { PvUnlock.unlock(ctx, uri, pw, out) }
+                        busy = false
+                        if (r == PvUnlockResult.OK) {
+                            TempFiles.delete(unlockedFile)
+                            unlockedFile = out
+                            openUri = Uri.fromFile(out)
+                        } else {
+                            TempFiles.delete(out)
+                            err = if (r == PvUnlockResult.WRONG) tr("That password is not right. Please try again.", "Пароль неверный. Попробуйте ещё раз.") else tr("Could not open this PDF.", "Не удалось открыть этот PDF.")
+                        }
+                    }
+                }
+                Column(
+                    Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    InkCard(shape = Ink.shapes.hero, color = c.secondaryContainer) {
+                        InkText(tr("This PDF is protected", "Этот PDF защищён"), size = 20, weight = FontWeight.Bold, align = TextAlign.Center)
+                        Spacer(Modifier.height(6.dp))
+                        InkText(tr("Type its password to read it. InkWave opens a private copy for viewing and does not change your file.", "Введите пароль, чтобы прочитать. InkWave открывает личную копию для просмотра и не меняет ваш файл."), size = 15, color = c.subtle, align = TextAlign.Center)
+                        Spacer(Modifier.height(14.dp))
+                        ScField(pw, { pw = it; err = null }, tr("Password", "Пароль"), Modifier.fillMaxWidth(), autoFocus = true, password = true)
+                        val e0 = err
+                        if (e0 != null) {
+                            Spacer(Modifier.height(8.dp))
+                            InkText(e0, size = 14, color = androidx.compose.ui.graphics.Color(0xFFE5484D))
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    InkButton(if (busy) tr("Opening...", "Открываю...") else tr("Open", "Открыть"), { go() }, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    InkButton(tr("Back", "Назад"), onBack, filled = false)
+                }
+            }
             is PvState.Fail -> Column(
                 Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
                 verticalArrangement = Arrangement.Center,
@@ -390,6 +448,37 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
     val scope = rememberCoroutineScope()
     val current by remember { derivedStateOf { list.firstVisibleItemIndex.coerceIn(0, count - 1) } }
     val pageW = (screenW - 24f) * zoom
+    var searchOpen by remember { mutableStateOf(false) }
+    var contentsOpen by remember { mutableStateOf(false) }
+    var thumbsOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var textInfo by remember { mutableStateOf<PvTextInfo?>(null) }
+    var textFailed by remember { mutableStateOf(false) }
+    var textProgress by remember { mutableStateOf<String?>(null) }
+    val resumeKey = uri?.toString() ?: ""
+    // Come back to the page you were reading.
+    LaunchedEffect(Unit) {
+        val p = if (resumeKey.isEmpty()) null else ResumeStore.load(ctx, resumeKey)
+        if (p != null && p in 1 until count) list.scrollToItem(p)
+    }
+    LaunchedEffect(current) {
+        kotlinx.coroutines.delay(700)
+        if (resumeKey.isNotEmpty()) ResumeStore.save(ctx, resumeKey, current)
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (resumeKey.isNotEmpty()) ResumeStore.save(ctx, resumeKey, list.firstVisibleItemIndex.coerceIn(0, count - 1)) }
+    }
+    // The text and the contents list are read once, the first time they are needed.
+    LaunchedEffect(searchOpen || contentsOpen) {
+        if ((searchOpen || contentsOpen) && textInfo == null && !textFailed && uri != null) {
+            textProgress = tr("Reading text...", "Читаю текст...")
+            val r = withContext(Dispatchers.IO) {
+                PvText.load(ctx, uri, { a, b -> textProgress = tr("Reading text ", "Читаю текст ") + a + " / " + b }, { false })
+            }
+            textProgress = null
+            if (r == null) textFailed = true else textInfo = r
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -459,6 +548,10 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 Spacer(Modifier.width(12.dp))
                 InkText(st.name, modifier = Modifier.weight(1f), size = 20, weight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
+                ScRound(Modifier.semantics { contentDescription = tr("Search in this PDF", "Поиск в этом PDF") }, onClick = { searchOpen = true }) {
+                    InkIcon(IconKind.SEARCH, c.text, Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(6.dp))
                 ScRound(Modifier.semantics { contentDescription = tr("Print", "Печать") }, onClick = { onPrint(st.name) }) {
                     InkIcon(IconKind.PRINTER, c.text, Modifier.size(22.dp))
                 }
@@ -510,6 +603,8 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                         Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                     }
                 }
+                ScRow(tr("Pages overview", "Обзор страниц")) { menu = false; thumbsOpen = true }
+                ScRow(tr("Contents", "Содержание")) { menu = false; contentsOpen = true }
                 ScRow(tr("Tools", "Инструменты")) { menu = false; tools = true }
                 ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name) }
                 ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name) }
@@ -539,6 +634,111 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 InkText(tr("Pages: ", "Страниц: ") + count, size = 15)
                 val sz = pvSizeText(st.bytes)
                 if (sz.isNotEmpty()) InkText(tr("Size: ", "Размер: ") + sz, size = 15)
+            }
+        }
+    }
+    if (searchOpen) {
+        val ti = textInfo
+        val hits = remember(ti, query) { if (ti == null) emptyList() else PvText.hits(ti.pages, query) }
+        ScDialog(
+            title = tr("Search in this PDF", "Поиск в этом PDF"),
+            onDismiss = { searchOpen = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { searchOpen = false }) }
+        ) {
+            Column {
+                ScField(query, { query = it }, tr("Word or words to find", "Слово или слова для поиска"), Modifier.fillMaxWidth(), autoFocus = true)
+                Spacer(Modifier.height(8.dp))
+                val tp = textProgress
+                if (tp != null) {
+                    InkText(tp, size = 14, color = c.subtle)
+                } else if (textFailed) {
+                    InkText(tr("Could not read the text of this PDF.", "Не удалось прочитать текст этого PDF."), size = 14, color = c.subtle)
+                } else if (ti != null && !ti.hasText) {
+                    InkText(tr("This PDF has no text to search. It is probably made of pictures. Scans made in InkWave can be searched from Home or My scans.", "В этом PDF нет текста для поиска, скорее всего это картинки. Сканы InkWave можно искать с главного экрана или в «Моих сканах»."), size = 14, color = c.subtle)
+                } else if (query.isNotBlank() && hits.isEmpty()) {
+                    InkText(tr("Nothing found.", "Ничего не найдено."), size = 14, color = c.subtle)
+                } else if (hits.isNotEmpty()) {
+                    InkText(hits.size.toString() + tr(" pages found", " стр. найдено"), size = 13, weight = FontWeight.Bold, color = c.primary)
+                    Column(Modifier.height(260.dp).verticalScroll(rememberScrollState())) {
+                        for (h in hits) {
+                            Column(
+                                Modifier.fillMaxWidth().scTap {
+                                    searchOpen = false
+                                    scope.launch { list.scrollToItem(h.first) }
+                                }.padding(vertical = 8.dp)
+                            ) {
+                                InkText(tr("Page ", "Страница ") + (h.first + 1), size = 14, weight = FontWeight.Bold, maxLines = 1)
+                                InkText(h.second, size = 13, color = c.subtle, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (contentsOpen) {
+        val ti = textInfo
+        ScDialog(
+            title = tr("Contents", "Содержание"),
+            onDismiss = { contentsOpen = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { contentsOpen = false }) }
+        ) {
+            val tp = textProgress
+            if (tp != null) {
+                InkText(tp, size = 14, color = c.subtle)
+            } else if (ti == null || ti.outline.isEmpty()) {
+                InkText(tr("This PDF has no contents list.", "В этом PDF нет содержания."), size = 14, color = c.subtle)
+            } else {
+                Column(Modifier.height(320.dp).verticalScroll(rememberScrollState())) {
+                    for (o in ti.outline) {
+                        Row(
+                            Modifier.fillMaxWidth().scTap {
+                                contentsOpen = false
+                                scope.launch { list.scrollToItem(o.page.coerceIn(0, count - 1)) }
+                            }.padding(start = (o.level * 16).dp, top = 9.dp, bottom = 9.dp)
+                        ) {
+                            InkText(o.title, size = 15, weight = if (o.level == 0) FontWeight.Bold else FontWeight.Medium, maxLines = 2, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            InkText((o.page + 1).toString(), size = 13, color = c.subtle)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (thumbsOpen) {
+        ScDialog(
+            title = tr("Pages overview", "Обзор страниц"),
+            onDismiss = { thumbsOpen = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { thumbsOpen = false }) }
+        ) {
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                Modifier.height(380.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(count, key = { it }) { i ->
+                    val tb by produceState<Bitmap?>(null, i) { value = withContext(Dispatchers.IO) { doc.render(i, 240) } }
+                    val d = doc.dims[i]
+                    Column(
+                        Modifier.scTap {
+                            thumbsOpen = false
+                            scope.launch { list.scrollToItem(i) }
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(d[0].toFloat() / d[1].toFloat().coerceAtLeast(1f))
+                                .clip(RoundedCornerShape(8.dp)).background(Color.White)
+                                .then(if (i == current) Modifier.border(3.dp, c.primary, RoundedCornerShape(8.dp)) else Modifier)
+                        ) {
+                            val tb0 = tb
+                            if (tb0 != null) Image(tb0.asImageBitmap(), null, Modifier.fillMaxSize())
+                        }
+                        InkText((i + 1).toString(), size = 12, color = if (i == current) c.primary else c.subtle, maxLines = 1)
+                    }
+                }
             }
         }
     }

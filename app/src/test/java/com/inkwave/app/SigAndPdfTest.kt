@@ -62,3 +62,32 @@ class PhotoPdfTest {
         assertEquals(10f, f[2], 0.01f)
     }
 }
+
+class ViewerExtrasTest {
+    @Test fun resumeRemembersAndReplaces() {
+        var raw = ""
+        raw = ResumeStore.put(raw, "content://a/1", 4)
+        raw = ResumeStore.put(raw, "content://b/2", 9)
+        raw = ResumeStore.put(raw, "content://a/1", 7)
+        assertEquals(7, ResumeStore.get(raw, "content://a/1"))
+        assertEquals(9, ResumeStore.get(raw, "content://b/2"))
+        assertEquals(null, ResumeStore.get(raw, "content://c/3"))
+        assertEquals(2, raw.lines().size)
+    }
+
+    @Test fun resumeKeepsOnlyNewestHundred() {
+        var raw = ""
+        for (i in 1..150) raw = ResumeStore.put(raw, "k$i", i)
+        assertEquals(100, raw.lines().size)
+        assertEquals(150, ResumeStore.get(raw, "k150"))
+        assertEquals(null, ResumeStore.get(raw, "k1"))
+    }
+
+    @Test fun searchFindsPagesWithAllWords() {
+        val pages = listOf("Cover page", "Invoice total 40 dollars", "Terms and invoice rules")
+        val h = PvText.hits(pages, "invoice")
+        assertEquals(listOf(1, 2), h.map { it.first })
+        assertEquals(listOf(2), PvText.hits(pages, "rules INVOICE").map { it.first })
+        assertTrue(PvText.hits(pages, "  ").isEmpty())
+    }
+}
