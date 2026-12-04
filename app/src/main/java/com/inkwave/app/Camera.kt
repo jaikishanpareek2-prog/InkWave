@@ -6,6 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +101,18 @@ class CameraActivity : ComponentActivity() {
     private var mode by mutableIntStateOf(0)
     private var pageCount by mutableIntStateOf(0)
     private var helpDlg by mutableStateOf(false)
+    private var gridOn by mutableStateOf(false)
+    private var stripDlg by mutableIntStateOf(-1)
+    private var retakeIdx by mutableIntStateOf(-1)
+    private var stripRev by mutableIntStateOf(0)
+    private var blinkTick by mutableIntStateOf(0)
+    private var focusAt by mutableStateOf<androidx.compose.ui.geometry.Offset?>(null)
+    private var focusTick by mutableIntStateOf(0)
+    private var activeRect: android.graphics.Rect? = null
+    private var afRegions = 0
+    private var previewReq: CaptureRequest.Builder? = null
+    private var previewSurf: Surface? = null
+    private var focusRect: android.hardware.camera2.params.MeteringRectangle? = null
     private var replaceIndex = -1
     private var fromEdit = false
     private var opening = false
@@ -120,6 +139,7 @@ class CameraActivity : ComponentActivity() {
         replaceIndex = intent.getIntExtra("replace", -1)
         fromEdit = intent.getBooleanExtra("fromEdit", false)
         mode = intent.getIntExtra("mode", 0)
+        gridOn = getSharedPreferences("inkwave_cam", MODE_PRIVATE).getBoolean("grid", false)
         try {
             val tcfg = ThemeStore.load(this)
             val tc = buildInkColors(tcfg.copy(mode = ThemeMode.DARK), true, false, this)
@@ -160,6 +180,7 @@ class CameraActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(act).copy(mode = ThemeMode.DARK)) {
                 CameraScreen(root)
                 if (helpDlg) CamHelp()
+                if (stripDlg >= 0) StripDlg(stripDlg)
             }
         }
         updateUi()
@@ -176,6 +197,42 @@ class CameraActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().background(ComposeColor.Black)) {
           Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(factory = { root }, modifier = Modifier.fillMaxSize())
+            if (gridOn) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val lc = ComposeColor.White.copy(alpha = 0.35f)
+                    for (k in 1..2) {
+                        drawLine(lc, androidx.compose.ui.geometry.Offset(size.width * k / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width * k / 3f, size.height), 1.5f)
+                        drawLine(lc, androidx.compose.ui.geometry.Offset(0f, size.height * k / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height * k / 3f), 1.5f)
+                    }
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectTapGestures { o -> focusTap(o.x, o.y) }
+                }
+            )
+            val ring = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(focusTick) {
+                if (focusTick > 0) {
+                    ring.snapTo(1f)
+                    ring.animateTo(0f, androidx.compose.animation.core.tween(if (Ink.motion.animated) 900 else 600))
+                }
+            }
+            val fp = focusAt
+            if (fp != null && ring.value > 0f) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val rr = 34.dp.toPx() * (0.8f + 0.2f * ring.value)
+                    drawCircle(c.primary.copy(alpha = ring.value.coerceIn(0f, 1f)), rr, fp, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                }
+            }
+            val blink = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(blinkTick) {
+                if (blinkTick > 0 && Ink.motion.animated) {
+                    blink.snapTo(0.55f)
+                    blink.animateTo(0f, androidx.compose.animation.core.tween(180))
+                }
+            }
+            if (blink.value > 0f) Box(Modifier.fillMaxSize().background(ComposeColor.White.copy(alpha = blink.value)))
             Row(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -184,14 +241,32 @@ class CameraActivity : ComponentActivity() {
                     InkIcon(IconKind.CLOSE, c.text, Modifier.size(22.dp))
                 }
                 Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                    if (mode == 2) {
+                    if (mode == 2 || retakeIdx >= 0) {
                         Box(Modifier.clip(RoundedCornerShape(24.dp)).background(glass).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            InkText(sideText, size = 14, color = c.text, maxLines = 1)
+                            InkText(if (retakeIdx >= 0) tr("Retaking page ", "Переснимаем страницу ") + (retakeIdx + 1) else sideText, size = 14, color = c.text, maxLines = 1)
                         }
                     }
                 }
                 ScRound(Modifier.semantics { contentDescription = tr("Help", "Помощь") }, tone = glass, onClick = { helpDlg = true }) {
                     InkText("?", size = 20, weight = FontWeight.Bold, color = c.text)
+                }
+                Spacer(Modifier.width(8.dp))
+                ScRound(
+                    Modifier.semantics { contentDescription = tr("Grid lines", "Сетка") },
+                    tone = if (gridOn) c.primary else glass,
+                    onClick = {
+                        gridOn = !gridOn
+                        getSharedPreferences("inkwave_cam", MODE_PRIVATE).edit().putBoolean("grid", gridOn).apply()
+                    }
+                ) {
+                    val gc = if (gridOn) c.onPrimary else c.text
+                    androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+                        val sw = 1.8.dp.toPx()
+                        for (k in 1..2) {
+                            drawLine(gc, androidx.compose.ui.geometry.Offset(size.width * k / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width * k / 3f, size.height), sw)
+                            drawLine(gc, androidx.compose.ui.geometry.Offset(0f, size.height * k / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height * k / 3f), sw)
+                        }
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 if (hasFlash) {
@@ -214,6 +289,31 @@ class CameraActivity : ComponentActivity() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (mode != 0 && pageCount > 0) {
+                    val rv = stripRev
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (i in 0 until ScanSession.pages.size) {
+                            val pg = ScanSession.pages[i]
+                            val bmp by produceState<android.graphics.Bitmap?>(null, pg.raw.path, rv) {
+                                value = withContext(Dispatchers.IO) { SafeBitmap.decode(pg.raw.absolutePath, 220) }
+                            }
+                            Box(
+                                Modifier.size(48.dp, 64.dp).clip(RoundedCornerShape(10.dp)).background(c.surface3)
+                                    .border(if (retakeIdx == i) 3.dp else 0.dp, c.primary, RoundedCornerShape(10.dp))
+                                    .scTap { stripDlg = i }
+                                    .semantics { contentDescription = tr("Page ", "Страница ") + (i + 1) }
+                            ) {
+                                val b0 = bmp
+                                if (b0 != null) androidx.compose.foundation.Image(b0.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                Box(Modifier.align(Alignment.BottomStart).padding(3.dp).clip(CircleShape).background(c.bg.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                                    InkText((i + 1).toString(), size = 11, weight = FontWeight.Bold, color = c.text, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
                     InkButton(tr("Done ", "Готово ") + pageCount, { goEdit() })
                     Spacer(Modifier.height(12.dp))
                 }
@@ -224,7 +324,11 @@ class CameraActivity : ComponentActivity() {
                         val bar by animateDpAsState(if (sel) 22.dp else 0.dp, label = "modeBar")
                         Column(
                             Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(20.dp))
-                                .scTap { mode = i; updateUi() }
+                                .scTap {
+                                    if (!CamFocus.canSwitch(mode, i, ScanSession.pages.size)) {
+                                        toast(tr("Finish or delete the pages first to change this mode.", "Сначала завершите или удалите страницы, чтобы сменить режим."))
+                                    } else { mode = i; retakeIdx = -1; updateUi() }
+                                }
                                 .semantics { selected = sel }
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -286,6 +390,58 @@ class CameraActivity : ComponentActivity() {
 
     private fun updateUi() {
         pageCount = ScanSession.pages.size
+        stripRev++
+    }
+
+    // Tap to focus: focus and measure light at the tapped spot.
+    private fun focusTap(x: Float, y: Float) {
+        focusAt = androidx.compose.ui.geometry.Offset(x, y)
+        focusTick++
+        val a = activeRect
+        val b = previewReq
+        val s = sess
+        if (a == null || b == null || s == null || afRegions <= 0 || tv.width == 0 || tv.height == 0) return
+        val nx = (x - tv.left) / tv.width
+        val ny = (y - tv.top) / tv.height
+        val r = CamFocus.toSensor(nx, ny, sensorOri, a.left, a.top, a.width(), a.height())
+        val mr = android.hardware.camera2.params.MeteringRectangle(r[0], r[1], r[2] - r[0], r[3] - r[1], android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX - 1)
+        focusRect = mr
+        try {
+            val trig = cam?.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW) ?: return
+            trig.addTarget(previewSurf ?: return)
+            trig.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(mr))
+            trig.set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(mr))
+            trig.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+            trig.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+            s.capture(trig.build(), null, bg)
+            b.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(mr))
+            b.set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(mr))
+            b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+            s.setRepeatingRequest(b.build(), null, bg)
+        } catch (e: Exception) {
+        }
+    }
+
+    @Composable
+    private fun StripDlg(i: Int) {
+        ScDialog(
+            title = tr("Page ", "Страница ") + (i + 1),
+            onDismiss = { stripDlg = -1 },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { stripDlg = -1 }) }
+        ) {
+            Column {
+                ScRow(tr("Retake this page", "Переснять страницу")) { retakeIdx = i; stripDlg = -1 }
+                ScRow(tr("Delete this page", "Удалить страницу"), danger = true) {
+                    if (i < ScanSession.pages.size) {
+                        TempFiles.delete(ScanSession.pages[i].raw)
+                        ScanSession.pages.removeAt(i)
+                    }
+                    retakeIdx = -1
+                    stripDlg = -1
+                    updateUi()
+                }
+            }
+        }
     }
 
     private fun toggleFlash() {
@@ -379,6 +535,8 @@ class CameraActivity : ComponentActivity() {
             val ch = mgr.getCameraCharacteristics(id)
             sensorOri = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             hasFlash = ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) ?: false
+            activeRect = ch.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            afRegions = ch.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0
             val map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             if (map == null) {
                 opening = false
@@ -465,6 +623,8 @@ class CameraActivity : ComponentActivity() {
             val req = c.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             req.addTarget(surf)
             req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+            previewReq = req
+            previewSurf = surf
             val outs = ArrayList<Surface>()
             outs.add(surf)
             outs.add(rd.surface)
@@ -497,6 +657,7 @@ class CameraActivity : ComponentActivity() {
         }
         if (shooting) return
         shooting = true
+        if (ThemeStore.load(this).haptics) window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         try {
             val rq = c.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
             rq.addTarget(rd.surface)
@@ -508,6 +669,8 @@ class CameraActivity : ComponentActivity() {
                 rq.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
             }
             rq.set(CaptureRequest.JPEG_ORIENTATION, sensorOri)
+            val fr = focusRect
+            if (fr != null && afRegions > 0) rq.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(fr))
             s.capture(rq.build(), object : CameraCaptureSession.CaptureCallback() {
                 override fun onCaptureFailed(session: CameraCaptureSession, request: CaptureRequest, failure: CaptureFailure) {
                     runOnUiThread {
@@ -559,6 +722,19 @@ class CameraActivity : ComponentActivity() {
     }
 
     private fun onShot(f: File) {
+        blinkTick++
+        val ri = retakeIdx
+        if (ri >= 0) {
+            retakeIdx = -1
+            if (ri < ScanSession.pages.size) {
+                TempFiles.delete(ScanSession.pages[ri].raw)
+                ScanSession.pages[ri] = ScanPage(f, null, 0, 0)
+            } else {
+                ScanSession.pages.add(ScanPage(f, null, 0, 0))
+            }
+            updateUi()
+            return
+        }
         if (replaceIndex >= 0 && replaceIndex < ScanSession.pages.size) {
             ScanSession.pages[replaceIndex] = ScanPage(f, null, 0, 0)
             setResult(RESULT_OK)
