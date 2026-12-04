@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -158,6 +159,53 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val c = Ink.colors
     InkRow(pos, title, sub, modifier = Modifier.inkClick(onClick = onClick), action = true, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }, trailing = { Box(Modifier.size(28.dp).background(if (selected) c.primary else c.surface3, CircleShape).border(2.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(c.onPrimary)) } })
 }
+@Composable private fun SignaturesPage() {
+    val ctx = LocalContext.current
+    val c = Ink.colors
+    var rev by remember { mutableStateOf(0) }
+    var rename by remember { mutableStateOf<File?>(null) }
+    var del by remember { mutableStateOf<File?>(null) }
+    val files = remember(rev) { SigKit.list(ctx) }
+    InkButton(tr("New signature", "Новая подпись"), { (ctx as? android.app.Activity)?.let { a -> SigKit.newDialog(a) { rev++ } } })
+    Spacer(Modifier.height(8.dp))
+    if (files.isEmpty()) InkText(tr("No saved signatures yet. Sign with your finger and it is kept here for your documents.", "Сохранённых подписей пока нет. Распишитесь пальцем, и подпись сохранится здесь для ваших документов."), size = 14, color = c.subtle)
+    for ((i, f) in files.withIndex()) {
+        val bmp = remember(f.path, f.lastModified()) { SigKit.bitmap(f) }
+        InkCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            Column(Modifier.padding(14.dp)) {
+                InkText(SigKit.nameOf(f, files.size - i), size = 16, weight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(86.dp).clip(Ink.shapes.chip).background(androidx.compose.ui.graphics.Color(0xFFFAF8F0)), contentAlignment = Alignment.Center) {
+                    if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChip(tr("Rename", "Переименовать")) { rename = f }
+                    ScChip(tr("Delete", "Удалить")) { del = f }
+                }
+            }
+        }
+    }
+    val rn = rename
+    if (rn != null) {
+        var text by remember(rn) { mutableStateOf(SigKit.nameOf(rn, files.indexOf(rn).let { files.size - it })) }
+        ScDialog(
+            title = tr("Rename signature", "Название подписи"),
+            onDismiss = { rename = null },
+            confirm = { ScTextBtn("OK", { SigKit.rename(rn, text); rename = null; rev++ }) },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { rename = null }) }
+        ) { ScField(text, { text = it }, tr("Name", "Название"), Modifier.fillMaxWidth(), autoFocus = true) }
+    }
+    val dl = del
+    if (dl != null) {
+        ScDialog(
+            title = tr("Delete this signature?", "Удалить эту подпись?"),
+            onDismiss = { del = null },
+            confirm = { ScTextBtn(tr("Delete", "Удалить"), { SigKit.remove(dl); del = null; rev++ }) },
+            dismiss = { ScTextBtn(tr("Keep", "Оставить"), { del = null }) }
+        ) { InkText(tr("It will be removed from your saved signatures. This cannot be undone.", "Она будет удалена из сохранённых подписей. Это нельзя отменить."), size = 14, color = c.subtle) }
+    }
+}
 @Composable private fun LanguagePage() {
     val ctx = LocalContext.current; val act = ctx as? androidx.activity.ComponentActivity
     var sel by remember { mutableStateOf(AppLang.choice(ctx)) }
@@ -236,7 +284,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
         val hubScroll = rememberScrollState()
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); 6 -> tr("Language", "Язык"); 7 -> tr("Accessibility", "Доступность"); else -> tr("Settings", "Настройки") }
+                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); 6 -> tr("Language", "Язык"); 7 -> tr("Accessibility", "Доступность"); 8 -> tr("Signatures", "Подписи"); else -> tr("Settings", "Настройки") }
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
                 Column(Modifier.weight(1f).verticalScroll(if (p == 0) hubScroll else rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
@@ -247,6 +295,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                         5 -> PrinterPage()
                         6 -> LanguagePage()
                         7 -> AccessibilityPage(cfg, onCfg)
+                        8 -> SignaturesPage()
                         else -> ShapeClockHost {
                             Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
@@ -271,6 +320,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                                     HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Text size, contrast, motion", "Размер текста, контраст, анимации"), 100f, 10, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
                                 }
                             }
+                            Entrance(5) { HubTile(IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей"), 40f, 11, Modifier.fillMaxWidth(), 96.dp) { page = 8 } }
                             Entrance(5) {
                                 HubRow {
                                     HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 2 }

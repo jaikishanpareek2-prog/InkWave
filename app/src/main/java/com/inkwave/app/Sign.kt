@@ -90,6 +90,25 @@ object SigKit {
         return all.filter { it.name.endsWith(".png") }.sortedByDescending { it.lastModified() }
     }
 
+    fun cleanName(s: String): String = s.replace(Regex("\\s+"), " ").trim().take(40)
+
+    private fun side(f: File): File = File(f.parentFile, f.nameWithoutExtension + ".txt")
+
+    fun nameOf(f: File, index: Int): String {
+        val n = try { if (side(f).exists()) cleanName(side(f).readText()) else "" } catch (e: Exception) { "" }
+        return if (n.isNotEmpty()) n else tr("Signature ", "Подпись ") + index
+    }
+
+    fun rename(f: File, name: String) {
+        val n = cleanName(name)
+        try { if (n.isEmpty()) side(f).delete() else side(f).writeText(n) } catch (e: Exception) { }
+    }
+
+    fun remove(f: File) {
+        f.delete()
+        side(f).delete()
+    }
+
     fun bitmap(f: File): Bitmap? {
         val k = f.absolutePath + "|" + f.lastModified()
         val c = cache.get(k)
@@ -214,7 +233,7 @@ object SigKit {
                 b.setTitle(tr("Delete this signature?", "Удалить эту подпись?"))
                 b.setMessage(tr("It will be removed from your saved signatures. This cannot be undone.", "Она будет удалена из сохранённых подписей. Это нельзя отменить."))
                 b.setPositiveButton(tr("Delete", "Удалить")) { _, _ ->
-                    f.delete()
+                    remove(f)
                     dlg?.dismiss()
                     pick(act, onPick)
                 }
@@ -243,6 +262,7 @@ class SignaturePad(context: Context) : View(context) {
     var ink = Color.rgb(20, 40, 130)
     private val strokes = ArrayList<ArrayList<FloatArray>>()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val seg = android.graphics.Path()
     private val dp = resources.displayMetrics.density
     private var lastX = 0f
     private var lastY = 0f
@@ -303,10 +323,23 @@ class SignaturePad(context: Context) : View(context) {
                 c.drawCircle(s[0][0] - ox, s[0][1] - oy, s[0][2] / 2f, p)
                 p.style = Paint.Style.STROKE
             } else {
+                // Smooth curve through the midpoints of the touch points, with the width of each point.
+                p.color = (255 shl 24) or s[0][3].toInt()
+                var px = s[0][0] - ox
+                var py = s[0][1] - oy
                 for (i in 1 until s.size) {
-                    p.color = (255 shl 24) or s[i][3].toInt()
+                    val cx = s[i][0] - ox
+                    val cy = s[i][1] - oy
+                    val last = i == s.size - 1
+                    val ex = if (last) cx else (cx + s[i + 1][0] - ox) / 2f
+                    val ey = if (last) cy else (cy + s[i + 1][1] - oy) / 2f
                     p.strokeWidth = s[i][2]
-                    c.drawLine(s[i - 1][0] - ox, s[i - 1][1] - oy, s[i][0] - ox, s[i][1] - oy, p)
+                    seg.reset()
+                    seg.moveTo(px, py)
+                    if (last) seg.lineTo(ex, ey) else seg.quadTo(cx, cy, ex, ey)
+                    c.drawPath(seg, p)
+                    px = ex
+                    py = ey
                 }
             }
         }
@@ -342,10 +375,13 @@ class SignaturePad(context: Context) : View(context) {
         val pad = 8f * dp
         val x0 = minX - pad
         val y0 = minY - pad
-        val bw = max(8, (maxX - minX + 2f * pad).toInt())
-        val bh = max(8, (maxY - minY + 2f * pad).toInt())
+        // Saved at 3 times the drawn size so the signature stays sharp when it is enlarged on a page.
+        val k = 3f
+        val bw = max(8, ((maxX - minX + 2f * pad) * k).toInt())
+        val bh = max(8, ((maxY - minY + 2f * pad) * k).toInt())
         val out = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
+        cv.scale(k, k)
         paintStrokes(cv, x0, y0)
         return out
     }

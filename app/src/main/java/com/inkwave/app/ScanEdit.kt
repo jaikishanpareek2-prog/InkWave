@@ -390,7 +390,7 @@ class ScanEditActivity : ComponentActivity() {
                 onDismiss = { delSig = null },
                 confirm = {
                     ScTextBtn(tr("Delete", "Удалить"), {
-                        ds.delete()
+                        SigKit.remove(ds)
                         delSig = null
                         if (SigKit.list(this@ScanEditActivity).isEmpty()) dlg = ScanDlg.SignNew
                         rev++
@@ -1109,6 +1109,8 @@ class ScanEditActivity : ComponentActivity() {
                 dir.mkdirs()
                 val outs = ArrayList<Bitmap>()
                 val side = if (snap.size <= 6) 3000 else if (snap.size <= 15) 2500 else 2000
+                var written = 0
+                var pageCountOut = 0
                 for ((pi, p) in snap.withIndex()) {
                     var b: Bitmap? = try {
                         ScanImg.process(p, side, true)
@@ -1120,18 +1122,37 @@ class ScanEditActivity : ComponentActivity() {
                         failedPage = pi + 1
                         break
                     }
-                    outs.add(b)
+                    if (idm) {
+                        outs.add(b)
+                    } else {
+                        // One page at a time: write it to disk and free the memory before the next page.
+                        FileOutputStream(File(dir, "p" + written + ".jpg")).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                        if (written == 0) {
+                            val th = ScanImg.limit(b, 260)
+                            FileOutputStream(File(dir, "thumb.jpg")).use { th.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                        }
+                        written++
+                        b.recycle()
+                    }
                 }
                 if (failedPage > 0) throw Exception("page " + failedPage)
-                if (outs.isEmpty()) throw Exception("no pages")
-                val finals: List<Bitmap> = if (idm) listOf(ScanImg.composeId(outs)) else outs
-                for ((i, b) in finals.withIndex()) {
-                    FileOutputStream(File(dir, "p" + i + ".jpg")).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                if (idm) {
+                    if (outs.isEmpty()) throw Exception("no pages")
+                    val idb = ScanImg.composeId(outs)
+                    FileOutputStream(File(dir, "p0.jpg")).use { idb.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                    val th = ScanImg.limit(idb, 260)
+                    FileOutputStream(File(dir, "thumb.jpg")).use { th.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                    written = 1
                 }
-                val th = ScanImg.limit(finals[0], 260)
-                FileOutputStream(File(dir, "thumb.jpg")).use { th.compress(Bitmap.CompressFormat.JPEG, 80, it) }
-                if (!ScanImg.makePdf(finals, File(dir, "scan.pdf"))) throw Exception("pdf")
-                File(dir, "meta.txt").writeText(name + "\n" + System.currentTimeMillis() + "\n" + finals.size + "\n")
+                if (written == 0) throw Exception("no pages")
+                pageCountOut = written
+                val jpgs = (0 until written).map { File(dir, "p" + it + ".jpg") }
+                if (!PdfFromJpegs.make(this, jpgs, File(dir, "scan.pdf"))) {
+                    // Fallback: the older way, one picture decoded at a time is not possible here, so decode all.
+                    val bl = jpgs.mapNotNull { SafeBitmap.decode(it.absolutePath, 3000) }
+                    if (bl.size != jpgs.size || !ScanImg.makePdf(bl, File(dir, "scan.pdf"))) throw Exception("pdf")
+                }
+                File(dir, "meta.txt").writeText(name + "\n" + System.currentTimeMillis() + "\n" + pageCountOut + "\n")
                 if (name == scanNameAuto && SmartScan.enabled(this)) {
                     val first = snap[0].snap()
                     first.sigs.clear()
