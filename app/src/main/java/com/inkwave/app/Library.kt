@@ -87,6 +87,8 @@ class LibraryActivity : ComponentActivity() {
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
 
     private var rev by mutableIntStateOf(0)
+    private var loading by mutableStateOf(true)
+    private var loadGen = 0
     private var queryRaw by mutableStateOf("")
     private var showFav by mutableStateOf(false)
     private var showTrash by mutableStateOf(false)
@@ -215,6 +217,10 @@ class LibraryActivity : ComponentActivity() {
                 }
                 if (showTrash) {
                     TrashList()
+                } else if (loading && all.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {
+                        androidx.compose.material3.CircularProgressIndicator(color = Ink.colors.primary, modifier = Modifier.size(36.dp))
+                    }
                 } else if (all.isEmpty() || shown.isEmpty()) {
                     Box(
                         Modifier
@@ -272,7 +278,7 @@ class LibraryActivity : ComponentActivity() {
             Modifier
                 .fillMaxWidth()
                 .scTap(onLong = { toggleSel(si) }) {
-                    if (sel.isNotEmpty()) toggleSel(si) else dlg = LibDlg.Actions(si)
+                    if (sel.isNotEmpty()) toggleSel(si) else openPdf(si)
                 }
                 .clip(Ink.shapes.card)
                 .background(if (isSel) Ink.colors.primaryContainer else Ink.colors.surface2)
@@ -366,7 +372,7 @@ class LibraryActivity : ComponentActivity() {
             confirm = {
                 ScTextBtn(tr("To Trash", "В корзину"), {
                     var moved = 0
-                    for (id in sel.toList()) if (moveToTrash(id)) moved++
+                    for (id in sel.toList()) if (moveToTrash(id)) { moved++; all.removeAll { it.id == id } }
                     sel.clear()
                     saveLib()
                     dlg = null
@@ -418,19 +424,25 @@ class LibraryActivity : ComponentActivity() {
     private fun ActionsDlg(si: ScanItem) {
         val favLabel = if (favs.contains(si.id)) tr("Remove from favorites", "Убрать из избранного") else tr("Add to favorites", "В избранное")
         val delLabel = tr("Move to Trash", "В корзину")
-        val rows: List<Pair<String, () -> Unit>> = listOf(
-            tr("Open", "Открыть") to { openPdf(si) },
-            tr("Open in another app", "Открыть в другом приложении") to { openPdfElsewhere(si) },
-            tr("Tools", "Инструменты") to { dlg = LibDlg.Tools(si) },
-            tr("Print", "Печать") to { printPdf(si) },
-            tr("Share PDF", "Поделиться PDF") to { sharePdf(si) },
-            tr("Share as pictures", "Поделиться картинками") to { shareImages(si) },
-            favLabel to { toggleFav(si) },
-            tr("Move to folder...", "В папку...") to { dlg = LibDlg.Move(si) },
-            tr("Save a copy...", "Сохранить копию...") to { saveCopy(si) },
-            tr("Searchable PDF...", "PDF с поиском...") to { dlg = LibDlg.SearchLang(si) },
-            tr("Rename", "Переименовать") to { dlg = LibDlg.Rename(si) },
-            delLabel to { dlg = LibDlg.Delete(si) }
+        val groups: List<Pair<String, List<Pair<String, () -> Unit>>>> = listOf(
+            tr("Open and edit", "Открыть и править") to listOf(
+                tr("Open", "Открыть") to { openPdf(si) },
+                tr("Tools", "Инструменты") to { dlg = LibDlg.Tools(si) },
+                tr("Open in another app", "Открыть в другом приложении") to { openPdfElsewhere(si) }
+            ),
+            tr("Share and print", "Поделиться и печать") to listOf(
+                tr("Share PDF", "Поделиться PDF") to { sharePdf(si) },
+                tr("Share as pictures", "Поделиться картинками") to { shareImages(si) },
+                tr("Print", "Печать") to { printPdf(si) },
+                tr("Save a copy...", "Сохранить копию...") to { saveCopy(si) },
+                tr("Searchable PDF...", "PDF с поиском...") to { dlg = LibDlg.SearchLang(si) }
+            ),
+            tr("Organise", "Порядок") to listOf(
+                favLabel to { toggleFav(si) },
+                tr("Move to folder...", "В папку...") to { dlg = LibDlg.Move(si) },
+                tr("Rename", "Переименовать") to { dlg = LibDlg.Rename(si) },
+                delLabel to { dlg = LibDlg.Delete(si) }
+            )
         )
         ScDialog(
             title = si.name,
@@ -438,10 +450,14 @@ class LibraryActivity : ComponentActivity() {
             dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
         ) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (r in rows) {
-                    ScRow(r.first, danger = r.first == delLabel) {
-                        dlg = null
-                        r.second()
+                for ((gi, g) in groups.withIndex()) {
+                    Spacer(Modifier.height(if (gi == 0) 0.dp else 10.dp))
+                    InkText(g.first, size = 13, weight = FontWeight.Bold, color = Ink.colors.primary, maxLines = 1)
+                    for (r in g.second) {
+                        ScRow(r.first, danger = r.first == delLabel) {
+                            dlg = null
+                            r.second()
+                        }
                     }
                 }
             }
@@ -591,6 +607,7 @@ class LibraryActivity : ComponentActivity() {
             confirm = {
                 ScTextBtn(tr("To Trash", "В корзину"), {
                     val ok = moveToTrash(si.id)
+                    if (ok) all.removeAll { it.id == si.id }
                     saveLib()
                     dlg = null
                     load()
@@ -773,108 +790,51 @@ class LibraryActivity : ComponentActivity() {
         }
     }
 
+    // Reads the library off the main thread; the screen shows a loading state until the first result.
     private fun load() {
-        loadLib()
-        try {
-            ScanTrash.purgeExpired(filesDir, System.currentTimeMillis())
-            trashed.clear()
-            trashed.addAll(ScanTrash.list(filesDir, System.currentTimeMillis()))
-        } catch (e: Exception) {
-        }
-        all.clear()
-        val dirs = ScanImg.scansDir(this).listFiles()
-        if (dirs != null) {
-            for (dd in dirs) {
-                try {
-                    val meta = File(dd, "meta.txt")
-                    if (dd.isDirectory && meta.exists()) {
-                        val ls = meta.readLines()
-                        val name = if (ls.isNotEmpty() && ls[0].isNotBlank()) ls[0] else dd.name
-                        val created = if (ls.size > 1) (ls[1].trim().toLongOrNull() ?: 0L) else 0L
-                        val pages = if (ls.size > 2) (ls[2].trim().toIntOrNull() ?: 1) else 1
-                        all.add(ScanItem(dd.name, name, created, pages))
+        val gen = ++loadGen
+        val dir = ScanImg.scansDir(this)
+        val files = filesDir
+        Thread {
+            val st = try { LibraryStore.read(libFile()) } catch (e: Throwable) { null }
+            val tr0 = ArrayList<TrashedScan>()
+            try {
+                ScanTrash.purgeExpired(files, System.currentTimeMillis())
+                tr0.addAll(ScanTrash.list(files, System.currentTimeMillis()))
+            } catch (e: Exception) {
+            }
+            val items = ArrayList<ScanItem>()
+            val dirs = dir.listFiles()
+            if (dirs != null) {
+                for (dd in dirs) {
+                    try {
+                        val meta = File(dd, "meta.txt")
+                        if (dd.isDirectory && meta.exists()) {
+                            val ls = meta.readLines()
+                            val name = if (ls.isNotEmpty() && ls[0].isNotBlank()) ls[0] else dd.name
+                            val created = if (ls.size > 1) (ls[1].trim().toLongOrNull() ?: 0L) else 0L
+                            val pages = if (ls.size > 2) (ls[2].trim().toIntOrNull() ?: 1) else 1
+                            items.add(ScanItem(dd.name, name, created, pages))
+                        }
+                    } catch (e: Exception) {
                     }
-                } catch (e: Exception) {
                 }
             }
-        }
-        all.sortByDescending { it.created }
-        val cf0 = curFolder
-        if (cf0 != null && !folders.contains(cf0)) curFolder = null
-        rev++
-    }
-
-    private fun uriOf(si: ScanItem): Uri = Uri.parse("content://com.inkwave.app.scans/" + si.id + "/scan.pdf")
-
-    private fun printPdf(si: ScanItem) {
-        try {
-            InkWavePrinter.printPdf(this, uriOf(si), si.name)
-        } catch (e: Exception) {
-            toast(tr("Could not start printing", "Не удалось запустить печать"))
-        }
-    }
-
-    private fun openPdf(si: ScanItem) {
-        try {
-            PdfViewActivity.open(this, uriOf(si))
-        } catch (e: Exception) {
-            toast(tr("Could not open the PDF", "Не удалось открыть PDF"))
-        }
-    }
-
-    private fun openPdfElsewhere(si: ScanItem) {
-        try {
-            val i = Intent(Intent.ACTION_VIEW)
-            i.setDataAndType(uriOf(si), "application/pdf")
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(i)
-        } catch (e: Exception) {
-            toast(tr("No PDF viewer found", "Нет приложения для PDF"))
-        }
-    }
-
-    private fun sharePdf(si: ScanItem) {
-        try {
-            val u = uriOf(si)
-            val i = Intent(Intent.ACTION_SEND)
-            i.type = "application/pdf"
-            i.putExtra(Intent.EXTRA_STREAM, u)
-            i.clipData = ClipData.newRawUri("", u)
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(i, tr("Share PDF", "Поделиться PDF")))
-        } catch (e: Exception) {
-            toast(tr("Could not share", "Не получилось поделиться"))
-        }
-    }
-
-    private fun shareImages(si: ScanItem) {
-        try {
-            val dir = File(ScanImg.scansDir(this), si.id)
-            val uris = ArrayList<Uri>()
-            var n = 0
-            while (File(dir, "p" + n + ".jpg").exists()) {
-                uris.add(Uri.parse("content://com.inkwave.app.scans/" + si.id + "/p" + n + ".jpg"))
-                n++
+            items.sortByDescending { it.created }
+            runOnUiThread {
+                if (gen != loadGen || isFinishing) return@runOnUiThread
+                if (st != null) {
+                    favs.clear(); folderOf.clear(); folders.clear()
+                    folders.addAll(st.folders); favs.addAll(st.favs); folderOf.putAll(st.folderOf)
+                }
+                trashed.clear(); trashed.addAll(tr0)
+                all.clear(); all.addAll(items)
+                val cf0 = curFolder
+                if (cf0 != null && !folders.contains(cf0)) curFolder = null
+                loading = false
+                rev++
             }
-            if (uris.isEmpty()) {
-                toast(tr("No pictures found for this scan", "Для этого скана нет картинок"))
-                return
-            }
-            val i = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
-            i.type = "image/jpeg"
-            val cd = ClipData.newRawUri("", uris[0])
-            for (k in 1 until uris.size) cd.addItem(ClipData.Item(uris[k]))
-            i.clipData = cd
-            if (uris.size == 1) {
-                i.putExtra(Intent.EXTRA_STREAM, uris[0])
-            } else {
-                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            }
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(i, tr("Share pictures", "Поделиться картинками")))
-        } catch (e: Exception) {
-            toast(tr("Could not share", "Не получилось поделиться"))
-        }
+        }.start()
     }
 
     private fun libFile(): File = File(filesDir, "library.txt")
