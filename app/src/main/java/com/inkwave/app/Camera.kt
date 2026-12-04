@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.graphics.asImageBitmap
@@ -208,14 +209,15 @@ class CameraActivity : ComponentActivity() {
             }
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectTapGestures { o -> focusTap(o.x, o.y) }
+                    detectTapGestures { o -> focusTap(o.x, o.y) }
                 }
             )
+            val animOn = Ink.motion.animated
             val ring = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(focusTick) {
                 if (focusTick > 0) {
                     ring.snapTo(1f)
-                    ring.animateTo(0f, androidx.compose.animation.core.tween(if (Ink.motion.animated) 900 else 600))
+                    ring.animateTo(0f, androidx.compose.animation.core.tween(if (animOn) 900 else 600))
                 }
             }
             val fp = focusAt
@@ -227,7 +229,7 @@ class CameraActivity : ComponentActivity() {
             }
             val blink = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(blinkTick) {
-                if (blinkTick > 0 && Ink.motion.animated) {
+                if (blinkTick > 0 && animOn) {
                     blink.snapTo(0.55f)
                     blink.animateTo(0f, androidx.compose.animation.core.tween(180))
                 }
