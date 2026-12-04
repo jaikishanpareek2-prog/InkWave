@@ -901,30 +901,7 @@ class ToolActivity : ComponentActivity() {
             }
             is ToolDlg.Crop -> CropDialog()
             is ToolDlg.Layout -> LayoutDialog()
-            is ToolDlg.Saved -> ScDialog(
-                title = tr("Your PDF is saved", "PDF сохранён"),
-                onDismiss = { dlg = null },
-                confirm = {
-                    ScTextBtn(tr("Open", "Открыть"), {
-                        dlg = null
-                        try {
-                            PdfViewActivity.open(this, d.u)
-                        } catch (e: Exception) {
-                            toast(tr("Could not open the PDF", "Не удалось открыть PDF"))
-                        }
-                    })
-                },
-                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
-            ) {
-                ScTextBtn(tr("Print", "Печать"), {
-                    dlg = null
-                    try {
-                        InkWavePrinter.printPdf(this@ToolActivity, d.u, "InkWave")
-                    } catch (e: Exception) {
-                        toast(tr("Could not start printing", "Не удалось запустить печать"))
-                    }
-                })
-            }
+            is ToolDlg.Saved -> SavedPdfDialog(this@ToolActivity, d.u) { dlg = null }
             is ToolDlg.Leave -> ScDialog(
                 title = tr("Leave without saving?", "Выйти без сохранения?"),
                 onDismiss = { dlg = null },

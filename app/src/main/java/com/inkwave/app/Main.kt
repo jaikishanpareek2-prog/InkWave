@@ -583,7 +583,7 @@ class MainActivity : ComponentActivity() {
                 val u = data.data
                 if (u != null) list.add(u)
             }
-            if (list.isNotEmpty()) makePdf(list)
+            if (list.isNotEmpty()) { PhotosToPdfActivity.open(this, list); finish() }
         } else if (req == 2) {
             val u = data.data
             if (u != null) saveTo(u)
@@ -641,23 +641,7 @@ class MainActivity : ComponentActivity() {
         val pw = pwDlg
         if (pw != null) PasswordDialog(pw)
         val sv = savedDlg
-        if (sv != null) {
-            ScDialog(
-                onDismiss = { savedDlg = null; finishIfDoc() },
-                confirm = {
-                    ScTextBtn(tr("Open", "Открыть"), {
-                        savedDlg = null
-                        try {
-                            PdfViewActivity.open(this, sv)
-                        } catch (e: Exception) {
-                            Toast.makeText(this, tr("Could not open the PDF", "Не удалось открыть PDF"), Toast.LENGTH_LONG).show()
-                        }
-                        finishIfDoc()
-                    })
-                },
-                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { savedDlg = null; finishIfDoc() }) }
-            ) { InkText(tr("Your PDF is saved", "PDF сохранён"), size = 16, color = c.text) }
-        }
+        if (sv != null) SavedPdfDialog(this, sv) { savedDlg = null; finishIfDoc() }
     }
 
     @Composable

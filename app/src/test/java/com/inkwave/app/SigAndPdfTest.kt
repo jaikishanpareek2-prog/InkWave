@@ -28,3 +28,37 @@ class SigAndPdfTest {
         assertEquals("", SigKit.cleanName("   "))
     }
 }
+
+class PhotoPdfTest {
+    @Test fun orderMovesOneItem() {
+        val l = mutableListOf("a", "b", "c", "d")
+        assertTrue(PhotoOrder.move(l, 0, 2))
+        assertEquals(listOf("b", "c", "a", "d"), l)
+        assertTrue(!PhotoOrder.move(l, 0, 9))
+        assertTrue(!PhotoOrder.move(l, 1, 1))
+        assertEquals(listOf("b", "c", "a", "d"), l)
+    }
+
+    @Test fun rotationWrapsAround() {
+        assertEquals(270, PhotoOrder.rotate(0, -90))
+        assertEquals(0, PhotoOrder.rotate(270, 90))
+        assertEquals(180, PhotoOrder.rotate(90, 90))
+    }
+
+    @Test fun marginChoices() {
+        assertEquals(0f, PhotoOrder.marginPoints(0), 0f)
+        assertEquals(12f, PhotoOrder.marginPoints(1), 0f)
+        assertEquals(28f, PhotoOrder.marginPoints(2), 0f)
+    }
+
+    @Test fun letterAndPhotoShapedPages() {
+        val l = PdfFromJpegs.place(1000, 1500, PdfFromJpegs.Spec(1, 0f))
+        assertEquals(612f, l[0], 0.01f)
+        assertEquals(792f, l[1], 0.01f)
+        val f = PdfFromJpegs.place(2000, 1000, PdfFromJpegs.Spec(2, 10f))
+        assertEquals(f[4] + 20f, f[0], 0.01f)
+        assertEquals(f[5] + 20f, f[1], 0.01f)
+        assertEquals(2f, f[4] / f[5], 0.001f)
+        assertEquals(10f, f[2], 0.01f)
+    }
+}

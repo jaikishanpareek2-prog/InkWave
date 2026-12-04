@@ -454,6 +454,7 @@ class EditPdfActivity : ComponentActivity() {
     private var undoOn by mutableStateOf(false)
     private var hintOn by mutableStateOf(false)
     private var busyMsg by mutableStateOf<String?>(null)
+    private var savedUri by mutableStateOf<Uri?>(null)
     private var leaveAsk by mutableStateOf(false)
     private var imgDlg by mutableStateOf<Pair<EPage, EItem>?>(null)
     private var pagesDlg by mutableStateOf<Int?>(null)
@@ -619,6 +620,8 @@ class EditPdfActivity : ComponentActivity() {
         if (td != null) TextDialog(td)
         val bm = busyMsg
         if (bm != null) BusyDialog(bm, null)
+        val su = savedUri
+        if (su != null) SavedPdfDialog(this@EditPdfActivity, su) { savedUri = null }
         if (leaveAsk) {
             ScDialog(
                 title = tr("Leave without saving?", "Выйти без сохранения?"),
@@ -1314,7 +1317,7 @@ class EditPdfActivity : ComponentActivity() {
                     toast(tr("Could not save", "Не получилось сохранить"))
                 } else {
                     InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
-                    toast(tr("Saved", "Сохранено"))
+                    savedUri = u
                 }
             }
         }.start()
