@@ -837,6 +837,79 @@ class LibraryActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun uriOf(si: ScanItem): Uri = Uri.parse("content://com.inkwave.app.scans/" + si.id + "/scan.pdf")
+
+    private fun printPdf(si: ScanItem) {
+        try {
+            InkWavePrinter.printPdf(this, uriOf(si), si.name)
+        } catch (e: Exception) {
+            toast(tr("Could not start printing", "Не удалось запустить печать"))
+        }
+    }
+
+    private fun openPdf(si: ScanItem) {
+        try {
+            PdfViewActivity.open(this, uriOf(si))
+        } catch (e: Exception) {
+            toast(tr("Could not open the PDF", "Не удалось открыть PDF"))
+        }
+    }
+
+    private fun openPdfElsewhere(si: ScanItem) {
+        try {
+            val i = Intent(Intent.ACTION_VIEW)
+            i.setDataAndType(uriOf(si), "application/pdf")
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(i)
+        } catch (e: Exception) {
+            toast(tr("No PDF viewer found", "Нет приложения для PDF"))
+        }
+    }
+
+    private fun sharePdf(si: ScanItem) {
+        try {
+            val u = uriOf(si)
+            val i = Intent(Intent.ACTION_SEND)
+            i.type = "application/pdf"
+            i.putExtra(Intent.EXTRA_STREAM, u)
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, tr("Share PDF", "Поделиться PDF")))
+        } catch (e: Exception) {
+            toast(tr("Could not share", "Не получилось поделиться"))
+        }
+    }
+
+    private fun shareImages(si: ScanItem) {
+        try {
+            val dir = File(ScanImg.scansDir(this), si.id)
+            val uris = ArrayList<Uri>()
+            var n = 0
+            while (File(dir, "p" + n + ".jpg").exists()) {
+                uris.add(Uri.parse("content://com.inkwave.app.scans/" + si.id + "/p" + n + ".jpg"))
+                n++
+            }
+            if (uris.isEmpty()) {
+                toast(tr("No pictures found for this scan", "Для этого скана нет картинок"))
+                return
+            }
+            val i = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
+            i.type = "image/jpeg"
+            val cd = ClipData.newRawUri("", uris[0])
+            for (k in 1 until uris.size) cd.addItem(ClipData.Item(uris[k]))
+            i.clipData = cd
+            if (uris.size == 1) {
+                i.putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else {
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, tr("Share pictures", "Поделиться картинками")))
+        } catch (e: Exception) {
+            toast(tr("Could not share", "Не получилось поделиться"))
+        }
+    }
+
     private fun libFile(): File = File(filesDir, "library.txt")
 
     private fun loadLib() {
