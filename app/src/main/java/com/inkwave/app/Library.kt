@@ -118,11 +118,11 @@ class LibraryActivity : ComponentActivity() {
         load()
     }
 
-    private fun computeShown(): List<ScanItem> {
+    private fun computeShown(textHits: Map<String, String>): List<ScanItem> {
         val q = queryRaw.trim().lowercase()
         val out = ArrayList<ScanItem>()
         for (si in all) {
-            if (q.isNotEmpty() && !si.name.lowercase().contains(q)) continue
+            if (q.isNotEmpty() && !si.name.lowercase().contains(q) && !textHits.containsKey(si.id)) continue
             if (showFav && !favs.contains(si.id)) continue
             val cf = curFolder
             if (cf != null && folderOf[si.id] != cf) continue
@@ -152,7 +152,15 @@ class LibraryActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val rv = rev
-        val shown = remember(rv, queryRaw, showFav, curFolder) { computeShown() }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val textHits by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap(), queryRaw, rv) {
+            val qq = queryRaw.trim()
+            if (qq.isEmpty()) { value = emptyMap() } else {
+                kotlinx.coroutines.delay(200)
+                value = withContext(Dispatchers.IO) { ScanSearch.search(ScanImg.scansDir(ctx), qq).associate { it.id to it.snippet } }
+            }
+        }
+        val shown = remember(rv, queryRaw, showFav, curFolder, textHits) { computeShown(textHits) }
         BackHandler(enabled = sel.isNotEmpty()) { sel.clear() }
         Box(
             Modifier
@@ -165,7 +173,7 @@ class LibraryActivity : ComponentActivity() {
                 ExSearch(
                     queryRaw,
                     { queryRaw = it },
-                    tr("Search scans", "Поиск по сканам"),
+                    tr("Search names and text in scans", "Поиск по названиям и тексту сканов"),
                     Modifier
                         .fillMaxWidth()
                         .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 8.dp)
@@ -244,7 +252,7 @@ class LibraryActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(shown, key = { it.id }) { si ->
-                            ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id])
+                            ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id], textHits[si.id] ?: "")
                         }
                     }
                 }
@@ -268,7 +276,7 @@ class LibraryActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun ScanCard(si: ScanItem, name: String, fav: Boolean, folder: String?) {
+    private fun ScanCard(si: ScanItem, name: String, fav: Boolean, folder: String?, found: String) {
         val tb by produceState<Bitmap?>(thumbs.get(si.id), si.id) {
             value = withContext(Dispatchers.IO) { thumb(si) }
         }
@@ -319,6 +327,10 @@ class LibraryActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(4.dp))
                 InkText(meta, size = 13, color = Ink.colors.subtle, maxLines = 2)
+                if (found.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    InkText(found, size = 13, color = Ink.colors.text, maxLines = 2)
+                }
             }
             if (sel.isEmpty()) {
                 ScRound(size = 46, tone = Ink.colors.bg, onClick = { printPdf(si) }) {

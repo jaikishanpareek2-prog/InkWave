@@ -589,7 +589,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                InkText(tr("Search tools, scans and settings", "Поиск инструментов, сканов и настроек"), size = 16, color = c.subtle, maxLines = 1)
+                InkText(tr("Search tools, scans, text in scans and settings", "Поиск: инструменты, сканы, текст в сканах, настройки"), size = 16, color = c.subtle, maxLines = 1)
             }
             BasicTextField(
                 value = query,
@@ -700,6 +700,30 @@ private fun SettingsHitRow(h: SettingsHit, onClick: () -> Unit) {
         CookieBadge(42.dp, c.primaryContainer) { InkIcon(h.icon, c.onPrimaryContainer, Modifier.size(22.dp)) }
         Spacer(Modifier.width(14.dp))
         InkText(tr(h.en, h.ru), size = 16, weight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ScanHitRow(h: ScanHit, onClick: () -> Unit) {
+    val c = Ink.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 5.dp)
+            .inkClick(onClick = onClick)
+            .semantics { contentDescription = h.name }
+            .clip(Ink.shapes.card)
+            .background(c.surface2)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CookieBadge(42.dp, c.primaryContainer) { InkIcon(IconKind.LIBRARY, c.onPrimaryContainer, Modifier.size(22.dp)) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            InkText(h.name, size = 16, weight = FontWeight.Bold, maxLines = 1)
+            InkText(if (h.snippet.isNotEmpty()) h.snippet else h.pages.toString() + tr(" pages", " стр."), size = 13, color = c.subtle, maxLines = 2)
+        }
+        InkIcon(IconKind.CHEVRON, c.subtle, Modifier.size(20.dp))
     }
 }
 
@@ -892,6 +916,27 @@ fun InkHome(a: HomeActions, refresh: Int) {
         dataState = withContext(Dispatchers.IO) { loadRecents(ctx, 12) }
     }
     val data = dataState
+    // Reads the text of scans that have none yet, one at a time, while Home is open.
+    var reading by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(refresh) {
+        val job = this.coroutineContext[kotlinx.coroutines.Job]!!
+        withContext(Dispatchers.Default) {
+            val todo = ScanIndexer.pending(ScanImg.scansDir(ctx))
+            for ((i, d) in todo.withIndex()) {
+                if (!job.isActive) break
+                reading = Pair(i + 1, todo.size)
+                ScanIndexer.index(ctx, d) { !job.isActive }
+            }
+            reading = null
+        }
+    }
+    val hits by produceState(emptyList<ScanHit>(), query, reading == null) {
+        val qq = query.trim()
+        if (qq.isEmpty()) { value = emptyList() } else {
+            delay(200)
+            value = withContext(Dispatchers.IO) { ScanSearch.search(ScanImg.scansDir(ctx), qq) }
+        }
+    }
     val quick = listOf(
         QuickItem(tr("Scan", "Скан"), 0, true) { a.scan() },
         QuickItem(tr("Photos to PDF", "Фото в PDF"), 4, false) { a.tool(4) },
@@ -908,16 +953,30 @@ fun InkHome(a: HomeActions, refresh: Int) {
         ) {
             item { Entrance(0) { HomeHeader(a) } }
             item { Entrance(1) { SearchPill(query) { query = it } } }
+            val rd = reading
+            if (rd != null) {
+                item {
+                    Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+                        ScPill(tr("Reading scanned text for search ", "Читаю текст сканов для поиска ") + rd.first + " / " + rd.second, leading = IconKind.SEARCH)
+                    }
+                }
+            }
             val q = query.trim().lowercase()
             if (q.isNotEmpty()) {
                 val found = TOOLS.filter { it.en.lowercase().contains(q) || it.ru.lowercase().contains(q) }
                 val foundSettings = SETTINGS_HITS.filter { h -> (h.en + " " + h.kw).lowercase().contains(q) || h.ru.lowercase().contains(q) }
                 item { Spacer(Modifier.height(14.dp)) }
-                if (found.isEmpty() && foundSettings.isEmpty()) {
+                if (found.isEmpty() && foundSettings.isEmpty() && hits.isEmpty()) {
                     item {
                         InkText(tr("Nothing found", "Ничего не найдено"), modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp), size = 14, color = c.subtle)
                     }
                 } else {
+                    if (hits.isNotEmpty()) {
+                        item { SectionTitle(tr("Your scans", "Ваши сканы")) }
+                        item { Spacer(Modifier.height(6.dp)) }
+                        items(hits.take(20), key = { "hit_" + it.id }) { h -> ScanHitRow(h) { openScanPdf(ctx, h.id) } }
+                        item { Spacer(Modifier.height(12.dp)) }
+                    }
                     if (found.isNotEmpty()) toolRows(found) { a.tool(it) }
                     if (foundSettings.isNotEmpty()) {
                         item { Spacer(Modifier.height(12.dp)) }
