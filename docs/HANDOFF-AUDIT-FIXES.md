@@ -1,8 +1,42 @@
 # InkWave: audit and repair handoff for the next Claude session
 
-Written 2026-12-01. Repo: github.com/jaikishanpareek2-prog/InkWave (private), package com.inkwave.app. Main is at 0f85ecb (Build and Check both green). This file is also in the repo as docs/HANDOFF-AUDIT-FIXES.md.
+Written 2026-12-01, updated 2026-12-04 (see section 000 first). Repo: github.com/jaikishanpareek2-prog/InkWave (private), package com.inkwave.app. Main is at 0f85ecb (Build and Check both green). This file is also in the repo as docs/HANDOFF-AUDIT-FIXES.md.
 
 Read this whole file before touching anything. Part 1 to 4 tell you who the user is, the rules, and the exact state. Part 5 is the work still open, in order. Part 6 lists traps I hit. The appendix is the full problem audit with a status for every item.
+
+---
+
+## 000. Update 2026-12-04 (newest, read this first, then section 00)
+
+Head of main: de950a3 (Build and Check green). Nothing has been tested on a device by Claude. The user installs each APK himself and reports back. Free plan: replies must stay very short.
+
+### Where the work stands
+A full audit of every file was written on 2026-12-04 (docs/FULL-AUDIT-2026-12-04.md, 16 batch plan in its section 10). Batches 1 to 6 are DONE and pushed. The user says "Yes" before each batch; always propose the next one and wait.
+
+| Batch | What | Commit |
+|---|---|---|
+| 1 | Stop silent work loss: Leave on the arrow, confirm before marks are removed, honest save results, delete signature confirm | 7cdf8e4 |
+| 2 | Information vs action look | 421c977 |
+| 3 | My scans: tap opens, grouped action menu, load off main thread | e1e45c9, 6621df5 |
+| 4 | Search: Home finds scans by name and text, OCR text saved per scan | b83eab1 |
+| 5 | In-app language, Accessibility page, text size | 67769b6 |
+| 6 | Camera: tap to focus, grid, shutter haptic and blink, page strip with retake and delete, safe mode switch | 7b55452, de950a3 |
+
+### What each batch added (new code and rules to keep)
+- Batch 2 look rules (ScUi.kt, InkUi.kt): ScPill is INFORMATION only: flat, outlined, small grey text, never pressable (a `tone` makes it filled for the Compare hold button). ScChip is the filled ACTION chip. InkRow has `action` (coloured icon badge, only for pressable rows) and `chevron` (arrow for rows that open another screen); information rows show a plain icon. InkSection header icon is small and plain. ScRow shows a chevron unless danger. inkClick fades to 0.8 alpha while pressed (works with reduced motion). Pass `action = true` on every InkRow that you make clickable.
+- Batch 3 (Library.kt): tapping a card calls openPdf; the ⋯ button opens ActionsDlg with groups (Open and edit, Share and print, Organise). load() reads library.txt, trash and scan folders on a Thread and applies the result on the UI thread guarded by loadGen; `loading` shows a spinner on first load. Trashing removes the item from `all` immediately. LESSON: when replacing a function by index slicing, check what lies between the start and end markers (I once deleted six helpers and CI caught it).
+- Batch 4 (ScanSearch.kt, InkHome.kt, Library.kt): ScanText stores page text in `ocr.txt` inside each scan folder (first line INKWAVE_TEXT 1, pages separated by form feed). ScanText.matches = every typed word present, any order, case insensitive. ScanSearch.search(root, query) scans meta.txt and ocr.txt. ScanIndexer reads p{n}.jpg pages with OcrKit (language eng, or rus when the app language is Russian) for scans without ocr.txt, started from InkHome LaunchedEffect(refresh), one scan at a time, cancelled when Home leaves; a ScPill shows progress. Library search also uses text hits (snippet under the name). Tests: ScanSearchTest. Known gaps: scans edited later are not re-read; scans saved in another language are not re-read; backups do not yet carry ocr.txt specially (it lives in the scan folder so it travels with it).
+- Batch 5 (AppLang.kt, InkSettings.kt, InkTheme.kt): AppLang choice system, en or ru, stored in prefs inkwave_lang, applied by Locale.setDefault in InkWaveApplication.onCreate and on change; tr() reads Locale.getDefault(). MainActivity recreates on resume when AppLang.stamp changed. Settings hub got Language and Accessibility tiles (pages 6 and 7). ThemeConfig has textScale (1, 1.15, 1.3; pref tscale) applied in InkWaveTheme through LocalDensity fontScale. SettingsScreen now takes cfg and onCfg. Tests: AppLangTest. Not done: Android 13 per-app language entry, Russian labels in Android system dialogs.
+- Batch 6 (Camera.kt, CamFocus.kt): tap to focus sends AF and AE regions (CamFocus.toSensor maps a tap to the sensor for orientation 90 or 270; tested), grid lines toggle saved in prefs inkwave_cam, haptic on shutter if ThemeStore haptics, white blink when motion is animated, page strip in Batch and ID modes with Retake (retakeIdx, replaces the page and stays in the camera) and Delete, and CamFocus.canSwitch blocks switching to or from ID card mode while pages exist. Not done and NOT approved: automatic edge detection (user did not clearly say yes). Tests: CamFocusTest.
+
+### Remaining plan (ask for yes before each, two features each, finish fully)
+7 scan save written in a stream plus signature quality plus signatures manager. 8 result screen for every tool plus Photos to PDF with preview, order, rotate, page size. 9 viewer search, thumbnails, outline, last page, password box. 10 Edit PDF keeps annotations, warns before rasterising, autosave. 11 Protect options plus watermark and page numbers. 12 folders, tags, sort, multi select. 13 backup password, versions, Replace or Keep both, app lock delay and auto biometric. 14 ID photo background plus Smart Erase (open models, licence check, his yes needed). 15 free flavour without Play Services, release channel fixes, changelog, NOTICE, screenshots, public repo prep, cleanup (native pop ups to ScDialog, delete InkDialogs.kt, NativeTheme.kt, TouchPad.kt, BackHandler shim, stray AndroidManifest.xml.before_internet, PdfPageSubset temp file). 16 core extraction and desktop CI spike for Windows. Optional, needs his yes: automatic edge detection in the camera.
+
+### Decisions only the user can make
+Make the repo public for Orion (it is private; every main push is also published as a latest release); a free flavour without Google Drive and play-services-auth (Orion blocker); default language; bottom bar navigation (not approved); automatic scan rename (advice: only suggest); open models for ID photo (MediaPipe selfie segmentation, verify licence) and auto edge detection; when to cut v1.0.0; deleting old GitHub branches (sandbox cannot); reviewing the internal docs in docs/ before going public.
+
+### How to work (short version)
+Read this file and docs/FULL-AUDIT-2026-12-04.md. Work on main only, commit small, `git fetch` then rebase then push, then wait for BOTH workflows (Build InkWave and Check InkWave, about 9 to 12 minutes) green on the exact SHA with `gh run list`; failure log: `gh run view <id> --log-failed`. There is no Android SDK in the sandbox, so every compile error shows up only in CI: write conservative Kotlin, import extension functions explicitly (detectTapGestures needed an import), and do not read Compose state such as Ink.motion inside non-composable lambdas (capture it first). Everything visible needs English and Russian via tr(). No hyphens in prose, no tick marks in UI. The sandbox git remote prints a "repository moved" notice on push; ignore it, the push works.
 
 ---
 
