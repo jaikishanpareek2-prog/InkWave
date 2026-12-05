@@ -269,7 +269,7 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             }
         }
         Spacer(Modifier.height(6.dp))
-        InkText(item.label, size = 13, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 2)
+        InkText(item.label, size = 12, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = c.text, align = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -905,15 +905,10 @@ fun StudioScreen(
                                                 cfg.shapesMove, { onChange(cfg.copy(shapesMove = it)) }
                                             ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
                                             InkToggleRow(
-                                                RowPos.MIDDLE, tr("Compact mode", "Компактный режим"),
+                                                RowPos.LAST, tr("Compact mode", "Компактный режим"),
                                                 tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"),
                                                 cfg.compact, { onChange(cfg.copy(compact = it)) }
                                             ) { InkIcon(IconKind.COMPACT, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                                            InkToggleRow(
-                                                RowPos.LAST, tr("High contrast", "Высокая контрастность"),
-                                                tr("Clearer text and borders", "Более чёткий текст и границы"),
-                                                cfg.highContrast, { onChange(cfg.copy(highContrast = it)) }
-                                            ) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
                                         }
                                     }
                                     Rise(2) {

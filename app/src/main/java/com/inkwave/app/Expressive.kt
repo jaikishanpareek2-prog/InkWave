@@ -150,7 +150,13 @@ private object ExCrisp {
             Crisp(ExShapes.sunny, false, 1f),
             Crisp(ExShapes.cookie12, false, 1f),
             Crisp(ExShapes.cookie7, false, 1f),
-            Crisp(ExShapes.cookie6, false, 1f)
+            Crisp(ExShapes.cookie6, false, 1f),
+            Crisp(ExShapes.burst, false, 1f),
+            Crisp(ExShapes.pentagon, false, 1f),
+            Crisp(ExShapes.hexagon, false, 1f),
+            Crisp(RoundedPolygon.star(10, innerRadius = 0.85f, rounding = CornerRounding(0.4f)), false, 1f),
+            Crisp(RoundedPolygon.star(5, innerRadius = 0.8f, rounding = CornerRounding(0.6f)), false, 1f),
+            Crisp(RoundedPolygon.star(14, innerRadius = 0.82f, rounding = CornerRounding(0.4f)), false, 1f)
         )
     }
     val list: List<Crisp> by lazy {
@@ -163,7 +169,10 @@ private object ExCrisp {
             Crisp(RoundedPolygon.star(12, innerRadius = 0.75f, rounding = CornerRounding(0.28f)), false, 1f),
             Crisp(ExShapes.cookie9, false, 1f),
             Crisp(RoundedPolygon(6, rounding = CornerRounding(0.12f)), true, 1f),
-            Crisp(ExShapes.cookie7, false, 1f)
+            Crisp(ExShapes.cookie7, false, 1f),
+            Crisp(ExShapes.burst, false, 1f),
+            Crisp(ExShapes.pentagon, true, 1f),
+            Crisp(ExShapes.cookie12, false, 1f)
         )
     }
 }

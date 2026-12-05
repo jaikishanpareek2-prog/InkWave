@@ -10,6 +10,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.State
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,6 +164,12 @@ fun InkText(
 fun InkWordmark(size: Int, modifier: Modifier = Modifier) {
     val c = Ink.colors
     val wave = c.primary
+    val flow: State<Float>? = if (Ink.motion.mode == MotionMode.FULL) {
+        rememberInfiniteTransition(label = "wmFlow").animateFloat(
+            initialValue = 0f, targetValue = 2f * PI.toFloat(),
+            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart), label = "wmPhase"
+        )
+    } else null
     androidx.compose.material3.Text(
         text = androidx.compose.ui.text.buildAnnotatedString {
             pushStyle(androidx.compose.ui.text.SpanStyle(color = c.text))
@@ -174,12 +182,13 @@ fun InkWordmark(size: Int, modifier: Modifier = Modifier) {
         modifier = modifier.drawBehind {
             val w = this.size.width * 0.46f
             val x0 = this.size.width - w
-            val y0 = this.size.height - 2.dp.toPx()
+            val y0 = this.size.height - 9.dp.toPx()
+            val ph = flow?.value ?: 0f
             val p = Path()
             p.moveTo(x0, y0)
             var x = 0f
             while (x <= w) {
-                p.lineTo(x0 + x, y0 + 2.2.dp.toPx() * sin(x / w * 5f * PI.toFloat()))
+                p.lineTo(x0 + x, y0 + 2.2.dp.toPx() * sin(x / w * 5f * PI.toFloat() - ph))
                 x += 3f
             }
             drawPath(p, wave.copy(alpha = 0.7f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))

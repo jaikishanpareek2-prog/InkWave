@@ -8,7 +8,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -532,24 +534,33 @@ private fun greeting(): String {
 }
 
 @Composable
-private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, onClick: () -> Unit) {
+private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, reverse: Boolean = false, onClick: () -> Unit) {
+    // The shape behind the icon turns slowly, the icon itself stays still.
+    val spin: State<Float>? = if (Ink.motion.mode == MotionMode.FULL) {
+        rememberInfiniteTransition(label = "spin").animateFloat(
+            initialValue = 0f,
+            targetValue = if (reverse) -360f else 360f,
+            animationSpec = infiniteRepeatable(tween(if (reverse) 18000 else 14000, easing = LinearEasing), RepeatMode.Restart),
+            label = "spinZ"
+        )
+    } else null
     Box(
         Modifier
             .size(56.dp)
             .inkClick(onClick = onClick)
-            .semantics { contentDescription = desc }
-            .background(bg, PolarShape(Ink.cfg.iconShape)),
+            .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center
     ) {
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin?.value ?: 0f }.background(bg, PolarShape(Ink.cfg.iconShape)))
         InkIcon(kind, fg, Modifier.size(24.dp))
     }
 }
 
 @Composable
-private fun LabeledAction(kind: IconKind, label: String, bg: Color, fg: Color, onClick: () -> Unit) {
+private fun LabeledAction(kind: IconKind, label: String, bg: Color, fg: Color, reverse: Boolean = false, onClick: () -> Unit) {
     val c = Ink.colors
     Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        RoundAction(kind, label, bg, fg, onClick)
+        RoundAction(kind, label, bg, fg, reverse, onClick)
         Spacer(Modifier.height(4.dp))
         InkText(label, size = 12, weight = FontWeight.Medium, color = c.subtle, maxLines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
@@ -564,11 +575,12 @@ private fun HomeHeader(a: HomeActions) {
     ) {
         Column(Modifier.weight(1f)) {
             InkWordmark(34)
+            Spacer(Modifier.height(2.dp))
             InkText(greeting(), size = 15, color = c.subtle)
         }
         LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.secondaryContainer, c.text, a.settings)
         Spacer(Modifier.width(8.dp))
-        LabeledAction(IconKind.LIBRARY, tr("My scans", "Мои сканы"), c.primaryContainer, c.onPrimaryContainer, a.library)
+        LabeledAction(IconKind.LIBRARY, tr("My scans", "Мои сканы"), c.primaryContainer, c.onPrimaryContainer, true, a.library)
     }
 }
 
@@ -580,16 +592,17 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
             .heightIn(min = 56.dp)
-            .clip(Ink.shapes.button)
+            .clip(RoundedCornerShape(50))
             .background(c.surface3)
-            .padding(horizontal = 20.dp),
+            .border(1.dp, c.outline.copy(alpha = 0.35f), RoundedCornerShape(50))
+            .padding(start = 20.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         InkIcon(IconKind.SEARCH, c.subtle, Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                InkText(tr("Search tools, scans, text in scans and settings", "Поиск: инструменты, сканы, текст в сканах, настройки"), size = 16, color = c.subtle, maxLines = 1)
+                InkText(tr("Search tools, scans and settings", "Поиск: инструменты, сканы, настройки"), size = 16, color = c.subtle, maxLines = 1)
             }
             BasicTextField(
                 value = query,
@@ -644,10 +657,16 @@ private fun Hero(onScan: () -> Unit) {
                     InkText(tr("Point, hold steady, done.", "Наведите, держите ровно, готово."), size = 14, color = c.onPrimaryContainer.copy(alpha = 0.85f))
                 }
                 Spacer(Modifier.width(12.dp))
-                Box(
-                    Modifier.size(72.dp).background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
-                    contentAlignment = Alignment.Center
-                ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(40.dp)) }
+                val heroSpin: State<Float>? = if (m.mode == MotionMode.FULL) {
+                    rememberInfiniteTransition(label = "heroSpin").animateFloat(
+                        initialValue = 0f, targetValue = 360f,
+                        animationSpec = infiniteRepeatable(tween(20000, easing = LinearEasing), RepeatMode.Restart), label = "heroSpinZ"
+                    )
+                } else null
+                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.matchParentSize().graphicsLayer { rotationZ = heroSpin?.value ?: 0f }.background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)))
+                    InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(40.dp))
+                }
             }
             Spacer(Modifier.height(14.dp))
             InkExtendedFab(
@@ -830,8 +849,6 @@ private fun EmptyWorkspace(onScan: () -> Unit) {
             tr("Scan your first document and InkWave keeps everything organized for you.", "Отсканируйте первый документ, и InkWave всё аккуратно сохранит."),
             size = 14, color = c.subtle, align = TextAlign.Center
         )
-        Spacer(Modifier.height(16.dp))
-        InkButton(tr("Scan document", "Сканировать"), onScan, Modifier.fillMaxWidth(), hap = Hap.STRONG)
     }
 }
 
@@ -1019,9 +1036,9 @@ fun InkHome(a: HomeActions, refresh: Int) {
                         }
                     }
                 }
-                item { Spacer(Modifier.height(26.dp)) }
+                item { Spacer(Modifier.height(34.dp)) }
                 item { SectionTitle(tr("All tools", "Все инструменты")) }
-                item { Spacer(Modifier.height(10.dp)) }
+                item { Spacer(Modifier.height(12.dp)) }
                 item {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
@@ -1029,16 +1046,16 @@ fun InkHome(a: HomeActions, refresh: Int) {
                     ) {
                         HomeChip(tr("All", "Все"), sec == -1, { sec = -1 })
                         for (i in SECTIONS.indices) {
-                            HomeChip(tr(SECTIONS[i].first, SECTIONS[i].second), sec == i, { sec = i })
+                            HomeChip(tr(SECTION_CHIPS[i].first, SECTION_CHIPS[i].second), sec == i, { sec = i })
                         }
                     }
                 }
                 for (si in SECTIONS.indices) {
                     if (sec != -1 && sec != si) continue
                     val s = SECTIONS[si]
-                    item {
-                        InkText(tr(s.first, s.second), modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 6.dp), size = 18, weight = FontWeight.Bold, color = c.text)
-                    }
+                    if (sec == -1) item {
+                        InkText(tr(s.first, s.second), modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 6.dp), size = 18, weight = FontWeight.Bold, color = c.text)
+                    } else item { Spacer(Modifier.height(10.dp)) }
                     toolRows(s.third.map { TOOLS[it] }) { a.tool(it) }
                 }
             }

@@ -131,12 +131,20 @@ val TOOLS = listOf(
     Tool(20, "ID photo", "Фото на документы", "Passport size, plain background", "Размер паспорта, ровный фон", SKY, CORAL, true)
 )
 
+// Headers say what you can do here; the short chip names are only for filtering.
 val SECTIONS = listOf(
-    Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3, 15, 17, 18)),
-    Triple("Convert", "Конвертировать", listOf(4, 5, 14)),
-    Triple("Edit", "Редактировать", listOf(16, 6, 7, 8, 12, 19, 20)),
-    Triple("Protect", "Защита", listOf(9, 10, 11)),
-    Triple("Print", "Печать", listOf(13))
+    Triple("Arrange your pages", "Наведите порядок в страницах", listOf(0, 1, 2, 3, 15, 17, 18)),
+    Triple("Change the file type", "Смените формат файла", listOf(4, 5, 14)),
+    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20)),
+    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11)),
+    Triple("Put it on paper", "Вывод на бумагу", listOf(13))
+)
+val SECTION_CHIPS = listOf(
+    "Pages" to "Страницы",
+    "Convert" to "Формат",
+    "Edit" to "Правка",
+    "Privacy" to "Защита",
+    "Print" to "Печать"
 )
 
 class SeaView(context: Context) : View(context) {

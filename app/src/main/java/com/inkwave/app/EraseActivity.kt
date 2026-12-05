@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -161,18 +163,20 @@ class EraseActivity : ComponentActivity() {
                     InkText(tr("This photo could not be opened.", "Не удалось открыть это фото."), size = 15, color = c.subtle)
                 }
             }
-            Column(Modifier.fillMaxWidth().background(c.surface2).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.surface2).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ExpToggleGroup(listOf(tr("Paint", "Рисовать"), tr("Move and zoom", "Двигать и приблизить")), if (moveMode) 1 else 0, 2) { moveMode = it == 1 }
                 InkSlider(tr("Brush size", "Размер кисти"), brush, 0.05f, 1f, null) { brush = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ScChip(if (moveMode) tr("Move: on", "Двигать: вкл") else tr("Move", "Двигать")) { moveMode = !moveMode }
-                    ScChip(tr("Undo", "Отмена")) { undoLast() }
-                    ScChip(tr("Clear paint", "Убрать краску")) { strokes.clear() }
-                    Spacer(Modifier.weight(1f))
-                    ScChip(tr("Erase", "Стереть")) { runErase() }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ScChip(tr("Undo", "Отмена"), Modifier.weight(1f)) { undoLast() }
+                    ScChip(tr("Clear paint", "Убрать краску"), Modifier.weight(1f)) { strokes.clear() }
                 }
+                InkButton(tr("Erase", "Стереть"), { runErase() }, Modifier.fillMaxWidth())
                 InkText(
-                    if (moveMode) tr("Move is on: drag to move, pinch to zoom. Tap Move again to paint.", "Режим «Двигать»: тяни, чтобы двигать, щипок для масштаба. Нажми ещё раз, чтобы рисовать.")
-                    else tr("Painting: use one finger. Tap Move to zoom in for small spots.", "Рисование: один палец. Нажми «Двигать», чтобы приблизить мелкие места."),
+                    if (moveMode) tr("Drag to move, pinch to zoom.", "Тяни, чтобы двигать, щипок для масштаба.")
+                    else tr("Paint with one finger. Zoom in for small spots.", "Рисуй одним пальцем. Приближай для мелких мест."),
                     size = 12, color = c.subtle
                 )
             }

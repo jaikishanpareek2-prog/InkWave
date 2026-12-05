@@ -228,11 +228,9 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     InkText(tr("This adds to your Android font size.", "Это добавляется к размеру шрифта Android."), size = 13, color = c.subtle)
     Spacer(Modifier.height(4.dp))
     InkGroup {
-        InkToggleRow(RowPos.FIRST, tr("High contrast", "Высокая контрастность"), tr("Clearer text and borders", "Более чёткий текст и границы"), cfg.highContrast, { onCfg(cfg.copy(highContrast = it)) }) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
-        InkToggleRow(RowPos.MIDDLE, tr("Reduce animations", "Меньше анимаций"), tr("Calmer movement. InkWave also follows Android's remove animations setting.", "Спокойнее движение. InkWave также учитывает настройку Android «Убрать анимации»."), cfg.motion != MotionMode.FULL, { onCfg(cfg.copy(motion = if (it) MotionMode.REDUCED else MotionMode.FULL)) }) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
-        InkToggleRow(RowPos.MIDDLE, tr("Haptic feedback", "Вибро отклик"), tr("Small taps when you press things", "Лёгкие касания при нажатии"), cfg.haptics, { onCfg(cfg.copy(haptics = it)) }) { InkIcon(IconKind.HAPTIC, c.onPrimaryContainer, Modifier.size(24.dp)) }
-        InkToggleRow(RowPos.LAST, tr("Compact mode", "Компактный режим"), tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"), cfg.compact, { onCfg(cfg.copy(compact = it)) }) { InkIcon(IconKind.COMPACT, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkToggleRow(RowPos.ONLY, tr("High contrast", "Высокая контрастность"), tr("Clearer text and borders", "Более чёткий текст и границы"), cfg.highContrast, { onCfg(cfg.copy(highContrast = it)) }) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }
+    InkText(tr("Animations, haptics and compact rows are in Make it yours, under Motion and feel.", "Анимации, вибро отклик и компактные списки: «Сделайте своим», вкладка «Анимации и отклик»."), size = 13, color = c.subtle)
 }
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors
@@ -246,7 +244,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     }
     InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
-@Composable private fun DocumentsPage(usage: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage); InfoRow(RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")) } }
+@Composable private fun DocumentsPage(usage: String) { ScannerPage(); Spacer(Modifier.height(12.dp)); InkGroup { InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage); InfoRow(RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")) } }
 @Composable private fun PrivacyPage() { InkGroup { InfoRow(RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"), tr("No sign in is needed. InkWave collects nothing about you. Only the optional Google Drive backup (full version) asks you to sign in to Google.", "Входить не нужно. InkWave ничего не собирает о вас. Только необязательная копия в Google Drive (полная версия) просит войти в Google.")); InfoRow(RowPos.MIDDLE, IconKind.LOCK, tr("Internet only for enabled cloud features", "Интернет только для включённых облачных функций"), tr("InkWave uses internet only when a feature such as cloud backup needs it. Your local scans stay on this phone unless you choose a cloud feature.", "InkWave использует интернет только когда он нужен, например для облачного резервного копирования. Локальные сканы остаются на телефоне, если вы не используете облачную функцию.")); InfoRow(RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"), tr("It is used for scanning and is not kept active in the background.", "Она используется для сканирования и не работает в фоне.")) } }
 @Composable private fun AboutPage(version: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")); InfoRow(RowPos.LAST, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, Bouncy Castle") } }
 
@@ -300,31 +298,28 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                             Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
                                 HubRow {
-                                    HubTile(IconKind.SCAN, tr("Scanner", "Сканер"), tr("InkWave camera", "Камера InkWave"), 195f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 4 }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 2, Modifier.fillMaxWidth(), 96.dp) { page = 1 }
-                                        HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 3, Modifier.fillMaxWidth(), 96.dp) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
-                                    }
+                                    HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 1 }
+                                    HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 2, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
                                 }
                             }
-                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 4, Modifier.fillMaxWidth(), 104.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
+                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 3, Modifier.fillMaxWidth(), 104.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
                             Entrance(3) {
                                 HubRow {
-                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 5, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
-                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), 15f, 6, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
+                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 4, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
+                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), 15f, 5, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
                                 }
                             }
                             Entrance(4) {
                                 HubRow {
-                                    HubTile(IconKind.SPARK, tr("Language", "Язык"), tr("English, Russian or follow the phone", "English, русский или как в телефоне"), 300f, 9, Modifier.weight(1f).fillMaxHeight()) { page = 6 }
-                                    HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Text size, contrast, motion", "Размер текста, контраст, анимации"), 100f, 10, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
+                                    HubTile(IconKind.SPARK, tr("Language", "Язык"), tr("English, Russian or follow the phone", "English, русский или как в телефоне"), 300f, 6, Modifier.weight(1f).fillMaxHeight()) { page = 6 }
+                                    HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Text size, contrast, motion", "Размер текста, контраст, анимации"), 100f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
                                 }
                             }
-                            Entrance(5) { HubTile(IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей"), 40f, 11, Modifier.fillMaxWidth(), 96.dp) { page = 8 } }
+                            Entrance(5) { HubTile(IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей"), 40f, 8, Modifier.fillMaxWidth(), 96.dp) { page = 8 } }
                             Entrance(5) {
                                 HubRow {
-                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
-                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 8, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
+                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 9, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
+                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 10, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
                                 }
                             }
                         }

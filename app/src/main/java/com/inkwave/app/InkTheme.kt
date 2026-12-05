@@ -98,7 +98,7 @@ object InkAccents {
         std("amber", "Amber", "Янтарь", 42f, 0.95f),
         std("orange", "Orange", "Оранжевый", 25f, 0.95f),
         std("crimson", "Crimson", "Малиновый", 350f, 0.85f),
-        std("mono", "Monochrome", "Монохром", 0f, 0f),
+        std("mono", "Mono", "Моно", 0f, 0f),
         std("peach", "Peach", "Персик", 28f, 0.80f),
         std("lavender", "Lavender", "Лаванда", 262f, 0.55f),
         std("sky", "Sky", "Небо", 200f, 0.70f),
