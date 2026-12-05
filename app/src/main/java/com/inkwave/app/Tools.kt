@@ -918,7 +918,7 @@ class ToolActivity : ComponentActivity() {
                 var size by remember { mutableIntStateOf(1) }
                 var startTxt by remember { mutableStateOf("1") }
                 var skip by remember { mutableStateOf(false) }
-                val ru = java.util.Locale.getDefault().language == "ru"
+                val ru = tr("en", "ru") == "ru"
                 val st = NumStyle(fmt, pos, size, (startTxt.toIntOrNull() ?: 1).coerceIn(0, 9999), skip)
                 ScDialog(
                     title = tr("Page numbers", "Номера страниц"),
