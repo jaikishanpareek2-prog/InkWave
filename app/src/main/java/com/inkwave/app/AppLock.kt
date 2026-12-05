@@ -95,6 +95,11 @@ object AppLockPrefs {
         }
     }
 
+    fun delayMs(c: Context): Long = LockDelay.valid(prefs(c).getLong("delayMs", 0L))
+    fun setDelayMs(c: Context, ms: Long) { prefs(c).edit().putLong("delayMs", LockDelay.valid(ms)).apply() }
+    fun autoBio(c: Context): Boolean = prefs(c).getBoolean("autoBio", true)
+    fun setAutoBio(c: Context, on: Boolean) { prefs(c).edit().putBoolean("autoBio", on).apply() }
+
     fun disable(c: Context) { prefs(c).edit().clear().apply() }
 
     // Wrong PIN protection: after 5 wrong tries wait 30 seconds, after 7 two minutes, after 9 ten minutes.
@@ -166,6 +171,7 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     private var startedActivities = 0
     private var sessionUnlocked = false
     private var launchingLock = false
+    private var leftAt = 0L
 
     companion object {
         @Volatile var inForeground = false
@@ -238,7 +244,11 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     }
 
     override fun onActivityStarted(activity: Activity) {
-        if (startedActivities == 0) launchingLock = false
+        if (startedActivities == 0) {
+            launchingLock = false
+            // Back after leaving the app: stay open only inside the chosen delay.
+            if (sessionUnlocked && !LockDelay.keepUnlocked(AppLockPrefs.delayMs(this), leftAt, android.os.SystemClock.elapsedRealtime())) sessionUnlocked = false
+        }
         startedActivities++
         inForeground = true
         if (AppLockPrefs.enabled(this) && !sessionUnlocked) cover(activity)
@@ -246,7 +256,13 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
 
     override fun onActivityStopped(activity: Activity) {
         startedActivities = (startedActivities - 1).coerceAtLeast(0)
-        if (startedActivities == 0) { sessionUnlocked = false; launchingLock = false; inForeground = false }
+        if (startedActivities == 0) {
+            leftAt = android.os.SystemClock.elapsedRealtime()
+            // With no delay the app locks at once. With a delay it is decided when you come back.
+            if (AppLockPrefs.delayMs(this) <= 0L) sessionUnlocked = false
+            launchingLock = false
+            inForeground = false
+        }
     }
 
     override fun onActivityCreated(activity: Activity, state: Bundle?) {}
@@ -275,6 +291,10 @@ class AppLockActivity : FragmentActivity() {
                 InkSystemBars()
                 AlLockScreen(canBio, { unlocked() }, { showBiometric() })
             }
+        }
+        // Ask for the fingerprint straight away, so you do not have to tap first. The PIN pad stays under it.
+        if (canBio && savedInstanceState == null && AppLockPrefs.autoBio(this) && AppLockPrefs.lockedMs(this) <= 0L) {
+            window.decorView.post { if (!isFinishing) showBiometric() }
         }
     }
 
@@ -414,6 +434,17 @@ private fun AlSettingsScreen(onBack: () -> Unit) {
     var first by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var delayMs by remember { mutableStateOf(AppLockPrefs.delayMs(ctx)) }
+    var autoBio by remember { mutableStateOf(AppLockPrefs.autoBio(ctx)) }
+    var delayDlg by remember { mutableStateOf(false) }
+    val canBioHere = remember { BiometricManager.from(ctx).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS }
+    fun delayLabel(ms: Long): String = when (ms) {
+        0L -> tr("Immediately", "Сразу")
+        30000L -> tr("After 30 seconds", "Через 30 секунд")
+        60000L -> tr("After 1 minute", "Через 1 минуту")
+        300000L -> tr("After 5 minutes", "Через 5 минут")
+        else -> tr("After 15 minutes", "Через 15 минут")
+    }
     fun reset() {
         step = 0
         pin = ""
@@ -488,6 +519,23 @@ private fun AlSettingsScreen(onBack: () -> Unit) {
         if (pin.length == 6 && (step == 1 || step == 2)) submit()
     }
     BackHandler(enabled = step != 0) { reset() }
+    if (delayDlg) {
+        ScDialog(
+            title = tr("Lock when I leave", "Блокировать после выхода"),
+            onDismiss = { delayDlg = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { delayDlg = false }) }
+        ) {
+            Column {
+                for (ms in LockDelay.CHOICES) {
+                    ScChoice(delayLabel(ms), delayMs == ms) {
+                        delayMs = ms
+                        AppLockPrefs.setDelayMs(ctx, ms)
+                        delayDlg = false
+                    }
+                }
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             val title = when (step) {
@@ -518,6 +566,24 @@ private fun AlSettingsScreen(onBack: () -> Unit) {
                             if (enabled) {
                                 InkRow(
                                     RowPos.FIRST,
+                                    tr("Lock when I leave", "Блокировать после выхода"),
+                                    delayLabel(delayMs),
+                                    modifier = Modifier.inkClick { delayDlg = true },
+                                    icon = { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    action = true, chevron = true
+                                )
+                                if (canBioHere) {
+                                    InkToggleRow(
+                                        RowPos.MIDDLE,
+                                        tr("Fingerprint on start", "Отпечаток при запуске"),
+                                        tr("Ask for your fingerprint or face as soon as the lock screen opens. The PIN pad is always there too.", "Сразу просить отпечаток или лицо при открытии экрана блокировки. PIN тоже всегда доступен."),
+                                        autoBio,
+                                        { autoBio = it; AppLockPrefs.setAutoBio(ctx, it) },
+                                        { InkIcon(IconKind.LOCK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+                                    )
+                                }
+                                InkRow(
+                                    RowPos.MIDDLE,
                                     tr("Change PIN", "Изменить PIN"),
                                     tr("Confirm your current PIN, then choose a new one.", "Подтвердите текущий PIN, затем задайте новый."),
                                     modifier = Modifier.inkClick { pin = ""; msg = ""; step = 1 },

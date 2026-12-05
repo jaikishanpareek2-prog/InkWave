@@ -37,3 +37,15 @@ object LockoutLogic {
         return left to s
     }
 }
+
+/** How long the app may stay open after you leave it, before the PIN is asked again. */
+object LockDelay {
+    /** Choices in milliseconds. 0 means lock at once. */
+    val CHOICES = longArrayOf(0L, 30000L, 60000L, 300000L, 900000L)
+
+    /** [left] and [now] are the phone's elapsed time since boot. A clock that went backwards (a restart) never keeps the app open. */
+    fun keepUnlocked(delayMs: Long, left: Long, now: Long): Boolean =
+        delayMs > 0L && left > 0L && now >= left && now - left < delayMs
+
+    fun valid(ms: Long): Long = if (CHOICES.contains(ms)) ms else 0L
+}

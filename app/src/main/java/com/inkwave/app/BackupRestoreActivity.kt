@@ -1,5 +1,6 @@
 package com.inkwave.app
 
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.BackHandler
@@ -36,22 +37,69 @@ class BackupRestoreActivity : ComponentActivity() {
     private var busy by mutableStateOf<String?>(null)
     private var result by mutableStateOf<String?>(null)
 
+    // create dialog: 0 closed, 1 file, 2 folder
+    private var createDlg by mutableStateOf(0)
+    private var createPw = ""
+    private var restoreDlg by mutableStateOf(false)
+    private var restoreMode = BackupArchive.RestoreMode.KEEP_MINE
+    private var restoreFrom: Uri? = null
+    private var askPw by mutableStateOf(false)
+    private var pwWrong by mutableStateOf(false)
+    private var pendingUri: Uri? = null
+    private var versionsDlg by mutableStateOf<List<LocalFolderBackup.Version>?>(null)
+    private var keepDlg by mutableStateOf(false)
+    private var folderTick by mutableStateOf(0)
+
     private val creator = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
+            val pw = createPw
+            createPw = ""
             runWork(tr("Creating backup…", "Создаю копию…")) {
-                BackupArchive.export(this, uri)
+                BackupArchive.export(this, uri, pw)
                 tr("Backup saved successfully.", "Резервная копия сохранена.")
             }
         }
     }
 
-    private val restorer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    private val creatorLocked = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
-            runWork(tr("Checking and restoring backup…", "Проверяю и восстанавливаю копию…")) {
-                val r = BackupArchive.restore(this, uri)
-                tr("Restore complete. Added ${r.importedDocuments} documents, kept ${r.skippedDocuments} existing documents and imported ${r.importedSignatures} signatures. Reopen My scans to refresh.",
-                    "Восстановление завершено. Добавлено документов: ${r.importedDocuments}, сохранено существующих: ${r.skippedDocuments}, импортировано подписей: ${r.importedSignatures}. Откройте «Мои сканы» заново.")
+            val pw = createPw
+            createPw = ""
+            runWork(tr("Creating protected backup…", "Создаю защищённую копию…")) {
+                BackupArchive.export(this, uri, pw)
+                tr("Protected backup saved. Keep your password safe.", "Защищённая копия сохранена. Сохраните пароль.")
             }
+        } else createPw = ""
+    }
+
+    private val restorer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) startRestore(uri, null)
+    }
+
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            LocalFolderBackup.setFolder(this, uri)
+            folderTick++
+        }
+    }
+
+    private fun restoreText(r: BackupArchive.RestoreResult): String {
+        val sb = StringBuilder(tr("Restore complete. Added ${r.importedDocuments} documents", "Восстановление завершено. Добавлено документов: ${r.importedDocuments}"))
+        if (r.replacedDocuments > 0) sb.append(tr(", replaced ${r.replacedDocuments}", ", заменено: ${r.replacedDocuments}"))
+        if (r.copiedDocuments > 0) sb.append(tr(", kept both for ${r.copiedDocuments}", ", сохранено обе версии: ${r.copiedDocuments}"))
+        if (r.skippedDocuments > 0) sb.append(tr(", left ${r.skippedDocuments} as they were", ", оставлено без изменений: ${r.skippedDocuments}"))
+        sb.append(tr(" and imported ${r.importedSignatures} signatures. Reopen My scans to refresh.", " и импортировано подписей: ${r.importedSignatures}. Откройте «Мои сканы» заново."))
+        return sb.toString()
+    }
+
+    private fun startRestore(uri: Uri, pw: String?) {
+        val mode = restoreMode
+        runWork(tr("Checking and restoring backup…", "Проверяю и восстанавливаю копию…"), onPassword = { wrong ->
+            pendingUri = uri
+            pwWrong = wrong
+            askPw = true
+        }) {
+            restoreText(BackupArchive.restore(this, uri, mode, pw))
         }
     }
 
@@ -59,10 +107,12 @@ class BackupRestoreActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val ctx = LocalContext.current
-            var confirmRestore by remember { mutableStateOf(false) }
             InkWaveTheme(ThemeStore.load(ctx)) {
                 InkSystemBars()
                 BackHandler(enabled = busy != null) { }
+                val tick = folderTick
+                val folderName = remember(tick) { LocalFolderBackup.folderName(ctx) }
+                var autoOn by remember(tick) { mutableStateOf(LocalFolderBackup.auto(ctx)) }
                 Column(
                     Modifier.fillMaxSize().background(Ink.colors.bg).verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -77,7 +127,7 @@ class BackupRestoreActivity : ComponentActivity() {
                             InkRow(
                                 RowPos.FIRST,
                                 tr("Your backup stays under your control", "Ваши резервные копии под вашим контролем"),
-                                tr("Local ZIP backups remain available. Optional Drive backups use InkWave's private app folder and need your permission.", "Локальные ZIP-копии остаются доступными. Резервные копии на Диске используют закрытую папку InkWave и требуют вашего разрешения."),
+                                tr("Backups go where you choose. You can lock a backup with a password. Optional Drive backups use InkWave's private app folder and need your permission.", "Копии сохраняются туда, куда вы выберете. Копию можно защитить паролем. Копии на Диске используют закрытую папку InkWave и требуют вашего разрешения."),
                                 icon = { InkIcon(IconKind.LOCK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }
                             )
                         }
@@ -87,16 +137,16 @@ class BackupRestoreActivity : ComponentActivity() {
                             InkRow(
                                 RowPos.FIRST,
                                 tr("Create backup", "Создать резервную копию"),
-                                tr("Save scans, your document library and signatures into a ZIP file you choose where to store. The ZIP is not encrypted, so keep it somewhere private. Theme and settings are not included.", "Сохраните сканы, библиотеку документов и подписи в ZIP-файл и выберите место хранения. ZIP не зашифрован, храните его в безопасном месте. Тема и настройки не входят в копию."),
-                                modifier = Modifier.inkClick { if (busy == null) creator.launch("InkWave-backup.zip") },
+                                tr("Save scans, your library with folders and tags, and signatures into one file. You can protect it with a password. Theme and settings are not included.", "Сохраните сканы, библиотеку с папками и тегами и подписи в один файл. Его можно защитить паролем. Тема и настройки не входят в копию."),
+                                modifier = Modifier.inkClick { if (busy == null) createDlg = 1 },
                                 icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
                                 chevron = true, action = true
                             )
                             InkRow(
                                 RowPos.MIDDLE,
                                 tr("Restore backup", "Восстановить резервную копию"),
-                                tr("Choose an InkWave ZIP. Missing documents and library items are added; existing documents are kept.", "Выберите ZIP-копию InkWave. Недостающие документы и элементы библиотеки будут добавлены, существующие документы сохранятся."),
-                                modifier = Modifier.inkClick { if (busy == null) confirmRestore = true },
+                                tr("Choose a backup file. You decide what happens to documents you already have: keep yours, replace them, or keep both.", "Выберите файл копии. Вы решаете, что делать с уже имеющимися документами: оставить, заменить или сохранить оба."),
+                                modifier = Modifier.inkClick { if (busy == null) { restoreFrom = null; restoreDlg = true } },
                                 icon = { InkIcon(IconKind.DROP, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
                                 chevron = true, action = true
                             )
@@ -110,29 +160,235 @@ class BackupRestoreActivity : ComponentActivity() {
                             )
                         }
                     }
+                    Entrance(2) {
+                        InkGroup {
+                            InkRow(
+                                RowPos.FIRST,
+                                tr("Backup folder", "Папка для копий"),
+                                if (folderName == null) tr("Choose a folder on your phone or memory card. InkWave saves dated backups there.", "Выберите папку на телефоне или карте памяти. InkWave будет сохранять туда копии с датой.")
+                                else folderName,
+                                modifier = Modifier.inkClick { if (busy == null) folderPicker.launch(null) },
+                                icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                chevron = true, action = true
+                            )
+                            if (folderName != null) {
+                                InkRow(
+                                    RowPos.MIDDLE,
+                                    tr("Back up now", "Копировать сейчас"),
+                                    tr("Save a new dated backup in the folder. Only the newest ${LocalFolderBackup.keep(ctx)} are kept.", "Сохранить новую копию с датой в папку. Хранятся только последние ${LocalFolderBackup.keep(ctx)}."),
+                                    modifier = Modifier.inkClick { if (busy == null) createDlg = 2 },
+                                    icon = { InkIcon(IconKind.DROP, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    chevron = true, action = true
+                                )
+                                InkRow(
+                                    RowPos.MIDDLE,
+                                    tr("Backups in the folder", "Копии в папке"),
+                                    tr("See every dated backup and restore one.", "Все копии с датами и восстановление любой."),
+                                    modifier = Modifier.inkClick { if (busy == null) loadVersions() },
+                                    icon = { InkIcon(IconKind.FOLDER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    chevron = true, action = true
+                                )
+                                InkToggleRow(
+                                    RowPos.MIDDLE,
+                                    tr("Back up every day", "Копировать каждый день"),
+                                    tr("Saves a backup in the folder once a day. These automatic copies have no password.", "Раз в день сохраняет копию в папку. У автоматических копий нет пароля."),
+                                    autoOn,
+                                    { autoOn = it; LocalFolderBackup.setAuto(ctx, it) },
+                                    { InkIcon(IconKind.SPARK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }
+                                )
+                                InkRow(
+                                    RowPos.LAST,
+                                    tr("How many to keep", "Сколько хранить"),
+                                    tr("The newest ${LocalFolderBackup.keep(ctx)} backups", "Последних копий: ${LocalFolderBackup.keep(ctx)}"),
+                                    modifier = Modifier.inkClick { keepDlg = true },
+                                    icon = { InkIcon(IconKind.LOCK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
+                                    chevron = true, action = true
+                                )
+                            }
+                        }
+                    }
                 }
-                if (confirmRestore) {
-                    BkConfirm(
-                        tr("Restore backup?", "Восстановить копию?"),
-                        tr("Choose an InkWave backup ZIP. Existing document IDs will be kept; missing documents and library items will be added.", "Выберите ZIP-копию InkWave. Существующие документы останутся без изменений, отсутствующие документы и элементы библиотеки будут добавлены."),
-                        tr("Choose backup", "Выбрать копию"),
-                        onYes = {
-                            confirmRestore = false
-                            restorer.launch(arrayOf("application/zip", "application/octet-stream"))
-                        },
-                        onNo = { confirmRestore = false }
-                    )
+                if (createDlg != 0) CreateDialog(createDlg == 2)
+                if (restoreDlg) RestoreDialog()
+                if (askPw) PasswordAskDialog()
+                if (keepDlg) {
+                    ScDialog(
+                        title = tr("How many to keep", "Сколько хранить"),
+                        onDismiss = { keepDlg = false },
+                        dismiss = { ScTextBtn(tr("Close", "Закрыть"), { keepDlg = false }) }
+                    ) {
+                        Column {
+                            for (n in BackupVersions.KEEP_CHOICES) {
+                                ScChoice(tr("The newest $n", "Последних: $n"), LocalFolderBackup.keep(ctx) == n) {
+                                    LocalFolderBackup.setKeep(ctx, n)
+                                    keepDlg = false
+                                    folderTick++
+                                }
+                            }
+                        }
+                    }
+                }
+                val vs = versionsDlg
+                if (vs != null) {
+                    ScDialog(
+                        title = tr("Backups in the folder", "Копии в папке"),
+                        onDismiss = { versionsDlg = null },
+                        dismiss = { ScTextBtn(tr("Close", "Закрыть"), { versionsDlg = null }) }
+                    ) {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            if (vs.isEmpty()) {
+                                InkText(tr("No backups here yet. Tap Back up now.", "Копий пока нет. Нажмите «Копировать сейчас»."), size = 15, color = Ink.colors.subtle)
+                            }
+                            for (v in vs) {
+                                val lockedTag = if (BackupVersions.isLocked(v.name)) tr("  ·  password", "  ·  пароль") else ""
+                                ScRow((BackupVersions.display(v.name) ?: v.name) + lockedTag + "  ·  " + sizeText(v.size)) {
+                                    versionsDlg = null
+                                    restoreFrom = v.uri
+                                    restoreDlg = true
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    private fun runWork(message: String, task: () -> String) {
+    private fun sizeText(b: Long): String =
+        if (b >= 1048576L) String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0) else (b / 1024L).toString() + " KB"
+
+    private fun loadVersions() {
+        busy = tr("Reading the backup folder…", "Читаю папку с копиями…")
+        Thread {
+            val list = try { LocalFolderBackup.versions(this) } catch (e: Exception) { null }
+            runOnUiThread {
+                busy = null
+                if (list == null) {
+                    result = tr("The backup folder could not be read. Choose it again.", "Папку с копиями не удалось прочитать. Выберите её снова.")
+                } else versionsDlg = list
+            }
+        }.start()
+    }
+
+    @Composable
+    private fun CreateDialog(toFolder: Boolean) {
+        var pw by remember { mutableStateOf("") }
+        var pw2 by remember { mutableStateOf("") }
+        var err by remember { mutableStateOf("") }
+        ScDialog(
+            title = if (toFolder) tr("Back up now", "Копировать сейчас") else tr("Create backup", "Создать резервную копию"),
+            onDismiss = { createDlg = 0 },
+            confirm = {
+                ScTextBtn(if (toFolder) tr("Back up", "Копировать") else tr("Choose where", "Выбрать место"), {
+                    if (pw.isNotEmpty() && pw.length < 6) {
+                        err = tr("Use at least 6 characters.", "Нужно минимум 6 символов.")
+                    } else if (pw != pw2) {
+                        err = tr("The two passwords are different.", "Пароли не совпадают.")
+                    } else {
+                        createDlg = 0
+                        if (toFolder) {
+                            val p = pw
+                            runWork(tr("Creating backup…", "Создаю копию…")) {
+                                val n = LocalFolderBackup.backupNow(this, p)
+                                tr("Saved $n", "Сохранено: $n")
+                            }
+                        } else if (pw.isEmpty()) {
+                            creator.launch("InkWave-backup.zip")
+                        } else {
+                            createPw = pw
+                            creatorLocked.launch("InkWave-backup" + BackupVersions.EXT_LOCKED)
+                        }
+                    }
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { createDlg = 0 }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InkText(
+                    tr("Optional password. Leave empty for a normal backup. If you forget the password, nobody can open the backup, not even InkWave.",
+                        "Пароль по желанию. Оставьте пустым для обычной копии. Если забудете пароль, копию не откроет никто, даже InkWave."),
+                    size = 14, color = Ink.colors.subtle
+                )
+                ScField(pw, { pw = it; err = "" }, tr("Password (optional)", "Пароль (по желанию)"), Modifier.fillMaxWidth(), password = true)
+                if (pw.isNotEmpty()) ScField(pw2, { pw2 = it; err = "" }, tr("Repeat password", "Повторите пароль"), Modifier.fillMaxWidth(), password = true)
+                if (err.isNotEmpty()) InkText(err, size = 14, color = Ink.colors.error)
+            }
+        }
+    }
+
+    @Composable
+    private fun RestoreDialog() {
+        var mode by remember { mutableStateOf(BackupArchive.RestoreMode.KEEP_MINE) }
+        ScDialog(
+            title = tr("Restore backup", "Восстановить копию"),
+            onDismiss = { restoreDlg = false },
+            confirm = {
+                ScTextBtn(if (restoreFrom == null) tr("Choose backup", "Выбрать копию") else tr("Restore", "Восстановить"), {
+                    restoreDlg = false
+                    restoreMode = mode
+                    val src = restoreFrom
+                    if (src == null) restorer.launch(arrayOf("application/zip", "application/octet-stream")) else startRestore(src, null)
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { restoreDlg = false }) }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InkText(tr("If a document is already in InkWave:", "Если документ уже есть в InkWave:"), size = 14, color = Ink.colors.subtle)
+                ScChoice(tr("Keep mine", "Оставить мой"), mode == BackupArchive.RestoreMode.KEEP_MINE) { mode = BackupArchive.RestoreMode.KEEP_MINE }
+                ScChoice(tr("Replace with the backup", "Заменить копией"), mode == BackupArchive.RestoreMode.REPLACE) { mode = BackupArchive.RestoreMode.REPLACE }
+                ScChoice(tr("Keep both", "Сохранить оба"), mode == BackupArchive.RestoreMode.KEEP_BOTH) { mode = BackupArchive.RestoreMode.KEEP_BOTH }
+                InkText(
+                    tr("Documents that are the same are never copied twice. Missing documents are always added.",
+                        "Одинаковые документы дважды не копируются. Недостающие документы всегда добавляются."),
+                    size = 13, color = Ink.colors.subtle
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun PasswordAskDialog() {
+        var pw by remember { mutableStateOf("") }
+        ScDialog(
+            title = tr("Backup password", "Пароль копии"),
+            onDismiss = { askPw = false },
+            confirm = {
+                ScTextBtn(tr("Open", "Открыть"), {
+                    val u = pendingUri
+                    askPw = false
+                    if (u != null && pw.isNotEmpty()) startRestore(u, pw)
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { askPw = false }) }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InkText(
+                    if (pwWrong) tr("That password did not work. Try again.", "Этот пароль не подошёл. Попробуйте снова.")
+                    else tr("This backup is protected. Enter its password.", "Эта копия защищена. Введите пароль."),
+                    size = 14, color = if (pwWrong) Ink.colors.error else Ink.colors.subtle
+                )
+                ScField(pw, { pw = it }, tr("Password", "Пароль"), Modifier.fillMaxWidth(), autoFocus = true, password = true)
+            }
+        }
+    }
+
+    private fun runWork(message: String, onPassword: ((Boolean) -> Unit)? = null, task: () -> String) {
         busy = message
         result = null
         Thread {
-            val text = try { task() } catch (e: Throwable) {
+            val text = try { task() } catch (e: BackupCrypto.PasswordNeeded) {
+                "NEEDPW"
+            } catch (e: BackupCrypto.WrongPassword) {
+                "WRONGPW"
+            } catch (e: Throwable) {
                 "ERROR: " + (e.message ?: e.javaClass.simpleName)
+            }
+            if ((text == "NEEDPW" || text == "WRONGPW") && onPassword != null) {
+                runOnUiThread {
+                    busy = null
+                    onPassword(text == "WRONGPW")
+                }
+                return@Thread
             }
             val failed = text.startsWith("ERROR: ")
             val shown = if (failed) tr("Backup problem: ", "Проблема с копией: ") + text.removePrefix("ERROR: ") else text

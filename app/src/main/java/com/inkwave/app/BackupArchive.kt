@@ -12,7 +12,16 @@ import java.util.zip.ZipOutputStream
 
 /** Portable ZIP backup engine. Restore validates the whole archive before merging. */
 object BackupArchive {
-    data class RestoreResult(val importedDocuments: Int, val skippedDocuments: Int, val importedSignatures: Int)
+    /** What to do with a document that is already in the app. */
+    enum class RestoreMode { KEEP_MINE, REPLACE, KEEP_BOTH }
+
+    data class RestoreResult(
+        val importedDocuments: Int,
+        val skippedDocuments: Int,
+        val importedSignatures: Int,
+        val replacedDocuments: Int = 0,
+        val copiedDocuments: Int = 0
+    )
 
     private const val MANIFEST = "INKWAVE_BACKUP_V1.txt"
     private const val MAX_ENTRIES = 20000
@@ -21,11 +30,13 @@ object BackupArchive {
     // Manual, Drive and automatic backups can overlap, so only one export or restore runs at a time.
     private val lock = Any()
 
-    fun export(context: Context, destination: Uri) = synchronized(lock) { exportLocked(context, destination) }
+    /** With a [password] the file is locked with AES 256 and cannot be opened without it. */
+    fun export(context: Context, destination: Uri, password: String? = null) = synchronized(lock) { exportLocked(context, destination, password) }
 
-    fun restore(context: Context, source: Uri): RestoreResult = synchronized(lock) { restoreLocked(context, source) }
+    fun restore(context: Context, source: Uri, mode: RestoreMode = RestoreMode.KEEP_MINE, password: String? = null): RestoreResult =
+        synchronized(lock) { restoreLocked(context, source, mode, password) }
 
-    private fun exportLocked(context: Context, destination: Uri) {
+    private fun exportLocked(context: Context, destination: Uri, password: String?) {
         val files = mutableListOf<Pair<File, String>>()
         val root = context.filesDir
         File(root, "scans").takeIf { it.isDirectory }?.walkTopDown()?.filter { it.isFile }?.forEach {
@@ -41,8 +52,10 @@ object BackupArchive {
         files.forEach { (_, path) ->
             require(allowed(path) && seenPaths.add(path)) { "Invalid or duplicate backup path." }
         }
-        val temp = File.createTempFile("inkwave-backup", ".zip", context.cacheDir)
+        val zipTemp = File.createTempFile("inkwave-backup", ".zip", context.cacheDir)
+        var lockedTemp: File? = null
         try {
+            val temp = zipTemp
             val manifest = buildString {
                 append("INKWAVE_BACKUP\t1\n")
                 files.forEach { (file, path) -> append(path).append('\t').append(file.length()).append('\t').append(hash(file)).append('\n') }
@@ -58,34 +71,57 @@ object BackupArchive {
                     zip.closeEntry()
                 }
             }
+            val send = if (!password.isNullOrEmpty()) {
+                val enc = File.createTempFile("inkwave-backup", ".enc", context.cacheDir)
+                lockedTemp = enc
+                FileInputStream(temp).use { i -> FileOutputStream(enc).use { o -> BackupCrypto.encrypt(i.buffered(), o.buffered(), password) } }
+                enc
+            } else temp
             val output = if (destination.scheme == "file") {
                 val target = File(destination.path ?: error("Invalid file destination."))
                 target.parentFile?.mkdirs()
                 // Write next to the target, then rename, so an interrupted write never leaves a half file under the real name.
                 val part = File(target.path + ".part")
                 try {
-                    FileOutputStream(part).use { out -> FileInputStream(temp).use { it.copyTo(out) } }
+                    FileOutputStream(part).use { out -> FileInputStream(send).use { it.copyTo(out) } }
                     check(part.renameTo(target)) { "Cannot write to the selected destination." }
                 } finally { part.delete() }
                 return
             } else context.contentResolver.openOutputStream(destination, "wt")
-            output?.use { out -> FileInputStream(temp).use { it.copyTo(out) } }
+            output?.use { out -> FileInputStream(send).use { it.copyTo(out) } }
                 ?: error("Cannot write to the selected destination.")
-        } finally { temp.delete() }
+        } finally { zipTemp.delete(); lockedTemp?.delete() }
     }
 
-    private fun restoreLocked(context: Context, source: Uri): RestoreResult =
-        restoreFiles({ openBackupInput(context, source) }, context.filesDir, context.cacheDir)
+    private fun restoreLocked(context: Context, source: Uri, mode: RestoreMode, password: String?): RestoreResult =
+        restoreFiles({ openBackupInput(context, source) }, context.filesDir, context.cacheDir, mode, password)
 
     /**
      * The restore itself, free of Android parts so it can be tested on a computer.
      * Older local ZIPs used scans/... plus library.txt without a manifest. They stay restorable
      * while all newly created local and Drive backups use V1.
      */
-    internal fun restoreFiles(open: () -> java.io.InputStream, filesDir: File, cacheDir: File): RestoreResult {
+    internal fun restoreFiles(
+        open: () -> java.io.InputStream,
+        filesDir: File,
+        cacheDir: File,
+        mode: RestoreMode = RestoreMode.KEEP_MINE,
+        password: String? = null
+    ): RestoreResult {
+        val locked = open().use { BackupCrypto.startsEncrypted(it) }
+        if (!locked) return restorePlain(open, filesDir, cacheDir, mode)
+        val dec = File(cacheDir, "inkwave-restore-open.zip")
+        dec.delete()
+        try {
+            open().use { i -> FileOutputStream(dec).use { o -> BackupCrypto.decrypt(i.buffered(), o.buffered(), password ?: "") } }
+            return restorePlain({ FileInputStream(dec) }, filesDir, cacheDir, mode)
+        } finally { dec.delete() }
+    }
+
+    private fun restorePlain(open: () -> java.io.InputStream, filesDir: File, cacheDir: File, mode: RestoreMode): RestoreResult {
         val firstEntry = open().use { raw -> ZipInputStream(raw).use { zip -> zip.nextEntry?.name } }
         require(firstEntry != null) { "The selected backup is empty." }
-        if (firstEntry != MANIFEST) return restoreLegacy(open, filesDir, cacheDir)
+        if (firstEntry != MANIFEST) return restoreLegacy(open, filesDir, cacheDir, mode)
         val stage = File(cacheDir, "inkwave-restore-stage")
         stage.deleteRecursively()
         check(stage.mkdirs()) { "Cannot prepare restore." }
@@ -137,12 +173,7 @@ object BackupArchive {
 
             val scans = File(filesDir, "scans")
             val docs = File(stage, "documents")
-            var imported = 0
-            var skipped = 0
-            docs.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
-                val target = File(scans, doc.name)
-                if (target.exists()) skipped++ else { importFolder(filesDir, doc, target); imported++ }
-            }
+            val placed = placeDocs(docs, scans, filesDir, mode)
             val sigSrc = File(stage, "signatures")
             val sigDst = File(filesDir, "signatures")
             var sigs = 0
@@ -161,8 +192,8 @@ object BackupArchive {
                 }
             }
             val library = File(stage, "library/library.txt")
-            if (library.isFile) mergeLibrary(library, File(filesDir, "library.txt"))
-            return RestoreResult(imported, skipped, sigs)
+            if (library.isFile) mergeLibrary(library, File(filesDir, "library.txt"), placed.idMap)
+            return RestoreResult(placed.imported, placed.skipped, sigs, placed.replaced, placed.copied)
         } finally { stage.deleteRecursively() }
     }
 
@@ -172,7 +203,7 @@ object BackupArchive {
         } else context.contentResolver.openInputStream(source) ?: error("Cannot read backup.")
 
     /** Safely imports the previous local ZIP format for backwards compatibility. */
-    private fun restoreLegacy(open: () -> java.io.InputStream, filesDir: File, cacheDir: File): RestoreResult {
+    private fun restoreLegacy(open: () -> java.io.InputStream, filesDir: File, cacheDir: File, mode: RestoreMode): RestoreResult {
         val stage = File(cacheDir, "inkwave-restore-legacy")
         stage.deleteRecursively()
         check(stage.mkdirs()) { "Cannot prepare restore." }
@@ -220,15 +251,10 @@ object BackupArchive {
             require(sawScanFile && incomingScans.isDirectory) { "Not a valid InkWave backup." }
             val destination = File(filesDir, "scans")
             destination.mkdirs()
-            var imported = 0
-            var skipped = 0
-            incomingScans.listFiles()?.filter { it.isDirectory }?.forEach { doc ->
-                val target = File(destination, doc.name)
-                if (target.exists()) skipped++ else { importFolder(filesDir, doc, target); imported++ }
-            }
+            val placed = placeDocs(incomingScans, destination, filesDir, mode)
             val incomingLibrary = File(stage, "library.txt")
-            if (incomingLibrary.isFile) mergeLibrary(incomingLibrary, File(filesDir, "library.txt"))
-            return RestoreResult(imported, skipped, 0)
+            if (incomingLibrary.isFile) mergeLibrary(incomingLibrary, File(filesDir, "library.txt"), placed.idMap)
+            return RestoreResult(placed.imported, placed.skipped, 0, placed.replaced, placed.copied)
         } finally {
             stage.deleteRecursively()
         }
@@ -308,10 +334,82 @@ object BackupArchive {
         } else { dst.parentFile?.mkdirs(); src.copyTo(dst, overwrite = false) }
     }
 
-    private fun mergeLibrary(src: File, dst: File) {
+    private class Placed(val imported: Int, val skipped: Int, val replaced: Int, val copied: Int, val idMap: Map<String, String>)
+
+    private fun sameScan(a: File, b: File): Boolean {
+        val x = File(a, "scan.pdf")
+        val y = File(b, "scan.pdf")
+        return x.isFile && y.isFile && x.length() == y.length() && hash(x) == hash(y)
+    }
+
+    /** Puts the documents of a backup into the scans folder, following [mode] for the ones that already exist. */
+    private fun placeDocs(srcRoot: File, scans: File, filesDir: File, mode: RestoreMode): Placed {
+        var imported = 0
+        var skipped = 0
+        var replaced = 0
+        var copied = 0
+        val idMap = LinkedHashMap<String, String>()
+        scans.mkdirs()
+        srcRoot.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.forEach { doc ->
+            val target = File(scans, doc.name)
+            if (!target.exists()) {
+                importFolder(filesDir, doc, target); imported++
+            } else if (mode == RestoreMode.KEEP_MINE || sameScan(doc, target)) {
+                skipped++
+            } else if (mode == RestoreMode.REPLACE) {
+                replaceFolder(filesDir, doc, target); replaced++
+            } else {
+                val id = freeId(scans, doc.name)
+                importFolder(filesDir, doc, File(scans, id))
+                idMap[doc.name] = id
+                copied++
+            }
+        }
+        return Placed(imported, skipped, replaced, copied, idMap)
+    }
+
+    internal fun freeId(scans: File, base: String): String {
+        var n = 1
+        while (true) {
+            val id = base + (if (n == 1) "-copy" else "-copy$n")
+            if (!File(scans, id).exists()) return id
+            n++
+        }
+    }
+
+    /** Swaps an existing document for the one in the backup. The old one is only removed after the new one is in place. */
+    private fun replaceFolder(filesDir: File, src: File, target: File) {
+        val staging = File(filesDir, ".restore-tmp")
+        val tmp = File(staging, src.name)
+        val old = File(staging, src.name + ".old")
+        tmp.deleteRecursively(); old.deleteRecursively()
+        try {
+            copyTree(src, tmp)
+            check(target.renameTo(old)) { "Cannot replace a document." }
+            if (!tmp.renameTo(target)) {
+                old.renameTo(target)
+                error("Cannot finish replacing a document.")
+            }
+        } finally {
+            tmp.deleteRecursively(); old.deleteRecursively()
+            if (staging.isDirectory && staging.list().isNullOrEmpty()) staging.delete()
+        }
+    }
+
+    private fun remap(line: String, idMap: Map<String, String>): String {
+        if (idMap.isEmpty()) return line
+        val p = line.split('\t')
+        if (p.size >= 2 && (p[0] == "V" || p[0] == "S" || p[0] == "T")) {
+            val n = idMap[p[1]] ?: return line
+            return (listOf(p[0], n) + p.drop(2)).joinToString("\t")
+        }
+        return line
+    }
+
+    private fun mergeLibrary(src: File, dst: File, idMap: Map<String, String> = emptyMap()) {
         val lines = linkedMapOf<String, String>()
         if (dst.isFile) dst.readLines().filter { it.isNotBlank() }.forEach { lines[key(it)] = it }
-        src.readLines().filter { it.isNotBlank() }.forEach { lines.putIfAbsent(key(it), it) }
+        src.readLines().filter { it.isNotBlank() }.map { remap(it, idMap) }.forEach { lines.putIfAbsent(key(it), it) }
         val tmp = File(dst.parentFile, "library.restore.tmp")
         tmp.writeText(lines.values.joinToString("\n", postfix = if (lines.isEmpty()) "" else "\n"))
         try {
@@ -324,6 +422,6 @@ object BackupArchive {
 
     private fun key(line: String): String {
         val p = line.split('\t')
-        return when (p.firstOrNull()) { "V", "S" -> p.take(2).joinToString("\t"); else -> line }
+        return when (p.firstOrNull()) { "V", "S" -> p.take(2).joinToString("\t"); "T" -> p.take(3).joinToString("\t"); else -> line }
     }
 }
