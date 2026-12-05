@@ -650,6 +650,9 @@ class MainActivity : ComponentActivity() {
         val protect = pwTool == 9
         var p1 by remember(src) { mutableStateOf("") }
         var p2 by remember(src) { mutableStateOf("") }
+        var okPrint by remember(src) { mutableStateOf(true) }
+        var okCopy by remember(src) { mutableStateOf(true) }
+        var okEdit by remember(src) { mutableStateOf(true) }
         var err by remember(src) { mutableStateOf<String?>(null) }
         ScDialog(
             title = if (protect) tr("Protect with a password", "Защитить паролем") else tr("Unlock the PDF", "Разблокировать PDF"),
@@ -662,7 +665,7 @@ class MainActivity : ComponentActivity() {
                         err = tr("The two passwords are different", "Пароли не совпадают")
                     } else {
                         pwDlg = null
-                        runPassword(src, p1, protect)
+                        runPassword(src, p1, protect, ProtectOpts(okPrint, okCopy, okEdit))
                     }
                 })
             },
@@ -673,6 +676,14 @@ class MainActivity : ComponentActivity() {
                 if (protect) {
                     Spacer(Modifier.height(10.dp))
                     MnField(p2, { p2 = it; err = null }, tr("Type it again", "Повтори пароль"))
+                    Spacer(Modifier.height(12.dp))
+                    InkText(tr("People who open it may", "Тот, кто откроет файл, сможет"), size = 13, weight = FontWeight.Bold, color = c.subtle)
+                    ScSwitchRow(tr("Print", "Печатать"), okPrint) { okPrint = it }
+                    ScSwitchRow(tr("Copy text", "Копировать текст"), okCopy) { okCopy = it }
+                    ScSwitchRow(tr("Edit and annotate", "Менять и делать пометки"), okEdit) { okEdit = it }
+                    if (!(okPrint && okCopy && okEdit)) {
+                        InkText(tr("These limits work in most PDF apps, but the password is what really keeps the file safe.", "Эти ограничения работают в большинстве PDF приложений, но по-настоящему файл защищает пароль."), size = 12, color = c.subtle)
+                    }
                 }
                 val e = err
                 if (e != null) {
@@ -802,7 +813,7 @@ class MainActivity : ComponentActivity() {
         pwDlg = src
     }
 
-    private fun runPassword(src: Uri, pw: String, protect: Boolean) {
+    private fun runPassword(src: Uri, pw: String, protect: Boolean, opts: ProtectOpts = ProtectOpts()) {
         showBusy(tr("Working on your PDF...", "Обрабатываю PDF..."))
         TempFiles.delete(tmpPdf)
         val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
@@ -818,7 +829,7 @@ class MainActivity : ComponentActivity() {
                         if (doc.isEncrypted) {
                             err = 3
                         } else {
-                            val pol = StandardProtectionPolicy(pw, pw, AccessPermission())
+                            val pol = StandardProtectionPolicy(ProtectRules.ownerFor(pw, opts), pw, ProtectRules.apply(AccessPermission(), opts))
                             pol.setEncryptionKeyLength(128)
                             pol.setPreferAES(true)
                             doc.protect(pol)

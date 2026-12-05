@@ -305,3 +305,16 @@ fun ScAction(label: String, icon: IconKind, modifier: Modifier = Modifier, tone:
         InkText(label, size = 12, weight = FontWeight.Medium, color = Ink.colors.text, maxLines = 1)
     }
 }
+
+// A line with text and a switch, for dialogs.
+@Composable
+fun ScSwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().scTap { onChange(!checked) }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InkText(text, size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        InkSwitch(checked)
+    }
+}

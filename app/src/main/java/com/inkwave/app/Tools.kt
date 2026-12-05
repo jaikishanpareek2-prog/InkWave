@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -847,8 +848,14 @@ class ToolActivity : ComponentActivity() {
             }
             is ToolDlg.Watermark -> {
                 var txt by remember { mutableStateOf("") }
+                var col by remember { mutableIntStateOf(0) }
+                var strength by remember { mutableIntStateOf(1) }
+                var layout by remember { mutableIntStateOf(0) }
+                var size by remember { mutableIntStateOf(1) }
+                var first by remember { mutableStateOf(false) }
+                val st = WmStyle(col, strength, layout, size, first)
                 ScDialog(
-                    title = tr("Watermark text", "Текст водяного знака"),
+                    title = tr("Watermark", "Водяной знак"),
                     onDismiss = { },
                     cancelable = false,
                     confirm = {
@@ -858,43 +865,102 @@ class ToolActivity : ComponentActivity() {
                                 toast(tr("Please type a word", "Напиши слово"))
                             } else {
                                 dlg = null
-                                runExport(pages.toList(), wmOverlay(w))
+                                runExport(pages.toList(), Stamp.watermark(w, st))
                             }
                         })
                     },
                     dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null; finish() }) }
                 ) {
-                    ToolField(txt, { txt = it }, tr("For example: CONFIDENTIAL", "Например: КОПИЯ"))
+                    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ToolField(txt, { txt = it }, tr("For example: CONFIDENTIAL", "Например: КОПИЯ"))
+                        val shown = txt.trim().ifEmpty { tr("SAMPLE", "ОБРАЗЕЦ") }
+                        val ov = remember(shown, col, strength, layout, size, first) { Stamp.watermark(shown, st) }
+                        Box(Modifier.fillMaxWidth(0.55f).align(Alignment.CenterHorizontally)) { StampPreview(ov) }
+                        InkText(tr("Colour", "Цвет"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (k in 0..3) {
+                                Box(
+                                    Modifier.size(40.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(Stamp.WM_COLORS[k]))
+                                        .border(if (col == k) 4.dp else 0.dp, c.primary, CircleShape)
+                                        .scTap { col = k }
+                                )
+                            }
+                        }
+                        InkText(tr("Strength", "Насыщенность"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("Light", "Слабая"), strength == 0, height = 38, hpad = 14) { strength = 0 }
+                            ScChoice(tr("Medium", "Средняя"), strength == 1, height = 38, hpad = 14) { strength = 1 }
+                            ScChoice(tr("Strong", "Сильная"), strength == 2, height = 38, hpad = 14) { strength = 2 }
+                        }
+                        InkText(tr("Position", "Положение"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("Diagonal", "Наискосок"), layout == 0, height = 38, hpad = 12) { layout = 0 }
+                            ScChoice(tr("Middle", "По центру"), layout == 1, height = 38, hpad = 12) { layout = 1 }
+                            ScChoice(tr("Top", "Сверху"), layout == 2, height = 38, hpad = 12) { layout = 2 }
+                        }
+                        InkText(tr("Size", "Размер"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("Small", "Малый"), size == 0, height = 38, hpad = 14) { size = 0 }
+                            ScChoice(tr("Medium", "Средний"), size == 1, height = 38, hpad = 14) { size = 1 }
+                            ScChoice(tr("Large", "Большой"), size == 2, height = 38, hpad = 14) { size = 2 }
+                        }
+                        InkText(tr("Pages", "Страницы"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("All pages", "Все"), !first, height = 38, hpad = 14) { first = false }
+                            ScChoice(tr("First page only", "Только первая"), first, height = 38, hpad = 14) { first = true }
+                        }
+                    }
                 }
             }
             is ToolDlg.Numbers -> {
-                var chosen by remember { mutableIntStateOf(0) }
-                val items = listOf(
-                    tr("1, 2, 3  (bottom center)", "1, 2, 3  (внизу по центру)"),
-                    tr("1 / 10  (bottom center)", "1 / 10  (внизу по центру)"),
-                    tr("1, 2, 3  (bottom right)", "1, 2, 3  (внизу справа)"),
-                    tr("1 / 10  (bottom right)", "1 / 10  (внизу справа)")
-                )
+                var fmt by remember { mutableIntStateOf(0) }
+                var pos by remember { mutableIntStateOf(4) }
+                var size by remember { mutableIntStateOf(1) }
+                var startTxt by remember { mutableStateOf("1") }
+                var skip by remember { mutableStateOf(false) }
+                val ru = java.util.Locale.getDefault().language == "ru"
+                val st = NumStyle(fmt, pos, size, (startTxt.toIntOrNull() ?: 1).coerceIn(0, 9999), skip)
                 ScDialog(
                     title = tr("Page numbers", "Номера страниц"),
                     onDismiss = { },
                     cancelable = false,
-                    confirm = { ScTextBtn(tr("Apply", "Применить"), { dlg = null; runExport(pages.toList(), numOverlay(chosen)) }) },
+                    confirm = { ScTextBtn(tr("Apply", "Применить"), { dlg = null; runExport(pages.toList(), Stamp.numbers(st, ru)) }) },
                     dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null; finish() }) }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (i in items.indices) {
-                            val on = i == chosen
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .inkClick(onClick = { chosen = i })
-                                    .clip(RoundedCornerShape(if (on) 50 else 28))
-                                    .background(if (on) c.primary else c.surface3)
-                                    .padding(horizontal = 20.dp, vertical = 14.dp)
-                            ) {
-                                InkText(items[i], size = 15, weight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium, color = if (on) c.onPrimary else c.text)
-                            }
+                    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val ov = remember(fmt, pos, size, startTxt, skip) { Stamp.numbers(st, ru) }
+                        Box(Modifier.fillMaxWidth(0.55f).align(Alignment.CenterHorizontally)) { StampPreview(ov, pageIndex = if (skip) 1 else 0, pages = 12) }
+                        InkText(tr("Style", "Вид"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice("7", fmt == 0, height = 38, hpad = 14) { fmt = 0 }
+                            ScChoice(tr("Page 7", "Стр. 7"), fmt == 1, height = 38, hpad = 12) { fmt = 1 }
+                            ScChoice("7 / 12", fmt == 2, height = 38, hpad = 12) { fmt = 2 }
+                        }
+                        Row {
+                            ScChoice(tr("Page 7 of 12", "Стр. 7 из 12"), fmt == 3, height = 38, hpad = 14) { fmt = 3 }
+                        }
+                        InkText(tr("Top", "Сверху"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("Left", "Слева"), pos == 0, height = 38, hpad = 14) { pos = 0 }
+                            ScChoice(tr("Centre", "Центр"), pos == 1, height = 38, hpad = 14) { pos = 1 }
+                            ScChoice(tr("Right", "Справа"), pos == 2, height = 38, hpad = 14) { pos = 2 }
+                        }
+                        InkText(tr("Bottom", "Снизу"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("Left", "Слева"), pos == 3, height = 38, hpad = 14) { pos = 3 }
+                            ScChoice(tr("Centre", "Центр"), pos == 4, height = 38, hpad = 14) { pos = 4 }
+                            ScChoice(tr("Right", "Справа"), pos == 5, height = 38, hpad = 14) { pos = 5 }
+                        }
+                        InkText(tr("Size", "Размер"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChoice(tr("Small", "Малый"), size == 0, height = 38, hpad = 14) { size = 0 }
+                            ScChoice(tr("Medium", "Средний"), size == 1, height = 38, hpad = 14) { size = 1 }
+                            ScChoice(tr("Large", "Большой"), size == 2, height = 38, hpad = 14) { size = 2 }
+                        }
+                        InkText(tr("Start at number", "Начать с номера"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
+                        ToolField(startTxt, { v -> startTxt = v.filter { it.isDigit() }.take(4) }, "1")
+                        Row {
+                            ScChoice(tr("Skip the first page", "Пропустить первую страницу"), skip, height = 38, hpad = 14) { skip = !skip }
                         }
                     }
                 }
@@ -917,39 +983,6 @@ class ToolActivity : ComponentActivity() {
             ) {
                 InkText(d.text, size = 15, color = c.text)
             }
-        }
-    }
-
-    private fun wmOverlay(text: String): (Canvas, Int, Int, Float, Float) -> Unit {
-        val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
-        pnt.color = Color.argb(75, 110, 110, 120)
-        pnt.typeface = Typeface.DEFAULT_BOLD
-        pnt.textAlign = Paint.Align.CENTER
-        return { c, _, _, w, h ->
-            pnt.textSize = 100f
-            val tw = max(1f, pnt.measureText(text))
-            val diag = Math.sqrt((w * w + h * h).toDouble()).toFloat()
-            var size = 100f * (0.62f * diag) / tw
-            size = min(size, min(w, h) * 0.30f)
-            pnt.textSize = size
-            c.save()
-            c.translate(w / 2f, h / 2f)
-            c.rotate(-40f)
-            c.drawText(text, 0f, size * 0.35f, pnt)
-            c.restore()
-        }
-    }
-
-    private fun numOverlay(mode: Int): (Canvas, Int, Int, Float, Float) -> Unit {
-        val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
-        pnt.color = Color.rgb(60, 60, 70)
-        return { c, i, n, w, h ->
-            pnt.textSize = max(10f, min(w, h) * 0.024f)
-            val txt = if (mode % 2 == 1) "" + (i + 1) + " / " + n else "" + (i + 1)
-            val right = mode >= 2
-            pnt.textAlign = if (right) Paint.Align.RIGHT else Paint.Align.CENTER
-            val x = if (right) w - 32f else w / 2f
-            c.drawText(txt, x, h - 26f, pnt)
         }
     }
 
