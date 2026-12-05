@@ -49,6 +49,8 @@ jobs:
           echo "INKWAVE_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "INKWAVE_VERSION_NAME=1.2.0-dev.$((CODE - 100000))" >> "$GITHUB_ENV"
           echo "Version code $CODE"
+      - name: Fetch on device models
+        run: sh scripts/fetch_models.sh
       - name: Quality gates (tests and lint must pass before anything is built or published)
         run: ./gradlew :app:testFullDebugUnitTest :app:lintFullDebug :app:lintFreeDebug --stacktrace
       - name: Build

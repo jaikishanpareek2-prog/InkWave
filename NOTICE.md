@@ -34,3 +34,10 @@ License texts are in the `licenses` folder: `Apache-2.0.txt` and `OFL-1.1.txt`.
 
 ## Ideas
 The animated expressive shapes were inspired by the look of Orion Store. No code from it was copied.
+
+## ID photo models and runtime
+
+| Component | Use | License |
+|---|---|---|
+| `selfie_segmenter.tflite` (Google MediaPipe Selfie Segmentation, downloaded at build time by `scripts/fetch_models.sh`, SHA-256 pinned) | Finds the person in an ID photo, on the phone, offline | Apache License 2.0 (as stated on the model card) |
+| TensorFlow Lite 2.16.1 (`org.tensorflow:tensorflow-lite`) | Runs the model | Apache License 2.0 |

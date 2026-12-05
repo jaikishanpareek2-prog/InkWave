@@ -40,3 +40,7 @@
 -dontwarn com.google.android.gms.**
 -keep class com.google.api.** { *; }
 -dontwarn com.google.api.**
+
+# On device person segmentation (TensorFlow Lite, native code)
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

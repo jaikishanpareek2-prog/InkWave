@@ -29,6 +29,8 @@ jobs:
           # Same commit, same code; the next commit must be higher.
           [ "$(sh scripts/version.sh)" = "$CODE" ] || { echo "::error::Version code is not deterministic"; exit 1; }
           echo "Version code $CODE is valid"
+      - name: Fetch on device models
+        run: sh scripts/fetch_models.sh
       - name: Unit tests
         run: ./gradlew :app:testFullDebugUnitTest --stacktrace
       - name: Assemble debug APK

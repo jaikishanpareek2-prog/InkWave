@@ -250,6 +250,14 @@ class GlyphPainter {
                 c.drawLine(x + 0.50f * s, y + 0.50f * s, x + 0.60f * s, y + 0.60f * s, g)
                 c.drawLine(x + 0.56f * s, y + 0.44f * s, x + 0.72f * s, y + 0.60f * s, g)
             }
+            20 -> {
+                c.drawRoundRect(x + 0.24f * s, y + 0.16f * s, x + 0.76f * s, y + 0.84f * s, rr, rr, g)
+                c.drawCircle(x + 0.50f * s, y + 0.40f * s, s * 0.10f, g)
+                path.reset()
+                path.moveTo(x + 0.32f * s, y + 0.74f * s)
+                path.cubicTo(x + 0.34f * s, y + 0.56f * s, x + 0.66f * s, y + 0.56f * s, x + 0.68f * s, y + 0.74f * s)
+                c.drawPath(path, g)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)

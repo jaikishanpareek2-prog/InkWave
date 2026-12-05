@@ -12,3 +12,6 @@ All notable changes to InkWave. Development builds are published as pre-releases
 - Scanner: tap to focus, grid, page strip, searchable scans, photos to PDF with page size and margin.
 - Accessibility: text size, high contrast, reduced animation, compact lists. English and Russian everywhere.
 - Release channel: development builds are pre-releases (never marked latest); only the newest 10 are kept.
+
+## ID photo (unreleased)
+- New tool ID photo: cuts the person out on the phone, plain backgrounds, passport sizes at 300 dpi, oval guide, single photo or print sheet (10 x 15 cm, A4). No claim of official compliance.

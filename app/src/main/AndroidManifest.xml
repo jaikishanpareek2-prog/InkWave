@@ -18,6 +18,7 @@
     <activity android:name=".ThemeStudioActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode|orientation|screenSize|keyboardHidden"/>
     <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="portrait" android:configChanges="uiMode|orientation|screenSize|keyboardHidden"/>
     <activity android:name=".EraseActivity" android:exported="false" android:screenOrientation="portrait"/>
+    <activity android:name=".IdPhotoActivity" android:exported="false" android:screenOrientation="portrait"/>
     <activity android:name=".PhotosToPdfActivity" android:exported="false" android:screenOrientation="portrait"/>
     <activity android:name=".NotificationSettingsActivity" android:exported="false" android:screenOrientation="portrait"/>
     <activity android:name=".BackupRestoreActivity" android:exported="false" android:screenOrientation="portrait"/>

@@ -102,6 +102,7 @@ dependencies {
     implementation("androidx.graphics:graphics-shapes:1.0.1")
     implementation(mapOf("name" to "tess", "ext" to "aar"))
     implementation(mapOf("name" to "pdfbox", "ext" to "aar"))
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
     implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
     implementation("org.bouncycastle:bcutil-jdk15to18:1.87")

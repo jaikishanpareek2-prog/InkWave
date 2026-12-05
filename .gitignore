@@ -5,3 +5,4 @@ local.properties
 *.bak*
 *.keystore
 *.jks
+app/src/main/assets/models/
