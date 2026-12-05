@@ -126,13 +126,14 @@ val TOOLS = listOf(
     Tool(15, "Delete pages", "Удалить страницы", "Remove pages you do not need", "Убери ненужные страницы", CORAL, ORCHID, true),
     Tool(16, "Edit PDF", "Править PDF", "Change text, add text and photos", "Меняй текст, добавляй текст и фото", AQUA, CORAL, true),
     Tool(17, "Crop pages", "Обрезать страницы", "Cut the edges of pages", "Обрежь края страниц", SKY, SAFFRON, true),
-    Tool(18, "Multi page layout", "Несколько на листе", "Many pages on one sheet", "Много страниц на одном листе", ORCHID, AQUA, true)
+    Tool(18, "Multi page layout", "Несколько на листе", "Many pages on one sheet", "Много страниц на одном листе", ORCHID, AQUA, true),
+    Tool(19, "Smart Erase", "Умное стирание", "Remove things from a photo", "Убери лишнее с фото", CORAL, SAFFRON, true)
 )
 
 val SECTIONS = listOf(
     Triple("Organize", "Упорядочить", listOf(0, 1, 2, 3, 15, 17, 18)),
     Triple("Convert", "Конвертировать", listOf(4, 5, 14)),
-    Triple("Edit", "Редактировать", listOf(16, 6, 7, 8, 12)),
+    Triple("Edit", "Редактировать", listOf(16, 6, 7, 8, 12, 19)),
     Triple("Protect", "Защита", listOf(9, 10, 11)),
     Triple("Print", "Печать", listOf(13))
 )
@@ -524,6 +525,13 @@ class MainActivity : ComponentActivity() {
             officePicker.launch(OfficeKit.MIMES)
             return
         }
+        if (t.id == 19) {
+            val ei = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            ei.addCategory(Intent.CATEGORY_OPENABLE)
+            ei.type = "image/*"
+            startActivityForResult(ei, 5)
+            return
+        }
         if (t.id == 13) {
             val pi = Intent(Intent.ACTION_OPEN_DOCUMENT)
             pi.addCategory(Intent.CATEGORY_OPENABLE)
@@ -592,6 +600,9 @@ class MainActivity : ComponentActivity() {
             if (u != null) {
                 if (pwTool == 6) askLevel(u) else askPassword(u)
             }
+        } else if (req == 5) {
+            val u = data.data
+            if (u != null) EraseActivity.open(this, u)
         } else if (req == 4) {
             val u = data.data
             if (u != null) {
