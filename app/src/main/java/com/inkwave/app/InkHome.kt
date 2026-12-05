@@ -578,7 +578,7 @@ private fun HomeHeader(a: HomeActions) {
             Spacer(Modifier.height(2.dp))
             InkText(greeting(), size = 15, color = c.subtle)
         }
-        LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.secondaryContainer, c.text, a.settings)
+        LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.secondaryContainer, c.text, onClick = a.settings)
         Spacer(Modifier.width(8.dp))
         LabeledAction(IconKind.LIBRARY, tr("My scans", "Мои сканы"), c.primaryContainer, c.onPrimaryContainer, true, a.library)
     }
