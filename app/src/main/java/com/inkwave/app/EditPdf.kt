@@ -460,6 +460,11 @@ class EditPdfActivity : ComponentActivity() {
     private var pagesDlg by mutableStateOf<Int?>(null)
     private var textDlg by mutableStateOf<TextDlgData?>(null)
     private var outFile: File? = null
+    private var rasterAsk by mutableStateOf(0)
+    private var restoreAsk by mutableStateOf(false)
+    private var pendingRestore: EditDraft.Parsed? = null
+    private val draftImgs = HashSet<Int>()
+    private var fallbackUsed = false
 
     private fun d(v: Int): Int = (v * dens).toInt()
 
@@ -544,7 +549,7 @@ class EditPdfActivity : ComponentActivity() {
             }
         }
         val given = intent.data
-        if (given != null) loadPdf(given) else pickPdf()
+        if (given != null) loadPdf(given) else if (EditDraft.keep(cacheDir)) restoreAsk = true else pickPdf()
     }
 
     @Composable
@@ -622,11 +627,36 @@ class EditPdfActivity : ComponentActivity() {
         if (bm != null) BusyDialog(bm, null)
         val su = savedUri
         if (su != null) SavedPdfDialog(this@EditPdfActivity, su) { savedUri = null }
+        if (rasterAsk > 0) {
+            val n = rasterAsk
+            ScDialog(
+                title = tr("Save your changes?", "Сохранить изменения?"),
+                onDismiss = { rasterAsk = 0 },
+                confirm = { ScTextBtn(tr("Continue", "Продолжить"), { rasterAsk = 0; doSave() }) },
+                dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { rasterAsk = 0 }) }
+            ) {
+                InkText(
+                    tr(
+                        n.toString() + " page(s) you changed will be saved as pictures, so their text can no longer be selected or searched. Pages you did not change stay exactly as they were.",
+                        n.toString() + " стр. с вашими правками сохранятся как картинки, поэтому их текст нельзя будет выделять и искать. Страницы без правок останутся как были."
+                    ), size = 15, color = c.text
+                )
+            }
+        }
+        if (restoreAsk) {
+            ScDialog(
+                title = tr("Continue your unfinished edit?", "Продолжить незаконченную правку?"),
+                cancelable = false,
+                onDismiss = { },
+                confirm = { ScTextBtn(tr("Continue", "Продолжить"), { restoreAsk = false; restoreDraft() }) },
+                dismiss = { ScTextBtn(tr("Start new", "Начать заново"), { restoreAsk = false; EditDraft.clear(cacheDir); pickPdf() }) }
+            ) { InkText(tr("InkWave kept your last changes when it was closed.", "InkWave сохранил ваши последние правки, когда приложение закрылось."), size = 15, color = c.text) }
+        }
         if (leaveAsk) {
             ScDialog(
                 title = tr("Leave without saving?", "Выйти без сохранения?"),
                 onDismiss = { leaveAsk = false },
-                confirm = { ScTextBtn(tr("Leave", "Выйти"), { finish() }) },
+                confirm = { ScTextBtn(tr("Leave", "Выйти"), { EditDraft.clear(cacheDir); finish() }) },
                 dismiss = { ScTextBtn(tr("Stay", "Остаться"), { leaveAsk = false }) }
             ) { InkText(tr("Your changes will be lost.", "Изменения будут потеряны."), size = 16, color = c.text) }
         }
@@ -743,7 +773,20 @@ class EditPdfActivity : ComponentActivity() {
                     undoStack.clear()
                     pages = ArrayList()
                     for (i in 0 until sizes.size) pages.add(EPage(i))
-                    hintOn = true
+                    val pr = pendingRestore
+                    pendingRestore = null
+                    if (pr != null && pr.pages.all { it.src in 0 until sizes.size }) {
+                        undoStack.add(snapshot())
+                        pages = ArrayList(pr.pages)
+                        imgSeq = max(imgSeq, pr.imgSeq)
+                        updateUndo()
+                        toast(tr("Your unfinished edit is back", "Ваша правка восстановлена"))
+                    } else {
+                        if (pr != null) imgs.clear()
+                        EditDraft.clear(cacheDir)
+                        draftImgs.clear()
+                    }
+                    hintOn = pr == null
                     refreshList()
                 }
             }
@@ -1175,7 +1218,14 @@ class EditPdfActivity : ComponentActivity() {
             toast(tr("No changes yet", "Изменений пока нет"))
             return
         }
+        val changed = pages.count { it.items.isNotEmpty() }
+        if (changed > 0) rasterAsk = changed else doSave()
+    }
+
+    private fun doSave() {
+        if (pages.isEmpty()) return
         val snap = snapshot()
+        fallbackUsed = false
         showBusy(tr("Making your PDF...", "Создаю PDF..."))
         TempFiles.delete(outFile)
         val out = TempFiles.fresh(cacheDir, "edit_out", ".pdf")
@@ -1265,7 +1315,24 @@ class EditPdfActivity : ComponentActivity() {
             for (pos in snap.indices) {
                 val ei = edIdx[pos]
                 val np = if (ei != null && epd != null) tg.importPage(epd.getPage(ei)) else tg.importPage(sdd.getPage(snap[pos].src))
-                np.setAnnotations(ArrayList<PDAnnotation>())
+                val keep = ArrayList<PDAnnotation>()
+                if (ei == null || epd == null) {
+                    // Pages you did not change keep their web links and markings.
+                    try {
+                        for (a in np.annotations) {
+                            val isUri = a is com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink &&
+                                a.destination == null && a.action is com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
+                            if (PdfKeep.keepSubtype(a.subtype, isUri)) {
+                                a.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.P)
+                                a.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("Popup"))
+                                keep.add(a)
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        keep.clear()
+                    }
+                }
+                np.setAnnotations(keep)
             }
             FileOutputStream(out).use { tg.save(it) }
             ok = true
@@ -1287,6 +1354,7 @@ class EditPdfActivity : ComponentActivity() {
             TempFiles.delete(editedFile)
         }
         if (ok) return true
+        fallbackUsed = true
         val all = PdfDocument()
         try {
             for (pos in snap.indices) rasterPage(r, all, snap[pos], pos)
@@ -1318,9 +1386,80 @@ class EditPdfActivity : ComponentActivity() {
                 } else {
                     InkNotify.event(this, "pdf", tr("PDF saved", "PDF сохранён"), tr("Your PDF file was saved.", "Ваш PDF файл сохранён."))
                     savedUri = u
+                    EditDraft.clear(cacheDir)
+                    draftImgs.clear()
+                    if (fallbackUsed) toast(tr("Note: every page was saved as a picture, because this PDF could not be kept as it was.", "Внимание: все страницы сохранены как картинки, потому что этот PDF не удалось сохранить как был."))
                 }
             }
         }.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isFinishing && undoStack.isNotEmpty() && pages.isNotEmpty() && savedUri == null) saveDraft()
+    }
+
+    // Writes the unfinished edit to the cache so it can come back after Android closes the app.
+    private fun saveDraft() {
+        val text = EditDraft.serialize(pages, imgSeq)
+        val src = srcFile ?: return
+        val need = HashMap<Int, Bitmap>()
+        for (p in pages) for (e in p.items) if (e.kind == 2) {
+            val b = imgs[e.imgId]
+            if (b != null && !draftImgs.contains(e.imgId)) need[e.imgId] = b
+        }
+        val cache = cacheDir
+        Thread {
+            try {
+                val d = EditDraft.dir(cache)
+                d.mkdirs()
+                val sf = File(d, EditDraft.SRC)
+                if (!sf.exists()) src.copyTo(sf, overwrite = true)
+                for ((id, b) in need) {
+                    FileOutputStream(File(d, "img_" + id + ".png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    ui.post { draftImgs.add(id) }
+                }
+                val tmp = File(d, EditDraft.STATE + ".tmp")
+                tmp.writeText(text)
+                if (!tmp.renameTo(File(d, EditDraft.STATE))) tmp.delete()
+            } catch (t: Throwable) {
+            }
+        }.start()
+    }
+
+    private fun restoreDraft() {
+        showBusy(tr("Opening your unfinished edit...", "Открываю незаконченную правку..."))
+        val cache = cacheDir
+        exec.execute {
+            var parsed: EditDraft.Parsed? = null
+            val loaded = HashMap<Int, Bitmap>()
+            try {
+                parsed = EditDraft.parse(File(EditDraft.dir(cache), EditDraft.STATE).readText())
+                if (parsed != null) {
+                    for (id in parsed.imgIds) {
+                        val b = BitmapFactory.decodeFile(File(EditDraft.dir(cache), "img_" + id + ".png").absolutePath)
+                        if (b == null) { parsed = null; break }
+                        loaded[id] = b
+                    }
+                }
+            } catch (t: Throwable) {
+                parsed = null
+            }
+            ui.post {
+                busyMsg = null
+                val pr = parsed
+                if (pr == null) {
+                    EditDraft.clear(cache)
+                    toast(tr("The unfinished edit could not be restored.", "Не удалось восстановить правку."))
+                    pickPdf()
+                } else {
+                    imgs.putAll(loaded)
+                    draftImgs.addAll(loaded.keys)
+                    pendingRestore = pr
+                    loadPdf(Uri.fromFile(File(EditDraft.dir(cache), EditDraft.SRC)))
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
