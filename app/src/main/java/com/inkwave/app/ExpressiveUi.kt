@@ -1,5 +1,7 @@
 package com.inkwave.app
 
+import androidx.compose.foundation.horizontalScroll
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -188,17 +190,24 @@ fun ExFloatingPill(count: Int, actions: List<Pair<String, () -> Unit>>, onClear:
             contentAlignment = Alignment.Center
         ) { InkIcon(IconKind.CLOSE, c.onPrimaryContainer, Modifier.size(22.dp)) }
         InkText(count.toString(), Modifier.padding(horizontal = 10.dp), size = 18, weight = FontWeight.Bold, color = c.onPrimaryContainer, maxLines = 1)
-        for (a in actions) {
-            Box(
-                Modifier
-                    .height(44.dp)
-                    .scTap(onClick = a.second)
-                    .clip(RoundedCornerShape(50))
-                    .background(c.primary)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) { InkText(a.first, size = 14, weight = FontWeight.Bold, color = c.onPrimary, maxLines = 1) }
-            Spacer(Modifier.width(6.dp))
+        Row(
+            Modifier
+                .weight(1f, fill = false)
+                .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (a in actions) {
+                Box(
+                    Modifier
+                        .height(44.dp)
+                        .scTap(onClick = a.second)
+                        .clip(RoundedCornerShape(50))
+                        .background(c.primary)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) { InkText(a.first, size = 14, weight = FontWeight.Bold, color = c.onPrimary, maxLines = 1) }
+                Spacer(Modifier.width(6.dp))
+            }
         }
     }
 }

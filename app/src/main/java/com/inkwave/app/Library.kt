@@ -69,6 +69,11 @@ sealed class LibDlg {
     class Rename(val si: ScanItem) : LibDlg()
     class Delete(val si: ScanItem) : LibDlg()
     object MoveMany : LibDlg()
+    object Sort : LibDlg()
+    object TagFilter : LibDlg()
+    object TagDelete : LibDlg()
+    class TagDelConfirm(val tag: String) : LibDlg()
+    class Tags(val ids: List<String>) : LibDlg()
     object DeleteMany : LibDlg()
     class TrashItem(val t: TrashedScan) : LibDlg()
     class Tools(val si: ScanItem) : LibDlg()
@@ -83,6 +88,7 @@ class LibraryActivity : ComponentActivity() {
     private val favs = HashSet<String>()
     private val folderOf = HashMap<String, String>()
     private val folders = ArrayList<String>()
+    private val tagsOf = LinkedHashMap<String, LinkedHashSet<String>>()
     private var searchOut: File? = null
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
 
@@ -94,6 +100,8 @@ class LibraryActivity : ComponentActivity() {
     private var showTrash by mutableStateOf(false)
     private val trashed = ArrayList<TrashedScan>()
     private var curFolder by mutableStateOf<String?>(null)
+    private var curTag by mutableStateOf<String?>(null)
+    private var sortMode by mutableIntStateOf(0)
     private var dlg by mutableStateOf<LibDlg?>(null)
     private var busyMsg by mutableStateOf<String?>(null)
     private val sel = mutableStateListOf<String>()
@@ -105,6 +113,7 @@ class LibraryActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val act = this
+        try { sortMode = getSharedPreferences("inkwave_lib", MODE_PRIVATE).getInt("sort", 0) } catch (e: Exception) {}
         setContent {
             InkWaveTheme(ThemeStore.load(act)) {
                 InkSystemBars()
@@ -126,16 +135,48 @@ class LibraryActivity : ComponentActivity() {
             if (showFav && !favs.contains(si.id)) continue
             val cf = curFolder
             if (cf != null && folderOf[si.id] != cf) continue
+            val ct = curTag
+            if (ct != null && tagsOf[si.id]?.contains(ct) != true) continue
             out.add(si)
         }
+        val cmp = LibSort.of(sortMode).comparator()
         if (!showFav && curFolder == null) {
-            out.sortWith(compareByDescending<ScanItem> { favs.contains(it.id) }.thenByDescending { it.created })
+            out.sortWith(compareByDescending<ScanItem> { favs.contains(it.id) }.then(cmp))
+        } else {
+            out.sortWith(cmp)
         }
         return out
     }
 
     private fun toggleSel(si: ScanItem) {
         if (sel.contains(si.id)) sel.remove(si.id) else sel.add(si.id)
+    }
+
+    private fun sortLabel(m: Int): String = when (LibSort.of(m)) {
+        LibSort.NEWEST -> tr("Newest first", "Сначала новые")
+        LibSort.OLDEST -> tr("Oldest first", "Сначала старые")
+        LibSort.NAME -> tr("Name A to Z", "Название А–Я")
+        LibSort.NAME_DESC -> tr("Name Z to A", "Название Я–А")
+        LibSort.PAGES -> tr("Most pages", "Больше страниц")
+    }
+
+    private fun shareMany() {
+        try {
+            val items = all.filter { sel.contains(it.id) }
+            if (items.isEmpty()) return
+            val uris = ArrayList<Uri>()
+            for (si in items) uris.add(uriOf(si))
+            val i = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
+            i.type = "application/pdf"
+            val cd = ClipData.newRawUri("", uris[0])
+            for (k in 1 until uris.size) cd.addItem(ClipData.Item(uris[k]))
+            i.clipData = cd
+            if (uris.size == 1) i.putExtra(Intent.EXTRA_STREAM, uris[0]) else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, tr("Share PDF", "Поделиться PDF")))
+        } catch (e: Exception) {
+            toast(tr("Could not share", "Не получилось поделиться"))
+        }
     }
 
     private fun favMany() {
@@ -160,7 +201,7 @@ class LibraryActivity : ComponentActivity() {
                 value = withContext(Dispatchers.IO) { ScanSearch.search(ScanImg.scansDir(ctx), qq).associate { it.id to it.snippet } }
             }
         }
-        val shown = remember(rv, queryRaw, showFav, curFolder, textHits) { computeShown(textHits) }
+        val shown = remember(rv, queryRaw, showFav, curFolder, curTag, sortMode, textHits) { computeShown(textHits) }
         BackHandler(enabled = sel.isNotEmpty()) { sel.clear() }
         Box(
             Modifier
@@ -185,11 +226,15 @@ class LibraryActivity : ComponentActivity() {
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    item(key = "chip_sort") {
+                        ExToggle(tr("Sort: ", "Сортировка: ") + sortLabel(sortMode), selected = false) { dlg = LibDlg.Sort }
+                    }
                     item(key = "chip_all") {
-                        ExToggle(tr("All", "Все"), selected = !showFav && !showTrash && curFolder == null) {
+                        ExToggle(tr("All", "Все"), selected = !showFav && !showTrash && curFolder == null && curTag == null) {
                             showFav = false
                             showTrash = false
                             curFolder = null
+                            curTag = null
                         }
                     }
                     item(key = "chip_fav") {
@@ -213,6 +258,13 @@ class LibraryActivity : ComponentActivity() {
                     }
                     item(key = "chip_new") {
                         ExToggle(tr("Folder", "Папка"), selected = false, leading = IconKind.PLUS) { dlg = LibDlg.FolderName(null, null) }
+                    }
+                    item(key = "chip_tags") {
+                        val ct = curTag
+                        ExToggle(if (ct != null) "#" + ct else tr("Tags", "Теги"), selected = ct != null && !showTrash) {
+                            if (showTrash) { showTrash = false }
+                            dlg = LibDlg.TagFilter
+                        }
                     }
                     item(key = "chip_trash") {
                         ExToggle(tr("Trash", "Корзина") + (if (trashed.isNotEmpty()) " " + trashed.size else ""), selected = showTrash) {
@@ -260,15 +312,18 @@ class LibraryActivity : ComponentActivity() {
             if (sel.isNotEmpty()) {
                 ExFloatingPill(
                     sel.size,
-                    listOf(
+                    listOfNotNull(
+                        if (sel.size < shown.size) (tr("Select all", "Выбрать все") to { sel.clear(); sel.addAll(shown.map { it.id }) }) else null,
                         tr("Favorite", "Избранное") to { favMany() },
                         tr("Folder", "Папка") to { dlg = LibDlg.MoveMany },
+                        tr("Tags", "Теги") to { dlg = LibDlg.Tags(sel.toList()) },
+                        tr("Share", "Поделиться") to { shareMany() },
                         tr("Trash", "Корзина") to { dlg = LibDlg.DeleteMany }
                     ),
                     { sel.clear() },
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp)
+                        .padding(start = 10.dp, end = 10.dp, bottom = 18.dp)
                 )
             }
         }
@@ -281,7 +336,9 @@ class LibraryActivity : ComponentActivity() {
             value = withContext(Dispatchers.IO) { thumb(si) }
         }
         val isSel = sel.contains(si.id)
-        val meta = dateFmt.format(Date(si.created)) + "  ·  " + si.pages + tr(" pages", " стр.") + (if (folder != null) "  ·  " + folder else "")
+        val tg = tagsOf[si.id]
+        val meta = dateFmt.format(Date(si.created)) + "  ·  " + si.pages + tr(" pages", " стр.") + (if (folder != null) "  ·  " + folder else "") +
+            (if (tg != null && tg.isNotEmpty()) "\n" + tg.joinToString(" ") { "#" + it } else "")
         Row(
             Modifier
                 .fillMaxWidth()
@@ -343,6 +400,131 @@ class LibraryActivity : ComponentActivity() {
                         .scTap { dlg = LibDlg.Actions(si) },
                     contentAlignment = Alignment.Center
                 ) { InkIcon(IconKind.MORE, Ink.colors.text, Modifier.size(22.dp)) }
+            }
+        }
+    }
+
+    @Composable
+    private fun SortDlg() {
+        ScDialog(
+            title = tr("Sort scans", "Сортировка сканов"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column {
+                for (m in LibSort.values()) {
+                    ScChoice(sortLabel(m.code), sortMode == m.code) {
+                        sortMode = m.code
+                        try { getSharedPreferences("inkwave_lib", MODE_PRIVATE).edit().putInt("sort", m.code).apply() } catch (e: Exception) {}
+                        dlg = null
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun TagFilterDlg() {
+        val list = LibTags.counts(tagsOf)
+        ScDialog(
+            title = tr("Tags", "Теги"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (list.isEmpty()) {
+                    InkText(
+                        tr("No tags yet. Open a scan menu and choose Tags, or select scans and tap Tags.",
+                            "Тегов пока нет. Открой меню скана и выбери «Теги» или выдели сканы и нажми «Теги»."),
+                        size = 15, color = Ink.colors.subtle
+                    )
+                } else {
+                    ScRow(tr("Show all", "Показать все")) { curTag = null; dlg = null }
+                    for ((t, n) in list) {
+                        ScRow("#" + t + "  ·  " + n) {
+                            curTag = t
+                            showFav = false
+                            showTrash = false
+                            dlg = null
+                        }
+                    }
+                    ScRow(tr("Delete a tag...", "Удалить тег..."), danger = true) { dlg = LibDlg.TagDelete }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun TagDeleteDlg() {
+        val list = LibTags.counts(tagsOf)
+        ScDialog(
+            title = tr("Delete a tag", "Удалить тег"),
+            onDismiss = { dlg = null },
+            dismiss = { ScTextBtn(tr("Back", "Назад"), { dlg = LibDlg.TagFilter }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for ((t, n) in list) ScRow("#" + t + "  ·  " + n, danger = true) { dlg = LibDlg.TagDelConfirm(t) }
+            }
+        }
+    }
+
+    @Composable
+    private fun TagDelConfirmDlg(tag: String) {
+        ScDialog(
+            onDismiss = { dlg = null },
+            confirm = {
+                ScTextBtn(tr("Delete", "Удалить"), {
+                    LibTags.removeEverywhere(tagsOf, tag)
+                    if (curTag == tag) curTag = null
+                    saveLib()
+                    dlg = null
+                    rev++
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
+        ) {
+            InkText(
+                tr("Remove #" + tag + " from all scans? The scans stay.", "Убрать #" + tag + " со всех сканов? Сами сканы останутся."),
+                size = 15, color = Ink.colors.text
+            )
+        }
+    }
+
+    @Composable
+    private fun TagsDlg(ids: List<String>) {
+        var tick by remember { mutableIntStateOf(0) }
+        var text by remember { mutableStateOf("") }
+        val t0 = tick
+        val list = LibTags.counts(tagsOf)
+        fun addTyped() {
+            val t = LibTags.clean(text)
+            if (t.isNotEmpty()) {
+                LibTags.set(tagsOf, ids, t, true)
+                saveLib()
+                rev++
+                tick++
+            }
+            text = ""
+        }
+        ScDialog(
+            title = if (ids.size == 1) tr("Tags", "Теги") else tr("Tags for " + ids.size + " scans", "Теги для сканов: " + ids.size),
+            onDismiss = { dlg = null },
+            confirm = { ScTextBtn(tr("Add", "Добавить"), { addTyped() }) },
+            dismiss = { ScTextBtn(tr("Done", "Готово"), { dlg = null }) }
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ScField(text, { text = it }, tr("New tag", "Новый тег"), Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                if (t0 >= 0) {
+                    for ((t, _) in list) {
+                        ScSwitchRow("#" + t, LibTags.allHave(tagsOf, ids, t)) { on ->
+                            LibTags.set(tagsOf, ids, t, on)
+                            saveLib()
+                            rev++
+                            tick++
+                        }
+                    }
+                }
             }
         }
     }
@@ -414,6 +596,11 @@ class LibraryActivity : ComponentActivity() {
             is LibDlg.Rename -> RenameDlg(d.si)
             is LibDlg.Delete -> DeleteDlg(d.si)
             is LibDlg.MoveMany -> MoveManyDlg()
+            is LibDlg.Sort -> SortDlg()
+            is LibDlg.TagFilter -> TagFilterDlg()
+            is LibDlg.TagDelete -> TagDeleteDlg()
+            is LibDlg.TagDelConfirm -> TagDelConfirmDlg(d.tag)
+            is LibDlg.Tags -> TagsDlg(d.ids)
             is LibDlg.DeleteMany -> DeleteManyDlg()
             is LibDlg.TrashItem -> TrashItemDlg(d.t)
             is LibDlg.Tools -> DocToolsDialog(
@@ -452,6 +639,7 @@ class LibraryActivity : ComponentActivity() {
             tr("Organise", "Порядок") to listOf(
                 favLabel to { toggleFav(si) },
                 tr("Move to folder...", "В папку...") to { dlg = LibDlg.Move(si) },
+                tr("Tags...", "Теги...") to { dlg = LibDlg.Tags(listOf(si.id)) },
                 tr("Rename", "Переименовать") to { dlg = LibDlg.Rename(si) },
                 delLabel to { dlg = LibDlg.Delete(si) }
             )
@@ -927,11 +1115,13 @@ class LibraryActivity : ComponentActivity() {
     private fun loadLib() {
         val st = LibraryStore.read(libFile())
         favs.clear()
+        tagsOf.clear()
         folderOf.clear()
         folders.clear()
         folders.addAll(st.folders)
         favs.addAll(st.favs)
         folderOf.putAll(st.folderOf)
+        for ((k, v) in st.tags) tagsOf[k] = LinkedHashSet(v)
     }
 
     private fun saveLib() {
@@ -939,8 +1129,9 @@ class LibraryActivity : ComponentActivity() {
         st.folders.addAll(folders)
         st.favs.addAll(favs)
         st.folderOf.putAll(folderOf)
+        for ((k, v) in tagsOf) st.tags[k] = LinkedHashSet(v)
         if (!LibraryStore.write(libFile(), st)) {
-            toast(tr("Could not save your folders and favourites", "Не удалось сохранить папки и избранное"))
+            toast(tr("Could not save your folders, tags and favourites", "Не удалось сохранить папки, теги и избранное"))
         }
     }
 

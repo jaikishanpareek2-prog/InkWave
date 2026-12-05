@@ -5,11 +5,12 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** Folders, favourites and which scan sits in which folder. */
+/** Folders, favourites, which scan sits in which folder, and the tags on each scan. */
 class LibState {
     val folders = ArrayList<String>()
     val favs = LinkedHashSet<String>()
     val folderOf = LinkedHashMap<String, String>()
+    val tags = LinkedHashMap<String, LinkedHashSet<String>>()
 }
 
 /**
@@ -29,6 +30,9 @@ object LibraryStore {
                 s.favs.add(a[1])
             } else if (a.size >= 3 && a[0] == "S") {
                 s.folderOf[a[1]] = a[2]
+            } else if (a.size >= 3 && a[0] == "T") {
+                val t = LibTags.clean(a[2])
+                if (t.isNotEmpty()) s.tags.getOrPut(a[1]) { LinkedHashSet() }.add(t)
             }
         }
         return s
@@ -42,6 +46,7 @@ object LibraryStore {
         for (fo in s.folders) sb.append("F\t").append(clean(fo)).append("\n")
         for (id in s.favs) sb.append("V\t").append(clean(id)).append("\n")
         for ((id, fo) in s.folderOf) sb.append("S\t").append(clean(id)).append("\t").append(clean(fo)).append("\n")
+        for ((id, set) in s.tags) for (t in set) sb.append("T\t").append(clean(id)).append("\t").append(clean(t)).append("\n")
         return sb.toString()
     }
 
