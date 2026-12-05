@@ -50,9 +50,9 @@ jobs:
           echo "INKWAVE_VERSION_NAME=1.2.0-dev.$((CODE - 100000))" >> "$GITHUB_ENV"
           echo "Version code $CODE"
       - name: Quality gates (tests and lint must pass before anything is built or published)
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace
+        run: ./gradlew :app:testFullDebugUnitTest :app:lintFullDebug :app:lintFreeDebug --stacktrace
       - name: Build
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: ./gradlew :app:assembleFullRelease :app:assembleFreeRelease --stacktrace
       - name: Verify APK signature
         id: sig
         run: |

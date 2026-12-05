@@ -30,11 +30,11 @@ jobs:
           [ "$(sh scripts/version.sh)" = "$CODE" ] || { echo "::error::Version code is not deterministic"; exit 1; }
           echo "Version code $CODE is valid"
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testFullDebugUnitTest --stacktrace
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleFullDebug :app:assembleFreeDebug --stacktrace
       - name: Android Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+        run: ./gradlew :app:lintFullDebug :app:lintFreeDebug --stacktrace
       - name: Make the short report
         if: always()
         run: python3 .github/scripts/lint_summary.py
