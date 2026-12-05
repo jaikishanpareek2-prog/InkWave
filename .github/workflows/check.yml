@@ -50,5 +50,6 @@ jobs:
           name: inkwave-problems
           path: |
             lint-summary.txt
-            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-fullDebug.html
+            app/build/reports/lint-results-freeDebug.html
           if-no-files-found: warn

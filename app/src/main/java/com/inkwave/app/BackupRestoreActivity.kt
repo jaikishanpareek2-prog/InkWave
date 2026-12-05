@@ -127,7 +127,8 @@ class BackupRestoreActivity : ComponentActivity() {
                             InkRow(
                                 RowPos.FIRST,
                                 tr("Your backup stays under your control", "Ваши резервные копии под вашим контролем"),
-                                tr("Backups go where you choose. You can lock a backup with a password. Optional Drive backups use InkWave's private app folder and need your permission.", "Копии сохраняются туда, куда вы выберете. Копию можно защитить паролем. Копии на Диске используют закрытую папку InkWave и требуют вашего разрешения."),
+                                if (CloudBackup.available) tr("Backups go where you choose. You can lock a backup with a password. Optional Drive backups use InkWave's private app folder and need your permission.", "Копии сохраняются туда, куда вы выберете. Копию можно защитить паролем. Копии на Диске используют закрытую папку InkWave и требуют вашего разрешения.")
+                                else tr("Backups go where you choose. You can lock a backup with a password. This version of InkWave has no internet access at all.", "Копии сохраняются туда, куда вы выберете. Копию можно защитить паролем. У этой версии InkWave вообще нет доступа в интернет."),
                                 icon = { InkIcon(IconKind.LOCK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }
                             )
                         }
@@ -143,21 +144,23 @@ class BackupRestoreActivity : ComponentActivity() {
                                 chevron = true, action = true
                             )
                             InkRow(
-                                RowPos.MIDDLE,
+                                if (CloudBackup.available) RowPos.MIDDLE else RowPos.LAST,
                                 tr("Restore backup", "Восстановить резервную копию"),
                                 tr("Choose a backup file. You decide what happens to documents you already have: keep yours, replace them, or keep both.", "Выберите файл копии. Вы решаете, что делать с уже имеющимися документами: оставить, заменить или сохранить оба."),
                                 modifier = Modifier.inkClick { if (busy == null) { restoreFrom = null; restoreDlg = true } },
                                 icon = { InkIcon(IconKind.DROP, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
                                 chevron = true, action = true
                             )
+                            if (CloudBackup.available) {
                             InkRow(
                                 RowPos.LAST,
                                 tr("Google Drive", "Google Диск"),
                                 tr("Upload or restore your latest cloud backup. Cloud copies are stored in InkWave's private Drive app folder, hidden from the normal Drive file list. You can also set up automatic backups.", "Загрузите копию в облако или восстановите последнюю. Облачные копии хранятся в закрытой папке InkWave на Диске, скрытой в обычном списке файлов. Также можно включить автоматическое копирование."),
-                                modifier = Modifier.inkClick { if (busy == null) startActivity(android.content.Intent(this@BackupRestoreActivity, DriveBackupActivity::class.java)) },
+                                modifier = Modifier.inkClick { if (busy == null) CloudBackup.open(this@BackupRestoreActivity) },
                                 icon = { InkIcon(IconKind.SPARK, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) },
                                 chevron = true, action = true
                             )
+                            }
                         }
                     }
                     Entrance(2) {

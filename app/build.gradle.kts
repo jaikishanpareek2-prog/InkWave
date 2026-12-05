@@ -24,6 +24,13 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    // "full" has the optional Google Drive backup. "free" has no Google parts and no internet permission (for open source stores).
+    flavorDimensions += "dist"
+    productFlavors {
+        create("full") { dimension = "dist" }
+        create("free") { dimension = "dist" }
+    }
+
     signingConfigs {
         create("rel") {
             val p = System.getenv("KS_PATH")
@@ -106,7 +113,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("com.google.android.gms:play-services-auth:22.0.0")
+    "fullImplementation"("com.google.android.gms:play-services-auth:22.0.0")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     testImplementation("junit:junit:4.13.2")
 }

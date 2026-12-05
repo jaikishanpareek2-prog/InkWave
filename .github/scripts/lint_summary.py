@@ -2,7 +2,7 @@ import os, re, sys
 import xml.etree.ElementTree as ET
 from collections import OrderedDict
 
-SRC = "app/build/reports/lint-results-debug.xml"
+SRC = "app/build/reports/lint-results-fullDebug.xml"
 OUT = "lint-summary.txt"
 QUIET = {"GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi", "UnusedResources", "IconLauncherShape", "MonochromeLauncherIcon", "ObsoleteLintCustomCheck"}
 RANK = {"Fatal": 0, "Error": 1, "Warning": 2, "Informational": 3}

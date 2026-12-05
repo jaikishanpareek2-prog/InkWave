@@ -57,12 +57,16 @@ jobs:
         id: sig
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk out/inkwave.apk
+          cp app/build/outputs/apk/full/release/*.apk out/inkwave.apk
+          cp app/build/outputs/apk/free/release/*.apk out/inkwave-free.apk
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$AS" verify --print-certs out/inkwave.apk | tee sig.txt
           SHA=$(grep -m1 "certificate SHA-256 digest" sig.txt | awk '{print $NF}')
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           sh scripts/verify_apk.sh out/inkwave.apk "$INKWAVE_VERSION_CODE" com.inkwave.app
+          sh scripts/verify_apk.sh out/inkwave-free.apk "$INKWAVE_VERSION_CODE" com.inkwave.app --no-network
+          FSHA=$("$AS" verify --print-certs out/inkwave-free.apk | grep -m1 "certificate SHA-256 digest" | awk '{print $NF}')
+          [ "$FSHA" = "$SHA" ] || { echo "::error::The two APKs are signed with different keys."; exit 1; }
           if [ -n "$KS_PATH" ]; then
             [ "$SHA" = "272c33b69f68e07ae3e1899570accbc2d5398c51b29ef2fa76d6630e79e711e1" ] || { echo "::error::APK is not signed with the expected release certificate."; exit 1; }
             echo "key=release key" >> "$GITHUB_OUTPUT"
@@ -76,5 +80,9 @@ jobs:
         run: |
           TAG="b${{ github.run_number }}-${{ github.run_id }}"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG already exists"; exit 1; fi
-          NOTES="Development build from main. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Signed with: ${{ steps.sig.outputs.key }}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}."
-          gh release create "$TAG" out/inkwave.apk --title "InkWave build ${{ github.run_number }}" --notes "$NOTES" --target "$GITHUB_SHA" --latest
+          NOTES="Development build from main (not an official release). inkwave.apk is the full version with optional Google Drive backup. inkwave-free.apk has no Google parts and no internet permission. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Signed with: ${{ steps.sig.outputs.key }}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}."
+          gh release create "$TAG" out/inkwave.apk out/inkwave-free.apk --title "InkWave dev build ${{ github.run_number }}" --notes "$NOTES" --target "$GITHUB_SHA" --prerelease --latest=false
+          # Keep only the newest 10 development builds. Official releases (v tags) are never touched.
+          gh release list --limit 200 --json tagName,isPrerelease,createdAt --jq '[.[] | select(.isPrerelease and (.tagName | test("^b[0-9]+-")))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' | while read -r OLD; do
+            [ -n "$OLD" ] && gh release delete "$OLD" --yes --cleanup-tag || true
+          done

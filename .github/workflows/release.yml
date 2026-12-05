@@ -66,17 +66,21 @@ jobs:
         id: sig
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk out/inkwave.apk
+          cp app/build/outputs/apk/full/release/*.apk out/inkwave.apk
+          cp app/build/outputs/apk/free/release/*.apk out/inkwave-free.apk
           sh scripts/verify_apk.sh out/inkwave.apk "$INKWAVE_VERSION_CODE" com.inkwave.app
+          sh scripts/verify_apk.sh out/inkwave-free.apk "$INKWAVE_VERSION_CODE" com.inkwave.app --no-network
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$AS" verify --print-certs out/inkwave.apk | tee sig.txt
           SHA=$(grep -m1 'certificate SHA-256 digest' sig.txt | awk '{print $NF}')
           [ "$SHA" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::APK is not signed with the expected release certificate."; exit 1; }
+          FSHA=$("$AS" verify --print-certs out/inkwave-free.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          [ "$FSHA" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::The free APK is not signed with the expected release certificate."; exit 1; }
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          (cd out && sha256sum inkwave.apk > inkwave.apk.sha256)
+          (cd out && sha256sum inkwave.apk inkwave-free.apk > SHA256SUMS.txt)
       - name: Publish official release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "::error::Release already exists"; exit 1; fi
-          gh release create "$GITHUB_REF_NAME" out/inkwave.apk out/inkwave.apk.sha256 --verify-tag --title "InkWave ${GITHUB_REF_NAME}" --notes "Official release from main. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}." --latest
+          gh release create "$GITHUB_REF_NAME" out/inkwave.apk out/inkwave-free.apk out/SHA256SUMS.txt --verify-tag --title "InkWave ${GITHUB_REF_NAME}" --notes "Official release from main. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Certificate SHA-256: ${{ steps.sig.outputs.sha }}." --latest
