@@ -135,6 +135,7 @@ object BackupCrypto {
                 if (last) break
                 index++
             }
+            output.flush()
         } catch (e: EOFException) {
             throw WrongPassword()
         } catch (e: AEADBadTagException) {

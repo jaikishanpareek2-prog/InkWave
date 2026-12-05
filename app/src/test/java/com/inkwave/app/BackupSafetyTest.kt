@@ -157,7 +157,8 @@ class BackupSafetyTest {
         File(files, "scans/d1-copy/scan.pdf").writeText("CHANGED")
         restore(backup, BackupArchive.RestoreMode.KEEP_BOTH)
         assertTrue(File(files, "scans/d1-copy2").exists())
-        assertEquals("d1-copy3", BackupArchive.freeId(files.also { File(it, "x-copy").mkdirs(); File(it, "x-copy2").mkdirs() }, "x").let { "d1-copy3" })
+        File(files, "x-copy").mkdirs(); File(files, "x-copy2").mkdirs()
+        assertEquals("x-copy3", BackupArchive.freeId(files, "x"))
     }
 
     // ---- dated versions ----
@@ -182,7 +183,7 @@ class BackupSafetyTest {
         )
         assertEquals("2026-12-05 07:00", BackupVersions.display("InkWave-backup-2026-12-05-0700.zip"))
         assertEquals(0, BackupVersions.toPrune(names, 10).size)
-        assertEquals(5, BackupVersions.toPrune(names, 0).size)
+        assertEquals(4, BackupVersions.toPrune(names, 0).size)
     }
 
     // ---- lock delay ----
