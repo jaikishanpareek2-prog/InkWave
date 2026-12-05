@@ -112,6 +112,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.biometric:biometric:1.1.0")
+    // Newer than the one biometric brings; the Drive library used to raise it, the free version has no Drive library.
+    implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.core:core-ktx:1.13.1")
     "fullImplementation"("com.google.android.gms:play-services-auth:22.0.0")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
