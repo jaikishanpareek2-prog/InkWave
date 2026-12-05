@@ -498,19 +498,24 @@ class CameraActivity : ComponentActivity() {
     private fun showProblem() {
         if (problemShown || isFinishing) return
         problemShown = true
-        val pb = InkDlg.builder(this)
-            .setMessage(tr("The camera is not ready. You can use your phone camera app or import photos.", "Камера не готова. Можно использовать камеру телефона или выбрать фото."))
-            .setPositiveButton(tr("Phone camera", "Камера телефона")) { _, _ ->
-                problemShown = false
-                phoneCamera()
+        ComposeOverlay.show(this) { close ->
+            ScDialog(
+                onDismiss = {},
+                cancelable = false,
+                confirm = {
+                    Row {
+                        ScTextBtn(tr("Photos", "Фото"), { close(); problemShown = false; importPhotos() })
+                        ScTextBtn(tr("Phone camera", "Камера телефона"), { close(); problemShown = false; phoneCamera() })
+                    }
+                },
+                dismiss = { ScTextBtn(tr("Close", "Закрыть"), { close(); finish() }) }
+            ) {
+                InkText(
+                    tr("The camera is not ready. You can use your phone camera app or import photos.", "Камера не готова. Можно использовать камеру телефона или выбрать фото."),
+                    size = 16, color = Ink.colors.text
+                )
             }
-            .setNeutralButton(tr("Photos", "Фото")) { _, _ ->
-                problemShown = false
-                importPhotos()
-            }
-            .setNegativeButton(tr("Close", "Закрыть")) { _, _ -> finish() }
-            .setCancelable(false)
-        InkDlg.show(pb, this)
+        }
     }
 
     private fun openCamera() {
