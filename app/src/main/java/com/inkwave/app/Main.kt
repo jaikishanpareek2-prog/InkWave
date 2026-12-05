@@ -883,34 +883,6 @@ class MainActivity : ComponentActivity() {
         busyMsg = msg
     }
 
-    private fun makePdf(uris: List<Uri>) {
-        showBusy(tr("Making your PDF...", "Создаю PDF..."))
-        TempFiles.delete(tmpPdf)
-        val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
-        tmpPdf = out
-        val j = startJob()
-        Thread {
-            val ok = buildPdf(uris, out)
-            runOnUiThread {
-                if (j.cancelled) {
-                    TempFiles.delete(out)
-                    return@runOnUiThread
-                }
-                busyMsg = null
-                if (!ok) {
-                    Toast.makeText(this, tr("Could not make the PDF", "Не получилось создать PDF"), Toast.LENGTH_LONG).show()
-                } else {
-                    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                    val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    i.addCategory(Intent.CATEGORY_OPENABLE)
-                    i.type = "application/pdf"
-                    i.putExtra(Intent.EXTRA_TITLE, "InkWave_" + stamp + ".pdf")
-                    startActivityForResult(i, 2)
-                }
-            }
-        }.start()
-    }
-
     private fun decode(u: Uri, maxSide: Int): Bitmap? {
         val opt = BitmapFactory.Options()
         opt.inJustDecodeBounds = true

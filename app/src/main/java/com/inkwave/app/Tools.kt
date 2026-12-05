@@ -257,30 +257,6 @@ class ToolActivity : ComponentActivity() {
         if (given != null) addDocs(listOf(given)) else pick()
     }
 
-    private fun inkBuilder(): AlertDialog.Builder {
-        val c = palette.surface2
-        val lum = Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)
-        val th = if (lum > 1275) android.R.style.Theme_Material_Light_Dialog_Alert else android.R.style.Theme_Material_Dialog_Alert
-        return AlertDialog.Builder(this, th)
-    }
-
-    private fun AlertDialog.Builder.inkShow(): AlertDialog {
-        val dlg = create()
-        dlg.show()
-        try {
-            val bg = GradientDrawable()
-            bg.setColor(palette.surface2)
-            bg.cornerRadius = d(32).toFloat()
-            dlg.window?.setBackgroundDrawable(bg)
-            dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(palette.primary)
-            dlg.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(palette.primary)
-            dlg.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)?.setTextColor(palette.primary)
-        } catch (e: Throwable) {
-        }
-        return dlg
-    }
-
-
     // ---------- screen (InkWave style, same logic as before) ----------
 
     @Composable
