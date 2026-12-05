@@ -8,8 +8,8 @@ InkWave is a private PDF toolkit and document scanner for Android, written in Ko
 - Scan pages with the camera, crop with draggable corners, choose a filter (including a smart filter), and get a warning when a page looks blurry
 - Read text on a page offline (Tesseract) and save searchable PDFs
 - Sign and mark up pages
-- A library with folders, favorites, sharing and printing
-- Backup and restore, and an optional Google Drive backup
+- A library with folders, tags, favorites, sorting, multi select, sharing and printing
+- Backup and restore with an optional password, dated backups in a folder you choose, and (full version only) an optional Google Drive backup
 - App lock with biometrics, themes, English and Russian
 
 ## Android compatibility
@@ -18,11 +18,11 @@ Android 8.0 (API 26) and newer. Built for arm64-v8a and armeabi-v7a. targetSdk 3
 ## Permissions
 - Camera: scanning.
 - Notifications (Android 13 and newer): optional job notifications, with per category switches in the app.
-- Internet: only used by the optional Google Drive backup. Scanning, OCR and PDF tools work offline.
+- Internet: only the full version has this permission, and only for the optional Google Drive backup. The free version has no internet permission and no Google parts at all. Scanning, OCR and PDF tools work offline.
 InkWave has no analytics or tracking. `android:allowBackup` is off; InkWave has its own backup (below).
 
 ## Backup and restore
-A backup is a ZIP file with a manifest and SHA-256 checks. It contains your scanned documents, the library list (folders, favorites) and your saved signatures. It does not contain theme or app settings, notification settings, the App Lock PIN, or OCR language data. Restore checks the archive, stages it first, adds new documents and keeps existing ones. The optional Google Drive backup stores the same ZIP in InkWave's private Drive app folder.
+A backup is a ZIP file with a manifest and SHA-256 checks. It contains your scanned documents, the library list (folders, tags, favorites) and your saved signatures. You can lock it with a password (AES 256, key from the password with PBKDF2). On restore you choose what happens to documents you already have: keep yours, replace them, or keep both. It does not contain theme or app settings, notification settings, the App Lock PIN, or OCR language data. Restore checks the archive, stages it first, adds new documents and keeps existing ones. The optional Google Drive backup stores the same ZIP in InkWave's private Drive app folder.
 
 ## OCR
 Offline Tesseract OCR with English and Russian language data bundled in the app.
@@ -31,9 +31,11 @@ Offline Tesseract OCR with English and Russian language data bundled in the app.
 Requirements: JDK 17 and the Android SDK (compileSdk 37.1). The Gradle wrapper (Gradle 9.6.0) is included. Android Gradle Plugin 9.5.0, Kotlin Compose plugin 2.2.21, Compose BOM 2026.11.01 (Material 3 1.5.0).
 
 ```
-./gradlew :app:assembleDebug      # debug APK, debug signing key
-./gradlew :app:testDebugUnitTest  # unit tests
-./gradlew :app:lintDebug          # Android lint
+./gradlew :app:assembleFullDebug :app:assembleFreeDebug   # debug APKs, debug signing key
+./gradlew :app:testFullDebugUnitTest                       # unit tests
+./gradlew :app:lintFullDebug :app:lintFreeDebug            # Android lint
+
+# Two versions: "full" (optional Google Drive backup) and "free" (no Google parts, no internet permission).
 ```
 
 ## CI and releases
@@ -79,7 +81,7 @@ Android 8.0 (API 26) и новее. arm64-v8a и armeabi-v7a. targetSdk 33, comp
 ZIP-файл с манифестом и проверкой SHA-256. В нём ваши документы, список библиотеки (папки, избранное) и сохранённые подписи. В нём нет тем и настроек, настроек уведомлений, PIN блокировки и языковых данных OCR. Восстановление проверяет архив, сначала раскладывает его во временную папку, добавляет новые документы и сохраняет существующие. Копия в Google Диск хранит тот же ZIP в закрытой папке приложения.
 
 ### Сборка
-Нужны JDK 17 и Android SDK. Gradle wrapper (Gradle 9.6.0) в репозитории. Команды: `./gradlew :app:assembleDebug`, `./gradlew :app:testDebugUnitTest`, `./gradlew :app:lintDebug`. Официальные релизы только по тегу `v1.2.0` на коммите из `main`, подписываются только ключом релиза.
+Нужны JDK 17 и Android SDK. Gradle wrapper (Gradle 9.6.0) в репозитории. Команды: `./gradlew :app:assembleFullDebug :app:assembleFreeDebug`, `./gradlew :app:testFullDebugUnitTest`, `./gradlew :app:lintFullDebug :app:lintFreeDebug`. Официальные релизы только по тегу `v1.2.0` на коммите из `main`, подписываются только ключом релиза.
 
 ### Лицензия
 InkWave это свободное программное обеспечение по лицензии **GNU General Public License, версия 3** (см. `LICENSE`). Благодарности и лицензии библиотек и шрифтов находятся в `NOTICE.md`, там же дополнительное разрешение для Google Play services и ML Kit.

@@ -13,7 +13,7 @@ The copyright holder of InkWave's own code gives you additional permission to co
 | AndroidX graphics-shapes 1.0.1 | Expressive shapes | Apache License 2.0 |
 | AndroidX activity-compose 1.9.0, core-ktx 1.13.1, biometric 1.1.0, work-runtime-ktx 2.9.0 | Platform support | Apache License 2.0 |
 | Bouncy Castle bcprov, bcpkix, bcutil (jdk15to18) 1.87, from Maven Central | Cryptography for protected PDFs | Bouncy Castle License (MIT style) |
-| Google Play services Auth 22.0.0 | Google Drive sign in (optional Drive backup only) | Google terms (proprietary), see the additional permission above |
+| Google Play services Auth 22.0.0 | Google Drive sign in (optional Drive backup, full version only; the free version does not contain it) | Google terms (proprietary), see the additional permission above |
 
 ## Bundled binaries (`app/libs`, `app/src/main/assets`)
 | File | What it is | License |

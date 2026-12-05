@@ -6,6 +6,16 @@ Read this whole file before touching anything. Part 1 to 4 tell you who the user
 
 ---
 
+## 0000. Update 2026-12-05 (batches 7 to 15, read first)
+
+All pushed with CI green (Build InkWave and Check InkWave). Nothing was tested on a device by Claude. The user installs the APK and checks the "please check" lists.
+- Batch 7 to 10: photos to PDF (PhotoPdf.kt), viewer search, contents, pages overview, password PDFs, resume (PdfViewer.kt, PdfViewerExtras.kt), Edit PDF drafts (EditDraft.kt), signature cleanup, saved PDF dialog (ResultUi.kt).
+- Batch 11: StampKit.kt (watermark and page number options, live preview), ProtectOpts.kt (print, copy, edit limits with a random owner password).
+- Batch 12: LibraryOrder.kt (LibSort, LibTags), tags stored as "T<TAB>id<TAB>tag" lines in library.txt (older versions ignore them), select all, share many, scrolling bulk bar.
+- Batch 13: BackupCrypto.kt (chunked AES 256 GCM, PBKDF2; file starts with INKWAVEENC1), BackupArchive RestoreMode (KEEP_MINE, REPLACE, KEEP_BOTH with id remap "-copy"), BackupVersions.kt and LocalFolderBackup.kt (SAF folder, dated names, prune, daily FolderBackupWorker without password), LockDelay in LockoutLogic.kt, auto fingerprint on the lock screen.
+- Batch 15: product flavours "full" and "free" (src/full has Drive code, INTERNET and DriveBackupActivity; src/free has a stub CloudBackup). CI builds both; inkwave.apk is full, inkwave-free.apk is free; scripts/verify_apk.sh --no-network checks that the free APK has no INTERNET permission and no Google code. Dev builds are pre-releases, newest 10 kept. SigDialogs.kt (ComposeOverlay) replaced the old View pop-ups; InkDialogs.kt and TouchPad.kt were deleted. Gradle task names now carry the flavour (assembleFullRelease, lintFreeDebug, testFullDebugUnitTest). A pinned androidx.fragment 1.8.5 is needed because lint fails without the Drive library in the free flavour.
+- Still open: old dev releases b1 to b220 are not pre-releases and were not deleted (user decision); PdfPageSubset still loads in memory; BackHandler shim kept; screenshots; public repo and Orion listing (user decisions); batch 14 (ID photo background, Smart Erase: needs open models and licence check); batch 16 (core extraction, Windows).
+
 ## 000. Update 2026-12-04 (newest, read this first, then section 00)
 
 Head of main: de950a3 (Build and Check green). Nothing has been tested on a device by Claude. The user installs each APK himself and reports back. Free plan: replies must stay very short.
