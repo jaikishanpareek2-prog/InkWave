@@ -677,7 +677,7 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(10.dp))
                     MnField(p2, { p2 = it; err = null }, tr("Type it again", "Повтори пароль"))
                     Spacer(Modifier.height(12.dp))
-                    InkText(tr("People who open it may", "Тот, кто откроет файл, сможет"), size = 13, weight = FontWeight.Bold, color = c.subtle)
+                    InkText(tr("People who open it may", "Тот, кто откроет файл, сможет"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
                     ScSwitchRow(tr("Print", "Печатать"), okPrint) { okPrint = it }
                     ScSwitchRow(tr("Copy text", "Копировать текст"), okCopy) { okCopy = it }
                     ScSwitchRow(tr("Edit and annotate", "Менять и делать пометки"), okEdit) { okEdit = it }
