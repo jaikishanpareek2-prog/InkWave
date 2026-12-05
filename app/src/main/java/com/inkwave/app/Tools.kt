@@ -1145,7 +1145,7 @@ class ToolActivity : ComponentActivity() {
                 if (src.isEncrypted) return false
                 if (pr.idx < 0 || pr.idx >= src.numberOfPages) return false
                 val np = target.importPage(src.getPage(pr.idx))
-                np.setAnnotations(ArrayList<PDAnnotation>())
+                np.setAnnotations(keepableAnnotations(np))
                 val rot = ((pr.rot % 360) + 360) % 360
                 if (rot != 0) np.setRotation(((np.getRotation() + rot) % 360 + 360) % 360)
                 n++
@@ -1476,7 +1476,7 @@ class ToolActivity : ComponentActivity() {
                 if (src.isEncrypted) return false
                 if (pr.idx < 0 || pr.idx >= src.numberOfPages) return false
                 val np = target.importPage(src.getPage(pr.idx))
-                np.setAnnotations(ArrayList<PDAnnotation>())
+                np.setAnnotations(keepableAnnotations(np))
                 val rot = ((pr.rot % 360) + 360) % 360
                 if (rot != 0) np.setRotation(((np.getRotation() + rot) % 360 + 360) % 360)
                 if (flags[k]) {
@@ -1842,4 +1842,18 @@ private fun ToolField(value: String, onChange: (String) -> Unit, hint: String) {
             }
         }
     )
+}
+
+
+/** Annotations that are safe to carry into a new document. Links and form widgets point into the old file, so they are dropped. */
+internal fun keepableAnnotations(page: com.tom_roush.pdfbox.pdmodel.PDPage): ArrayList<PDAnnotation> {
+    val keep = ArrayList<PDAnnotation>()
+    try {
+        for (a in page.annotations) {
+            val t = a.subtype
+            if (t == "Link" || t == "Widget" || t == "Popup") continue
+            keep.add(a)
+        }
+    } catch (e: Exception) { keep.clear() }
+    return keep
 }

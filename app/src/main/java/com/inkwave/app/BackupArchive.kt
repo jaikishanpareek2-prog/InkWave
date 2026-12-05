@@ -387,11 +387,12 @@ object BackupArchive {
             copyTree(src, tmp)
             check(target.renameTo(old)) { "Cannot replace a document." }
             if (!tmp.renameTo(target)) {
-                old.renameTo(target)
+                check(old.renameTo(target)) { "Cannot replace a document, and the original could not be put back. A copy is in the restore folder." }
                 error("Cannot finish replacing a document.")
             }
         } finally {
-            tmp.deleteRecursively(); old.deleteRecursively()
+            tmp.deleteRecursively()
+            if (target.exists()) old.deleteRecursively()
             if (staging.isDirectory && staging.list().isNullOrEmpty()) staging.delete()
         }
     }

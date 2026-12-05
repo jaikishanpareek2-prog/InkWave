@@ -18,7 +18,7 @@ The copyright holder of InkWave's own code gives you additional permission to co
 ## Bundled binaries (`app/libs`, `app/src/main/assets`)
 | File | What it is | License |
 | --- | --- | --- |
-| `app/libs/tess.aar` | Tesseract4Android (package `cz.adaptech.tesseract4android`) with native Tesseract, Leptonica, libjpeg and libpng for arm64-v8a and armeabi-v7a | Apache License 2.0 for Tesseract4Android and Tesseract; Leptonica, libjpeg and libpng keep their own permissive licenses (not yet reproduced here, see TODO below) |
+| `app/libs/tess.aar` | Tesseract4Android (package `cz.adaptech.tesseract4android`) with native Tesseract, Leptonica, libjpeg and libpng for arm64-v8a (the only ABI InkWave ships) | Apache License 2.0 for Tesseract4Android and Tesseract; Leptonica, libjpeg and libpng keep their own permissive licenses (not yet reproduced here, see TODO below) |
 | `app/libs/pdfbox.aar` | PdfBox Android port (package `com.tom_roush.pdfbox`) | Apache License 2.0 |
 | `app/src/main/assets/tessdata/eng.traineddata`, `rus.traineddata` | Tesseract trained language data for English and Russian | Apache License 2.0 (Tesseract project). The exact variant (fast, best or standard) is not recorded in the repository. |
 

@@ -13,7 +13,7 @@ InkWave is a private PDF toolkit and document scanner for Android, written in Ko
 - App lock with biometrics, themes, English and Russian
 
 ## Android compatibility
-Android 8.0 (API 26) and newer. Built for arm64-v8a and armeabi-v7a. targetSdk 33, compileSdk 37.1.
+Android 8.0 (API 26) and newer. Built for arm64-v8a (64 bit phones). targetSdk 33, compileSdk 37.1.
 
 ## Permissions
 - Camera: scanning.
@@ -69,7 +69,7 @@ InkWave это приватный набор инструментов для PDF
 - Блокировка приложения биометрией, темы, английский и русский языки
 
 ### Совместимость
-Android 8.0 (API 26) и новее. arm64-v8a и armeabi-v7a. targetSdk 33, compileSdk 37.1.
+Android 8.0 (API 26) и новее. arm64-v8a (64 битные телефоны). targetSdk 33, compileSdk 37.1.
 
 ### Разрешения
 - Камера: сканирование.
