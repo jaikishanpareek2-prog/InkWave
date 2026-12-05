@@ -1,7 +1,6 @@
 package com.inkwave.app
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas as UiCanvas
@@ -28,7 +27,9 @@ class WmGeom(val size: Float, val rot: Float, val cx: Float, val cy: Float)
 
 // Watermark and page number drawing for the page tools. The maths is pure so it can be tested.
 object Stamp {
-    val WM_COLORS = intArrayOf(Color.rgb(110, 110, 120), Color.rgb(200, 40, 40), Color.rgb(40, 90, 200), Color.rgb(0, 0, 0))
+    private fun rgb(r: Int, g: Int, b: Int): Int = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+    val WM_COLORS = intArrayOf(rgb(110, 110, 120), rgb(200, 40, 40), rgb(40, 90, 200), rgb(0, 0, 0))
 
     fun wmAlpha(strength: Int): Int = when (strength) {
         0 -> 45
@@ -56,7 +57,7 @@ object Stamp {
 
     fun watermark(text: String, st: WmStyle): PageOverlay {
         val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
-        pnt.color = Color.argb(wmAlpha(st.strength), Color.red(WM_COLORS[st.color.coerceIn(0, 3)]), Color.green(WM_COLORS[st.color.coerceIn(0, 3)]), Color.blue(WM_COLORS[st.color.coerceIn(0, 3)]))
+        pnt.color = (wmAlpha(st.strength) shl 24) or (WM_COLORS[st.color.coerceIn(0, 3)] and 0xFFFFFF)
         pnt.typeface = Typeface.DEFAULT_BOLD
         pnt.textAlign = Paint.Align.CENTER
         return { c, i, _, w, h ->
@@ -111,7 +112,7 @@ object Stamp {
 
     fun numbers(st: NumStyle, ru: Boolean): PageOverlay {
         val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
-        pnt.color = Color.rgb(60, 60, 70)
+        pnt.color = rgb(60, 60, 70)
         return { c, i, n, w, h ->
             val (num, total) = numberFor(i, n, st.start, st.skipFirst)
             if (num != null) {
