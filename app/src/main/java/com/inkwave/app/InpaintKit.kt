@@ -69,12 +69,12 @@ object Inpaint {
         if (known == 0 || holes == 0) return 0
         val heap = PriorityQueue<Long>()
         fun key(tv: Float, idx: Int): Long = (java.lang.Float.floatToIntBits(tv).toLong() shl 32) or idx.toLong()
-        // The edge of the hole starts the march.
+        // The known pixels right next to the hole start the march.
         for (y in 0 until ch) for (x in 0 until cw) {
             val i = y * cw + x
-            if (flag[i] != INSIDE) continue
-            val touches = (x > 0 && flag[i - 1] == KNOWN) || (x < cw - 1 && flag[i + 1] == KNOWN) ||
-                (y > 0 && flag[i - cw] == KNOWN) || (y < ch - 1 && flag[i + cw] == KNOWN)
+            if (flag[i] != KNOWN) continue
+            val touches = (x > 0 && flag[i - 1] == INSIDE) || (x < cw - 1 && flag[i + 1] == INSIDE) ||
+                (y > 0 && flag[i - cw] == INSIDE) || (y < ch - 1 && flag[i + cw] == INSIDE)
             if (touches) { flag[i] = BAND; t[i] = 0f; heap.add(key(0f, i)) }
         }
         fun solve(a: Int, b: Int): Float {
@@ -160,9 +160,9 @@ object Inpaint {
             if (!mask[gy * w + gx]) continue
             val i = y * cw + x
             val nz = if (sigma > 0f) (rnd.nextGaussian() * sigma).toFloat() else 0f
-            val r = (rr[i] + nz).toInt().coerceIn(0, 255)
-            val g = (gg[i] + nz).toInt().coerceIn(0, 255)
-            val b = (bb[i] + nz).toInt().coerceIn(0, 255)
+            val r = Math.round(rr[i] + nz).coerceIn(0, 255)
+            val g = Math.round(gg[i] + nz).coerceIn(0, 255)
+            val b = Math.round(bb[i] + nz).coerceIn(0, 255)
             px[gy * w + gx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
             filled++
         }
