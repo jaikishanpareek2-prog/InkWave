@@ -1,5 +1,6 @@
 package com.inkwave.app
 
+import android.content.Context
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.Core
 import org.opencv.core.CvType
@@ -27,19 +28,92 @@ object PageFinder {
         }
     }
 
-    fun find(px: IntArray, w: Int, h: Int): DocDetect.Result? {
+    fun find(c: Context, px: IntArray, w: Int, h: Int): DocDetect.Result? {
         val gray = DocDetect.fromArgb(px, w, h, DocDetect.WORK_SIDE)
-        var best: DocDetect.Result? = null
+        var classic: DocDetect.Result? = null
         if (ready) {
-            best = try {
+            classic = try {
                 withOpenCv(gray)
             } catch (e: Throwable) {
                 null
             }
         }
         val own = DocDetect.find(gray)
-        if (best == null || (own != null && own.score > best.score + 0.15f)) best = own ?: best
-        return best
+        if (classic == null || (own != null && own.score > classic.score + 0.15f)) classic = own ?: classic
+        val ai = if (ready) {
+            try {
+                fromModel(c, px, w, h)
+            } catch (e: Throwable) {
+                null
+            }
+        } else null
+        if (ai == null) return classic
+        // The model says where the page is; the edge based result, when it agrees, has sharper corners.
+        if (classic != null && close(ai.corners, classic.corners)) return DocDetect.Result(classic.corners, maxOf(ai.score, classic.score))
+        return ai
+    }
+
+    private fun close(a: FloatArray, b: FloatArray): Boolean {
+        for (i in 0 until 4) {
+            val dx = a[i * 2] - b[i * 2]
+            val dy = a[i * 2 + 1] - b[i * 2 + 1]
+            if (dx * dx + dy * dy > 0.05f * 0.05f) return false
+        }
+        return true
+    }
+
+    private fun fromModel(c: Context, px: IntArray, w: Int, h: Int): DocDetect.Result? {
+        val bytes = PageModel.mask(c, px, w, h) ?: return null
+        val n = PageModel.SIDE
+        val m = Mat(n, n, CvType.CV_8UC1)
+        m.put(0, 0, bytes)
+        val k = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(5.0, 5.0))
+        Imgproc.morphologyEx(m, m, Imgproc.MORPH_OPEN, k)
+        Imgproc.morphologyEx(m, m, Imgproc.MORPH_CLOSE, k)
+        val cs = ArrayList<MatOfPoint>()
+        val hier = Mat()
+        Imgproc.findContours(m.clone(), cs, hier, Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        var res: DocDetect.Result? = null
+        val big = cs.maxByOrNull { Imgproc.contourArea(it) }
+        if (big != null) {
+            val a = Imgproc.contourArea(big)
+            val frac = a / (n.toDouble() * n)
+            if (frac in 0.10..0.97) {
+                val hullIdx = MatOfInt()
+                Imgproc.convexHull(big, hullIdx)
+                val pts = big.toArray()
+                val hull = MatOfPoint2f(*hullIdx.toArray().map { pts[it] }.toTypedArray())
+                val peri = Imgproc.arcLength(hull, true)
+                val hullArea = Imgproc.contourArea(hull)
+                var quad: Array<Point>? = null
+                for (e in doubleArrayOf(0.02, 0.03, 0.045, 0.06, 0.08)) {
+                    val ap = MatOfPoint2f()
+                    Imgproc.approxPolyDP(hull, ap, e * peri, true)
+                    val q = ap.toArray()
+                    ap.release()
+                    if (q.size == 4) { quad = q; break }
+                }
+                if (quad == null) {
+                    val tmp = Array(4) { Point() }
+                    Imgproc.minAreaRect(hull).points(tmp)
+                    quad = tmp
+                }
+                val o = order(quad)
+                if (o != null && anglesOk(o)) {
+                    val solidity = if (hullArea > 0) (a / hullArea).coerceIn(0.0, 1.0) else 0.0
+                    val cn = FloatArray(8)
+                    for (i in 0 until 4) {
+                        cn[i * 2] = (o[i].x.toFloat() / n).coerceIn(0f, 1f)
+                        cn[i * 2 + 1] = (o[i].y.toFloat() / n).coerceIn(0f, 1f)
+                    }
+                    res = DocDetect.Result(cn, (0.6 + 0.4 * solidity).toFloat())
+                }
+                hullIdx.release(); hull.release()
+            }
+        }
+        for (c2 in cs) c2.release()
+        hier.release(); m.release(); k.release()
+        return res
     }
 
     private fun withOpenCv(g: Gray): DocDetect.Result? {

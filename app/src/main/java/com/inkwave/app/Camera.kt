@@ -514,7 +514,7 @@ class CameraActivity : ComponentActivity() {
     /** Looks at the live picture a few times a second, draws the page outline and, if asked, takes the photo when the page holds still. */
     private fun detectOnce() {
         if (cam == null || shooting || detBusy || !tv.isAvailable || tv.width < 8 || tv.height < 8) return
-        val dw = DocDetect.WORK_SIDE
+        val dw = PageModel.SIDE
         val dh = (dw.toFloat() * tv.height / tv.width).toInt().coerceIn(48, dw * 2)
         var bmp = detBmp
         if (bmp == null || bmp.width != dw || bmp.height != dh) {
@@ -532,7 +532,7 @@ class CameraActivity : ComponentActivity() {
         detExec.execute {
             var res: DocDetect.Result? = null
             try {
-                res = PageFinder.find(px, dw, dh)
+                res = PageFinder.find(this, px, dw, dh)
             } catch (e: Throwable) {
             }
             val found = res?.corners
@@ -571,7 +571,7 @@ class CameraActivity : ComponentActivity() {
             val h = b.height
             val px = IntArray(w * h)
             b.getPixels(px, 0, w, 0, 0, w, h)
-            val r = PageFinder.find(px, w, h)
+            val r = PageFinder.find(this, px, w, h)
             if (r != null && r.score >= 0.5f) r.corners else null
         } catch (e: Throwable) {
             null

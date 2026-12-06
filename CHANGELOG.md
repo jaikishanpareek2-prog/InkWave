@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Scanner: a small AI model now finds the page, OpenCV sharpens the corners, edges are the backup.
 - Scanner: page finding now uses OpenCV (native) with InkWave's own detector as a backup.
 - Scanner: the camera outlines the page it sees, optional Auto capture (button A) takes the photo when the page holds still, shots and imported photos arrive cropped to the page, and the crop screen has an Auto button.
 - Two versions: **full** (optional Google Drive backup) and **free** (no Google parts, no internet permission).

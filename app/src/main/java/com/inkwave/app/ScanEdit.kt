@@ -1011,7 +1011,7 @@ class ScanEditActivity : ComponentActivity() {
         val r = try {
             val px = IntArray(b.width * b.height)
             b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-            PageFinder.find(px, b.width, b.height)
+            PageFinder.find(this, px, b.width, b.height)
         } catch (e: Throwable) {
             null
         }
