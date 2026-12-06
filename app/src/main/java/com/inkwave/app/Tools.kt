@@ -277,7 +277,7 @@ class ToolActivity : ComponentActivity() {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ScRound(onClick = { finish() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
+                ScRound(description = tr("Back", "Назад"), onClick = { finish() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
                 InkText(title(), Modifier.weight(1f).padding(start = 12.dp), size = 20, color = c.text, maxLines = 1)
                 if (pages.isNotEmpty()) {
                     ScPill(pages.size.toString() + tr(" pages", " стр.") + (if (sel > 0) " · " + sel + tr(" selected", " выбрано") else ""), hpad = 12, height = 32)

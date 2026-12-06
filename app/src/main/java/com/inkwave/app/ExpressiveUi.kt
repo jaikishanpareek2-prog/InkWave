@@ -91,7 +91,7 @@ fun ExTitle(title: String, count: String?, onBack: () -> Unit) {
             .padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ScRound(onClick = onBack, size = 48) { InkIcon(IconKind.BACK, c.text, Modifier.size(24.dp)) }
+        ScRound(description = tr("Back", "Назад"), onClick = onBack, size = 48) { InkIcon(IconKind.BACK, c.text, Modifier.size(24.dp)) }
         Spacer(Modifier.width(12.dp))
         InkText(title, Modifier.weight(1f), size = 32, weight = FontWeight.Bold, color = c.text, maxLines = 1)
         if (count != null) {

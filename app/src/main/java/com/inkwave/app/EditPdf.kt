@@ -569,7 +569,7 @@ class EditPdfActivity : ComponentActivity() {
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ScRound(onClick = { askLeave() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
+                    ScRound(description = tr("Back", "Назад"), onClick = { askLeave() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(22.dp)) }
                     InkText(tr("Edit PDF", "Править PDF"), Modifier.weight(1f).padding(start = 12.dp), size = 20, color = c.text, maxLines = 1)
                     ScRound(Modifier.alpha(if (undoOn) 1f else 0.4f).semantics { contentDescription = tr("Undo", "Отменить") }, onClick = { if (undoOn) undo() }) {
                         InkIcon(IconKind.UNDO, c.text, Modifier.size(22.dp))

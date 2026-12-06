@@ -390,7 +390,7 @@ class LibraryActivity : ComponentActivity() {
                 }
             }
             if (sel.isEmpty()) {
-                ScRound(size = 46, tone = Ink.colors.bg, onClick = { printPdf(si) }) {
+                ScRound(size = 46, tone = Ink.colors.bg, description = tr("Print", "Печать"), onClick = { printPdf(si) }) {
                     InkIcon(IconKind.PRINTER, Ink.colors.text, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(4.dp))

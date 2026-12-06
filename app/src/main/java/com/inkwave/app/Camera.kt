@@ -422,7 +422,7 @@ class CameraActivity : ComponentActivity() {
     @Composable
     private fun CamSide(icon: IconKind, label: String, tone: ComposeColor, onClick: () -> Unit) {
         Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ScRound(size = 52, tone = tone, onClick = onClick) { InkIcon(icon, Ink.colors.text, Modifier.size(24.dp)) }
+            ScRound(size = 52, tone = tone, description = label, onClick = onClick) { InkIcon(icon, Ink.colors.text, Modifier.size(24.dp)) }
             Spacer(Modifier.height(4.dp))
             InkText(label, size = 12, color = Ink.colors.text, maxLines = 1)
         }

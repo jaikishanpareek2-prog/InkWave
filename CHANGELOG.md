@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New: Receipts and cards. Reads a photo of a receipt (shop, date, items, tax, total, CSV export) or a business card (name, title, company, phones, emails, sites, address, add to contacts) in English or Russian. Fields stay editable. In the full version the total can be converted with ECB rates.
+- Accessibility: screen reader names for round buttons, headings, switches that announce on or off, selected chips, busy messages read aloud, and 48 dp touch targets when a screen reader is on.
 - Viewer: Reading look (Normal, Night, Sepia, a dimmer, and Night when the phone is in dark mode). It changes only how pages look.
 - New: home screen widgets, a Scan button and a Recent PDFs list (names are hidden when App Lock is on).
 - Viewer: bookmarks (a ribbon next to the page number, a Bookmarks list, rename, delete, and save a copy of the PDF with the bookmarks inside).

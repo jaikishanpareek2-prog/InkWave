@@ -133,7 +133,8 @@ val TOOLS = listOf(
     Tool(21, "Scan codes", "Сканер кодов", "QR codes and barcodes", "QR коды и штрихкоды", AQUA, ORCHID, true),
     Tool(22, "Fill form", "Заполнить форму", "Type into PDF forms", "Заполни форму в PDF", SAFFRON, SKY, true),
     Tool(23, "PDF details", "Свойства PDF", "Title, author, hidden info", "Название, автор, скрытые данные", ORCHID, AQUA, true),
-    Tool(24, "Cloud folders", "Облачные папки", "Nextcloud and WebDAV", "Nextcloud и WebDAV", SKY, AQUA, true)
+    Tool(24, "Cloud folders", "Облачные папки", "Nextcloud and WebDAV", "Nextcloud и WebDAV", SKY, AQUA, true),
+    Tool(25, "Receipts and cards", "Чеки и визитки", "Read a photo into fields", "Фото в поля", SKY, ORCHID, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
@@ -143,7 +144,7 @@ val SECTIONS = listOf(
     Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23)),
     Triple("Keep it private", "Защитите документ", listOf(9, 10, 11)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
-    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22) + (if (CloudDav.available) listOf(24) else emptyList()))
+    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25) + (if (CloudDav.available) listOf(24) else emptyList()))
 )
 val SECTION_CHIPS = listOf(
     "Pages" to "Страницы",
@@ -445,6 +446,13 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
                 c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
             }
+            25 -> {
+                c.drawRoundRect(x + 0.26f * s, y + 0.14f * s, x + 0.74f * s, y + 0.86f * s, rr, rr, g)
+                c.drawLine(x + 0.36f * s, y + 0.32f * s, x + 0.64f * s, y + 0.32f * s, g)
+                c.drawLine(x + 0.36f * s, y + 0.46f * s, x + 0.64f * s, y + 0.46f * s, g)
+                c.drawLine(x + 0.36f * s, y + 0.60f * s, x + 0.56f * s, y + 0.60f * s, g)
+                c.drawLine(x + 0.36f * s, y + 0.74f * s, x + 0.64f * s, y + 0.74f * s, g)
+            }
             24 -> {
                 c.drawCircle(x + 0.36f * s, y + 0.56f * s, 0.14f * s, g)
                 c.drawCircle(x + 0.56f * s, y + 0.46f * s, 0.18f * s, g)
@@ -578,6 +586,13 @@ class MainActivity : ComponentActivity() {
             startActivityForResult(ei, 5)
             return
         }
+        if (t.id == 25) {
+            val ri = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            ri.addCategory(Intent.CATEGORY_OPENABLE)
+            ri.type = "image/*"
+            startActivityForResult(ri, 9)
+            return
+        }
         if (t.id == 24) {
             CloudDav.open(this, null)
             return
@@ -689,6 +704,9 @@ class MainActivity : ComponentActivity() {
         } else if (req == 7) {
             val u = data.data
             if (u != null) FormFillActivity.open(this, u)
+        } else if (req == 9) {
+            val u = data.data
+            if (u != null) DocReadActivity.open(this, u, false)
         } else if (req == 8) {
             val u = data.data
             if (u != null) MetaActivity.open(this, u)

@@ -184,7 +184,7 @@ class ScanEditActivity : ComponentActivity() {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ScRound(onClick = { if (ScanSession.pages.isNotEmpty() && savedId == null) dlg = ScanDlg.Leave else finish() }) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
+                ScRound(description = tr("Back", "Назад"), onClick = { if (ScanSession.pages.isNotEmpty() && savedId == null) dlg = ScanDlg.Leave else finish() }) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
                 Row(
                     Modifier
                         .weight(1f)
@@ -209,7 +209,7 @@ class ScanEditActivity : ComponentActivity() {
                 if (bmp != null) {
                     Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit)
                 }
-                ScRound(Modifier.align(Alignment.TopStart).padding(10.dp), tone = Ink.colors.bg, onClick = { deletePage() }) {
+                ScRound(Modifier.align(Alignment.TopStart).padding(10.dp), tone = Ink.colors.bg, description = tr("Delete page", "Удалить страницу"), onClick = { deletePage() }) {
                     ScTrash(Ink.colors.text)
                 }
                 if (pg != null && pg.blur == 2 && !pg.blurOff && SmartScan.enabled(this@ScanEditActivity)) {

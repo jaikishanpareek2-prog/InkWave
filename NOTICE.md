@@ -47,3 +47,6 @@ The animated expressive shapes were inspired by the look of Orion Store. No code
 | Open Library and Crossref (online, full version only, only when you tap Look up) | Book and article details for PDF details | Open data (CC0 and public facts) |
 | Open Food Facts (online, full version only, only when you tap Look up) | Product names for barcodes | Open Database License (data) |
 | OpenCV 4.9.0 (`org.opencv:opencv`) | Finds the page edges in the camera and crop screens, on the phone | Apache License 2.0 |
+
+## Currency rates (full version, optional)
+Exchange rates come from frankfurter.dev, which republishes European Central Bank reference rates. Requested only when you tap Convert.

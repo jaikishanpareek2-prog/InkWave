@@ -2,6 +2,15 @@ package com.inkwave.app
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
@@ -51,11 +60,20 @@ import androidx.compose.ui.window.DialogProperties
 // Small InkWave style building blocks shared by Library and ScanEdit.
 
 @OptIn(ExperimentalFoundationApi::class)
-fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
+fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, role: Role? = Role.Button, onClick: () -> Unit): Modifier = composed {
+    val ctx = LocalContext.current
+    val explore = remember {
+        try {
+            (ctx.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled
+        } catch (e: Exception) {
+            false
+        }
+    }
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed && Ink.motion.animated) 0.94f else 1f, Ink.motion.fastSpatial<Float>(), label = "scTap")
     Modifier
+        .then(if (explore) Modifier.minimumInteractiveComponentSize() else Modifier)
         .graphicsLayer {
             scaleX = sc
             scaleY = sc
@@ -64,6 +82,7 @@ fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, onClic
             interactionSource = src,
             indication = null,
             enabled = enabled,
+            role = role,
             onLongClick = onLong,
             onClick = onClick
         )
@@ -118,6 +137,7 @@ fun ScChip(
     Row(
         modifier
             .scTap(onLong = onLong, onClick = onClick)
+            .semantics { this.selected = selected }
             .height(height.dp)
             .clip(Ink.shapes.chip)
             .background(bg)
@@ -138,6 +158,7 @@ fun ScRound(
     modifier: Modifier = Modifier,
     size: Int = 48,
     tone: Color? = null,
+    description: String? = null,
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -145,6 +166,7 @@ fun ScRound(
         modifier
             .size(size.dp)
             .scTap(onClick = onClick)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .clip(CircleShape)
             .background(tone ?: Ink.colors.surface3),
         contentAlignment = Alignment.Center
@@ -159,8 +181,8 @@ fun ScTopBar(title: String, trailing: String? = null, onBack: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ScRound(onClick = onBack) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
-        InkText(title, Modifier.weight(1f).padding(start = 12.dp), size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 1)
+        ScRound(description = tr("Back", "Назад"), onClick = onBack) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
+        InkText(title, Modifier.weight(1f).padding(start = 12.dp).semantics { heading() }, size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 1)
         if (trailing != null) InkText(trailing, size = 14, color = Ink.colors.subtle)
     }
 }
@@ -240,7 +262,7 @@ fun ScDialog(
         confirmButton = confirm,
         dismissButton = dismiss,
         title = if (title != null) {
-            { InkText(title, size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2) }
+            { InkText(title, Modifier.semantics { heading() }, size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2) }
         } else null,
         text = content,
         containerColor = Ink.colors.surface3,
@@ -310,7 +332,13 @@ fun ScAction(label: String, icon: IconKind, modifier: Modifier = Modifier, tone:
 @Composable
 fun ScSwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().scTap { onChange(!checked) }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .scTap(role = Role.Switch) { onChange(!checked) }
+            .semantics(mergeDescendants = true) {
+                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                stateDescription = if (checked) tr("On", "Вкл") else tr("Off", "Выкл")
+            }
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         InkText(text, size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))

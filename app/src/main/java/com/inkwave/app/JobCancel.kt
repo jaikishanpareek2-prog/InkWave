@@ -1,5 +1,7 @@
 package com.inkwave.app
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,7 @@ fun BusyDialog(msg: String, onCancel: (() -> Unit)?) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ExWaveSpinner(Modifier.size(28.dp))
                 Spacer(Modifier.width(16.dp))
-                InkText(msg, size = 16, color = Ink.colors.text)
+                InkText(msg, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, size = 16, color = Ink.colors.text)
             }
             if (p != null) {
                 Spacer(Modifier.height(14.dp))
