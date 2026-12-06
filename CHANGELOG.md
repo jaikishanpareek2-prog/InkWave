@@ -3,6 +3,9 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Compress: shows the current size, describes each level, can aim for a size you pick (online not needed), and shows before and after so you can save or try another level.
+- New: PDF details (title, author, subject, keywords, remove hidden details; in the full version an optional lookup by ISBN or DOI from Open Library and Crossref).
+
 - New: Scan codes (QR and barcodes from the camera or a photo, history, Quick Settings tile, and in the full version a product lookup and a "where does it lead" link check).
 - New: Fill form, for PDFs with form fields (text, boxes, choices), with an option to lock the answers.
 

@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,6 +131,7 @@ val TOOLS = listOf(
     Tool(19, "Smart Erase", "Умное стирание", "Remove things from a photo", "Убери лишнее с фото", CORAL, SAFFRON, true),
     Tool(20, "ID photo", "Фото на документы", "Passport size, plain background", "Размер паспорта, ровный фон", SKY, CORAL, true),
     Tool(21, "Scan codes", "Сканер кодов", "QR codes and barcodes", "QR коды и штрихкоды", AQUA, ORCHID, true),
+    Tool(23, "PDF details", "Свойства PDF", "Title, author, hidden info", "Название, автор, скрытые данные", ORCHID, AQUA, true),
     Tool(22, "Fill form", "Заполнить форму", "Type into PDF forms", "Заполни форму в PDF", SAFFRON, SKY, true)
 )
 
@@ -137,7 +139,7 @@ val TOOLS = listOf(
 val SECTIONS = listOf(
     Triple("Arrange your pages", "Наведите порядок в страницах", listOf(0, 1, 2, 3, 15, 17, 18)),
     Triple("Change the file type", "Смените формат файла", listOf(4, 5, 14)),
-    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20)),
+    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23)),
     Triple("Keep it private", "Защитите документ", listOf(9, 10, 11)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
     Triple("Read and fill in", "Читай и заполняй", listOf(21, 22))
@@ -442,6 +444,13 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
                 c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
             }
+            23 -> {
+                c.drawRoundRect(x + 0.2f * s, y + 0.2f * s, x + 0.8f * s, y + 0.8f * s, rr, rr, g)
+                c.drawLine(x + 0.32f * s, y + 0.38f * s, x + 0.68f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.32f * s, y + 0.52f * s, x + 0.68f * s, y + 0.52f * s, g)
+                c.drawLine(x + 0.32f * s, y + 0.66f * s, x + 0.5f * s, y + 0.66f * s, g)
+                c.drawCircle(x + 0.7f * s, y + 0.7f * s, 0.07f * s, g)
+            }
             22 -> {
                 c.drawRoundRect(x + 0.22f * s, y + 0.14f * s, x + 0.78f * s, y + 0.86f * s, rr, rr, g)
                 c.drawLine(x + 0.34f * s, y + 0.36f * s, x + 0.66f * s, y + 0.36f * s, g)
@@ -464,6 +473,8 @@ class MainActivity : ComponentActivity() {
     private var tmpPdf: File? = null
     private var busyMsg by mutableStateOf<String?>(null)
     private var levelDlg by mutableStateOf<Uri?>(null)
+    private var compressRes by mutableStateOf<Triple<Uri, Long, Long>?>(null)
+    private var compressNote by mutableStateOf<String?>(null)
     private var pwDlg by mutableStateOf<Uri?>(null)
     private var savedDlg by mutableStateOf<Uri?>(null)
     private val dens get() = resources.displayMetrics.density
@@ -558,6 +569,13 @@ class MainActivity : ComponentActivity() {
             ei.addCategory(Intent.CATEGORY_OPENABLE)
             ei.type = "image/*"
             startActivityForResult(ei, 5)
+            return
+        }
+        if (t.id == 23) {
+            val mi = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            mi.addCategory(Intent.CATEGORY_OPENABLE)
+            mi.type = "application/pdf"
+            startActivityForResult(mi, 8)
             return
         }
         if (t.id == 21) {
@@ -655,6 +673,9 @@ class MainActivity : ComponentActivity() {
         } else if (req == 7) {
             val u = data.data
             if (u != null) FormFillActivity.open(this, u)
+        } else if (req == 8) {
+            val u = data.data
+            if (u != null) MetaActivity.open(this, u)
         } else if (req == 4) {
             val u = data.data
             if (u != null) {
@@ -688,15 +709,69 @@ class MainActivity : ComponentActivity() {
         val lv = levelDlg
         if (lv != null) {
             val names = listOf(tr("Small file", "Маленький файл"), tr("Balanced", "Баланс"), tr("Best quality", "Лучшее качество"))
+            val subs = listOf(
+                tr("Smallest size, pictures a little softer", "Самый маленький размер, картинки чуть мягче"),
+                tr("Good for sharing and email", "Хорошо для отправки и почты"),
+                tr("Almost like the original", "Почти как оригинал")
+            )
+            val curBytes = remember(lv) { try { contentResolver.openFileDescriptor(lv, "r")?.use { it.statSize } ?: -1L } catch (e: Exception) { -1L } }
+            val curMb = if (curBytes > 0) (curBytes / 1048576.0).toFloat() else 0f
+            var targetMb by remember(lv) { mutableStateOf(if (curMb > 0.7f) (curMb * 0.4f).coerceAtLeast(0.3f) else 0.3f) }
             ScDialog(
                 title = tr("Compress the PDF", "Сжать PDF"),
                 onDismiss = { levelDlg = null; finishIfDoc() },
                 dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { levelDlg = null; finishIfDoc() }) }
             ) {
                 Column {
-                    for (i in names.indices) ScRow(names[i]) {
-                        levelDlg = null
-                        runCompress(lv, i)
+                    if (curBytes > 0) {
+                        InkText(tr("Now ", "Сейчас ") + String.format(Locale.US, "%.1f", curMb) + " MB", size = 14, color = c.subtle)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    for (i in names.indices) {
+                        Column(Modifier.fillMaxWidth().scTap(onClick = { levelDlg = null; runCompress(lv, i) }).padding(vertical = 10.dp)) {
+                            InkText(names[i], size = 16, weight = FontWeight.Medium, color = c.text, maxLines = 1)
+                            InkText(subs[i], size = 13, color = c.subtle, maxLines = 2)
+                        }
+                    }
+                    if (curMb > 0.5f) {
+                        Spacer(Modifier.height(6.dp))
+                        InkText(tr("Or pick a size you need", "Или выбери нужный размер"), size = 14, weight = FontWeight.Medium, color = c.text)
+                        InkSlider(
+                            tr("About ", "Около ") + String.format(Locale.US, "%.1f", targetMb) + " MB",
+                            targetMb, 0.3f, curMb.coerceAtLeast(0.5f), null
+                        ) { targetMb = it }
+                        InkText(tr("InkWave tries the best quality that fits. Text only PDFs cannot get much smaller.", "InkWave подбирает лучшее качество, которое подходит. Если в PDF только текст, он почти не уменьшится."), size = 12, color = c.subtle)
+                        Spacer(Modifier.height(8.dp))
+                        InkButton(tr("Compress to about ", "Сжать до ") + String.format(Locale.US, "%.1f", targetMb) + " MB", {
+                            levelDlg = null
+                            runCompress(lv, -1, (targetMb * 1048576f).toLong())
+                        }, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+        val cr = compressRes
+        if (cr != null) {
+            val pct = if (cr.second > 0) ((1.0 - cr.third.toDouble() / cr.second) * 100).toInt() else 0
+            ScDialog(
+                title = tr("Smaller file is ready", "Файл стал меньше"),
+                onDismiss = {},
+                confirm = { ScTextBtn(tr("Save", "Сохранить"), { compressRes = null; savePicked() }) },
+                dismiss = { ScTextBtn(tr("Try another", "Другой вариант"), { compressRes = null; levelDlg = cr.first }) }
+            ) {
+                Column {
+                    InkText(
+                        String.format(Locale.US, "%.1f", cr.second / 1048576.0) + " MB  →  " + String.format(Locale.US, "%.1f", cr.third / 1048576.0) + " MB",
+                        size = 20, weight = FontWeight.Bold, color = c.text
+                    )
+                    if (pct > 0) InkText(tr("$pct% smaller", "На $pct% меньше"), size = 14, color = c.subtle)
+                    if (compressNote != null) InkText(compressNote!!, size = 13, color = c.error)
+                    Spacer(Modifier.height(4.dp))
+                    ScRow(tr("Discard", "Отменить"), danger = true) {
+                        compressRes = null
+                        TempFiles.delete(tmpPdf)
+                        tmpPdf = null
+                        finishIfDoc()
                     }
                 }
             }
@@ -784,61 +859,121 @@ class MainActivity : ComponentActivity() {
         return ni
     }
 
-    private fun runCompress(src: Uri, level: Int) {
+    private fun savePicked() {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "application/pdf"
+        i.putExtra(Intent.EXTRA_TITLE, "InkWave_compressed_" + stamp + ".pdf")
+        startActivityForResult(i, 2)
+    }
+
+    /** One pass: shrink the pictures of [src] into [out]. Returns 0 when done, 3 for a locked PDF. */
+    private fun compressOnce(src: Uri, maxSide: Int, q: Float, out: File, j: JobCancel, tag: String): Int {
+        val st = contentResolver.openInputStream(src) ?: throw Exception("open")
+        val doc = st.use { s -> PDDocument.load(s) }
+        try {
+            if (doc.isEncrypted) return 3
+            val done = HashMap<Any, PDImageXObject>()
+            val pageTotal = doc.numberOfPages
+            for (pi in 0 until pageTotal) {
+                j.check()
+                runOnUiThread { if (!j.cancelled) busyMsg = tr("Making the file smaller... ", "Уменьшаю файл... ") + tag + (pi + 1) + " / " + pageTotal }
+                val res = doc.getPage(pi).resources ?: continue
+                for (nm in res.xObjectNames.toList()) {
+                    j.check()
+                    try {
+                        val xo = res.getXObject(nm)
+                        if (xo is PDImageXObject) {
+                            val key: Any = xo.cosObject
+                            var ni = done[key]
+                            if (ni == null) {
+                                ni = shrinkImage(doc, xo, maxSide, q)
+                                if (ni != null) done[key] = ni
+                            }
+                            if (ni != null) res.put(nm, ni)
+                        }
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+            FileOutputStream(out).use { o -> doc.save(o) }
+            return 0
+        } finally {
+            doc.close()
+        }
+    }
+
+    /** From best quality to smallest. A chosen size is matched with the best rung that fits. */
+    private val ladder = listOf(2400 to 0.88f, 2000 to 0.8f, 1600 to 0.7f, 1300 to 0.6f, 1000 to 0.5f, 800 to 0.4f, 640 to 0.3f)
+
+    private fun runCompress(src: Uri, level: Int, target: Long = 0L) {
         showBusy(tr("Making the file smaller...", "Уменьшаю файл..."))
         TempFiles.delete(tmpPdf)
         val out = TempFiles.fresh(cacheDir, "tool", ".pdf")
         tmpPdf = out
         val j = startJob()
-        val maxSide = if (level == 0) 1000 else if (level == 1) 1600 else 2400
-        val q = if (level == 0) 0.5f else if (level == 1) 0.7f else 0.85f
         Thread {
             var err = 0
             var osz = -1L
             var nsz = -1L
+            var note: String? = null
             try {
                 osz = contentResolver.openFileDescriptor(src, "r")?.use { it.statSize } ?: -1L
-                val st = contentResolver.openInputStream(src) ?: throw Exception("open")
-                val doc = st.use { s -> PDDocument.load(s) }
-                try {
-                    if (doc.isEncrypted) {
-                        err = 3
-                    } else {
-                        val done = HashMap<Any, PDImageXObject>()
-                        val pageTotal = doc.numberOfPages
-                        for (pi in 0 until pageTotal) {
-                            j.check()
-                            runOnUiThread { if (!j.cancelled) busyMsg = tr("Making the file smaller... ", "Уменьшаю файл... ") + (pi + 1) + " / " + pageTotal }
-                            val res = doc.getPage(pi).resources ?: continue
-                            for (nm in res.xObjectNames.toList()) {
-                                j.check()
-                                try {
-                                    val xo = res.getXObject(nm)
-                                    if (xo is PDImageXObject) {
-                                        val key: Any = xo.cosObject
-                                        var ni = done[key]
-                                        if (ni == null) {
-                                            ni = shrinkImage(doc, xo, maxSide, q)
-                                            if (ni != null) done[key] = ni
-                                        }
-                                        if (ni != null) res.put(nm, ni)
-                                    }
-                                } catch (e: Exception) {
-                                }
-                            }
-                        }
-                        FileOutputStream(out).use { o -> doc.save(o) }
+                if (target <= 0L) {
+                    val maxSide = if (level == 0) 1000 else if (level == 1) 1600 else 2400
+                    val q = if (level == 0) 0.5f else if (level == 1) 0.7f else 0.85f
+                    err = compressOnce(src, maxSide, q, out, j, "")
+                    if (err == 0) {
                         nsz = out.length()
                         if (osz > 0 && nsz >= osz * 0.97) err = 5
                     }
-                } finally {
-                    doc.close()
+                } else if (osz in 1..target) {
+                    err = 6
+                } else {
+                    // Binary search for the best rung whose file fits the wanted size.
+                    var lo = 0
+                    var hi = ladder.size - 1
+                    var fit = -1
+                    var last = -1
+                    var lastSize = -1L
+                    var tries = 0
+                    // The smallest rung first: if even that is too big, say so.
+                    err = compressOnce(src, ladder[hi].first, ladder[hi].second, out, j, "1/4  ")
+                    last = hi
+                    lastSize = out.length()
+                    tries++
+                    if (err == 0) {
+                        if (lastSize > target) {
+                            fit = hi
+                            note = tr("This is the smallest InkWave can make it without losing the text.", "Это самый маленький размер, при котором текст сохраняется.")
+                        } else {
+                            fit = hi
+                            hi -= 1
+                            while (lo <= hi && tries < 4) {
+                                val mid = (lo + hi) / 2
+                                err = compressOnce(src, ladder[mid].first, ladder[mid].second, out, j, (tries + 1).toString() + "/4  ")
+                                last = mid
+                                lastSize = out.length()
+                                tries++
+                                if (err != 0) break
+                                if (lastSize <= target) { fit = mid; hi = mid - 1 } else lo = mid + 1
+                            }
+                            if (err == 0 && last != fit) {
+                                err = compressOnce(src, ladder[fit].first, ladder[fit].second, out, j, "")
+                                lastSize = out.length()
+                            }
+                        }
+                        nsz = lastSize
+                        if (err == 0 && osz > 0 && nsz >= osz * 0.97) err = 5
+                    }
                 }
             } catch (e: Throwable) {
                 err = 1
             }
             val o1 = osz
             val n1 = nsz
+            val nt = note
             runOnUiThread {
                 if (j.cancelled) {
                     TempFiles.delete(out)
@@ -846,21 +981,13 @@ class MainActivity : ComponentActivity() {
                 }
                 busyMsg = null
                 if (err == 0) {
-                    if (o1 > 0) {
-                        val a = String.format(Locale.US, "%.1f", o1 / 1048576.0)
-                        val b = String.format(Locale.US, "%.1f", n1 / 1048576.0)
-                        Toast.makeText(this, a + " MB → " + b + " MB", Toast.LENGTH_LONG).show()
-                    }
-                    val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                    val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    i.addCategory(Intent.CATEGORY_OPENABLE)
-                    i.type = "application/pdf"
-                    i.putExtra(Intent.EXTRA_TITLE, "InkWave_compressed_" + stamp + ".pdf")
-                    startActivityForResult(i, 2)
+                    compressNote = nt
+                    compressRes = Triple(src, o1, n1)
                 } else {
                     val msg = when (err) {
                         3 -> tr("This PDF has a password. Use Unlock first", "У этого PDF есть пароль. Сначала сними его через «Разблокировать»")
                         5 -> tr("This PDF is already small, so nothing was changed", "Этот PDF уже небольшой, ничего не изменено")
+                        6 -> tr("This PDF is already under that size", "Этот PDF уже меньше этого размера")
                         else -> tr("Could not compress the PDF", "Не получилось сжать PDF")
                     }
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
