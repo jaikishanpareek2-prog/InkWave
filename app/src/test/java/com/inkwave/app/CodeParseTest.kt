@@ -6,7 +6,7 @@ import org.junit.Test
 
 class CodeParseTest {
     @Test fun wifiWithEscapes() {
-        val c = CodeParse.parse("WIFI:T:WPA;S:Home\;Net;P:pa\\:ss;;")
+        val c = CodeParse.parse("WIFI:T:WPA;S:Home\\;Net;P:pa\\:ss;;")
         assertEquals(CodeKind.WIFI, c.kind)
         assertEquals("pa:ss", c.main)
         assertEquals("Home;Net", c.fields.first { it.first == "Network" }.second)
