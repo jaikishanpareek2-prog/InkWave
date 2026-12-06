@@ -41,3 +41,4 @@ The animated expressive shapes were inspired by the look of Orion Store. No code
 |---|---|---|
 | `selfie_segmenter.tflite` (Google MediaPipe Selfie Segmentation, downloaded at build time by `scripts/fetch_models.sh`, SHA-256 pinned) | Finds the person in an ID photo, on the phone, offline | Apache License 2.0 (as stated on the model card) |
 | TensorFlow Lite 2.16.1 (`org.tensorflow:tensorflow-lite`) | Runs the model | Apache License 2.0 |
+| OpenCV 4.9.0 (`org.opencv:opencv`) | Finds the page edges in the camera and crop screens, on the phone | Apache License 2.0 |

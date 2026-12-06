@@ -1009,10 +1009,9 @@ class ScanEditActivity : ComponentActivity() {
     private fun cropAuto() {
         val b = cropBmp ?: return
         val r = try {
-            val side = DocDetect.WORK_SIDE
             val px = IntArray(b.width * b.height)
             b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-            DocDetect.find(DocDetect.fromArgb(px, b.width, b.height, side))
+            PageFinder.find(px, b.width, b.height)
         } catch (e: Throwable) {
             null
         }

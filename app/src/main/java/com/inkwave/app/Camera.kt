@@ -532,7 +532,7 @@ class CameraActivity : ComponentActivity() {
         detExec.execute {
             var res: DocDetect.Result? = null
             try {
-                res = DocDetect.find(DocDetect.fromArgb(px, dw, dh, dw))
+                res = PageFinder.find(px, dw, dh)
             } catch (e: Throwable) {
             }
             val found = res?.corners
@@ -571,7 +571,7 @@ class CameraActivity : ComponentActivity() {
             val h = b.height
             val px = IntArray(w * h)
             b.getPixels(px, 0, w, 0, 0, w, h)
-            val r = DocDetect.find(DocDetect.fromArgb(px, w, h, DocDetect.WORK_SIDE))
+            val r = PageFinder.find(px, w, h)
             if (r != null && r.score >= 0.5f) r.corners else null
         } catch (e: Throwable) {
             null

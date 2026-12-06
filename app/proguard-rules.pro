@@ -44,3 +44,7 @@
 # On device person segmentation (TensorFlow Lite, native code)
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+
+# Page finding (native code)
+-keep class org.opencv.** { *; }
+-dontwarn org.opencv.**
