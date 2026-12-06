@@ -4,5 +4,6 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application>
         <activity android:name=".DriveBackupActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <activity android:name=".WebDavActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"/>
     </application>
 </manifest>

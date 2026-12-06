@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Viewer: bookmarks (a ribbon next to the page number, a Bookmarks list, rename, delete, and save a copy of the PDF with the bookmarks inside).
+- New (full version): Cloud folders for Nextcloud, ownCloud and WebDAV: browse, open PDFs, send PDFs, new folders, and "Save to a cloud folder" after a result. The login is locked with a key in the phone secure storage.
 - Compress: shows the current size, describes each level, can aim for a size you pick (online not needed), and shows before and after so you can save or try another level.
 - New: PDF details (title, author, subject, keywords, remove hidden details; in the full version an optional lookup by ISBN or DOI from Open Library and Crossref).
 

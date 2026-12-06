@@ -734,6 +734,16 @@ class ScanProvider : ContentProvider() {
         val ctx = context ?: return null
         val segs = uri.pathSegments
         if (segs.size != 2) return null
+        if (segs[0] == "_dav") {
+            // A PDF opened from a cloud folder, kept in the cache only while it is read.
+            val dbase = File(ctx.cacheDir, "dav")
+            val df = File(dbase, segs[1])
+            return try {
+                if (df.canonicalPath.startsWith(dbase.canonicalPath + File.separator) && df.isFile) df else null
+            } catch (e: Exception) {
+                null
+            }
+        }
         val base = File(ctx.filesDir, "scans")
         val f = File(base, segs[0] + "/" + segs[1])
         return try {

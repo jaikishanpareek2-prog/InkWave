@@ -132,7 +132,8 @@ val TOOLS = listOf(
     Tool(20, "ID photo", "Фото на документы", "Passport size, plain background", "Размер паспорта, ровный фон", SKY, CORAL, true),
     Tool(21, "Scan codes", "Сканер кодов", "QR codes and barcodes", "QR коды и штрихкоды", AQUA, ORCHID, true),
     Tool(22, "Fill form", "Заполнить форму", "Type into PDF forms", "Заполни форму в PDF", SAFFRON, SKY, true),
-    Tool(23, "PDF details", "Свойства PDF", "Title, author, hidden info", "Название, автор, скрытые данные", ORCHID, AQUA, true)
+    Tool(23, "PDF details", "Свойства PDF", "Title, author, hidden info", "Название, автор, скрытые данные", ORCHID, AQUA, true),
+    Tool(24, "Cloud folders", "Облачные папки", "Nextcloud and WebDAV", "Nextcloud и WebDAV", SKY, AQUA, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
@@ -142,7 +143,7 @@ val SECTIONS = listOf(
     Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23)),
     Triple("Keep it private", "Защитите документ", listOf(9, 10, 11)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
-    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22))
+    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22) + (if (CloudDav.available) listOf(24) else emptyList()))
 )
 val SECTION_CHIPS = listOf(
     "Pages" to "Страницы",
@@ -444,6 +445,12 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
                 c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
             }
+            24 -> {
+                c.drawCircle(x + 0.36f * s, y + 0.56f * s, 0.14f * s, g)
+                c.drawCircle(x + 0.56f * s, y + 0.46f * s, 0.18f * s, g)
+                c.drawCircle(x + 0.72f * s, y + 0.58f * s, 0.12f * s, g)
+                c.drawLine(x + 0.3f * s, y + 0.72f * s, x + 0.78f * s, y + 0.72f * s, g)
+            }
             23 -> {
                 c.drawRoundRect(x + 0.2f * s, y + 0.2f * s, x + 0.8f * s, y + 0.8f * s, rr, rr, g)
                 c.drawLine(x + 0.32f * s, y + 0.38f * s, x + 0.68f * s, y + 0.38f * s, g)
@@ -569,6 +576,10 @@ class MainActivity : ComponentActivity() {
             ei.addCategory(Intent.CATEGORY_OPENABLE)
             ei.type = "image/*"
             startActivityForResult(ei, 5)
+            return
+        }
+        if (t.id == 24) {
+            CloudDav.open(this, null)
             return
         }
         if (t.id == 23) {

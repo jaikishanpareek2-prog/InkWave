@@ -981,7 +981,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
             }
             val q = query.trim().lowercase()
             if (q.isNotEmpty()) {
-                val found = TOOLS.filter { it.en.lowercase().contains(q) || it.ru.lowercase().contains(q) }
+                val found = TOOLS.filter { (it.id != 24 || CloudDav.available) && (it.en.lowercase().contains(q) || it.ru.lowercase().contains(q)) }
                 val foundSettings = SETTINGS_HITS.filter { h -> (h.en + " " + h.kw).lowercase().contains(q) || h.ru.lowercase().contains(q) }
                 item { Spacer(Modifier.height(14.dp)) }
                 if (found.isEmpty() && foundSettings.isEmpty() && hits.isEmpty()) {

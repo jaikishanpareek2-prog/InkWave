@@ -456,6 +456,26 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
     var textFailed by remember { mutableStateOf(false) }
     var textProgress by remember { mutableStateOf<String?>(null) }
     val resumeKey = uri?.toString() ?: ""
+    var marks by remember { mutableStateOf(BookmarkStore.load(ctx, resumeKey)) }
+    var bmOpen by remember { mutableStateOf(false) }
+    var bmRename by remember { mutableStateOf<Int?>(null) }
+    var bmName by remember { mutableStateOf("") }
+    val bmSaver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")) { dst ->
+        if (dst != null && uri != null) {
+            scope.launch {
+                val r = withContext(Dispatchers.IO) { BookmarkExport.write(ctx, uri, marks, dst) }
+                Toast.makeText(
+                    ctx,
+                    when (r) {
+                        0 -> tr("Saved a copy with your bookmarks", "Копия с закладками сохранена")
+                        1 -> pvMsg("locked")
+                        else -> tr("Could not save the copy", "Не удалось сохранить копию")
+                    },
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
     // Come back to the page you were reading.
     LaunchedEffect(Unit) {
         val p = if (resumeKey.isEmpty()) null else ResumeStore.load(ctx, resumeKey)
@@ -560,18 +580,36 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                     InkText("⋮", size = 22, color = c.text)
                 }
             }
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 18.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(c.surface2)
-                    .scTap { jump = true }
-                    .padding(horizontal = 22.dp, vertical = 12.dp)
-                    .semantics { contentDescription = tr("Go to page", "Перейти на страницу") }
+            Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                InkText(PdfViewMath.pageLabel(current, count), size = 16, weight = FontWeight.Bold)
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(c.surface2)
+                        .scTap { jump = true }
+                        .padding(horizontal = 22.dp, vertical = 12.dp)
+                        .semantics { contentDescription = tr("Go to page", "Перейти на страницу") }
+                ) {
+                    InkText(PdfViewMath.pageLabel(current, count), size = 16, weight = FontWeight.Bold)
+                }
+                val marked = BookmarkLogic.has(marks, current)
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (marked) c.primary else c.surface2)
+                        .scTap {
+                            marks = BookmarkLogic.toggle(marks, current, tr("Page " + (current + 1), "Страница " + (current + 1)))
+                            BookmarkStore.save(ctx, resumeKey, marks)
+                        }
+                        .semantics { contentDescription = if (marked) tr("Remove bookmark", "Убрать закладку") else tr("Add bookmark", "Добавить закладку") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    BookmarkGlyph(marked, if (marked) c.onPrimary else c.text, Modifier.size(22.dp))
+                }
             }
         }
     }
@@ -605,6 +643,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 }
                 ScRow(tr("Pages overview", "Обзор страниц")) { menu = false; thumbsOpen = true }
                 ScRow(tr("Contents", "Содержание")) { menu = false; contentsOpen = true }
+                ScRow(tr("Bookmarks", "Закладки") + (if (marks.isEmpty()) "" else " (" + marks.size + ")")) { menu = false; bmOpen = true }
                 ScRow(tr("Tools", "Инструменты")) { menu = false; tools = true }
                 ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name) }
                 ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name) }
@@ -706,6 +745,64 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
             }
         }
     }
+    if (bmOpen) {
+        ScDialog(
+            title = tr("Bookmarks", "Закладки"),
+            onDismiss = { bmOpen = false },
+            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { bmOpen = false }) }
+        ) {
+            Column {
+                if (marks.isEmpty()) {
+                    InkText(tr("No bookmarks yet. Tap the ribbon next to the page number to mark a page.", "Закладок пока нет. Нажми на ленточку рядом с номером страницы, чтобы отметить страницу."), size = 14, color = c.subtle)
+                } else {
+                    Column(Modifier.height(280.dp).verticalScroll(rememberScrollState())) {
+                        for (m in marks) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(
+                                    Modifier.weight(1f).scTap {
+                                        bmOpen = false
+                                        scope.launch { list.scrollToItem(m.page.coerceIn(0, count - 1)) }
+                                    }.padding(vertical = 6.dp)
+                                ) {
+                                    InkText(m.name, size = 15, weight = FontWeight.Medium, maxLines = 2)
+                                    InkText(tr("Page ", "Страница ") + (m.page + 1), size = 12, color = c.subtle)
+                                }
+                                ScTextBtn(tr("Rename", "Имя"), { bmName = m.name; bmRename = m.page })
+                                ScTextBtn(tr("Delete", "Удалить"), {
+                                    marks = BookmarkLogic.remove(marks, m.page)
+                                    BookmarkStore.save(ctx, resumeKey, marks)
+                                })
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                if (!BookmarkLogic.has(marks, current)) ScRow(tr("Add a bookmark here (page ", "Добавить закладку здесь (страница ") + (current + 1) + ")") {
+                    marks = BookmarkLogic.toggle(marks, current, tr("Page " + (current + 1), "Страница " + (current + 1)))
+                    BookmarkStore.save(ctx, resumeKey, marks)
+                }
+                if (marks.isNotEmpty() && uri != null) ScRow(tr("Save a copy with these bookmarks", "Сохранить копию с этими закладками")) {
+                    bmOpen = false
+                    bmSaver.launch(st.name.removeSuffix(".pdf").removeSuffix(".PDF") + "-bookmarks.pdf")
+                }
+            }
+        }
+    }
+    val rn = bmRename
+    if (rn != null) {
+        ScDialog(
+            title = tr("Bookmark name", "Название закладки"),
+            onDismiss = { bmRename = null },
+            confirm = {
+                ScTextBtn(tr("Save", "Сохранить"), {
+                    marks = BookmarkLogic.rename(marks, rn, bmName)
+                    BookmarkStore.save(ctx, resumeKey, marks)
+                    bmRename = null
+                })
+            },
+            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { bmRename = null }) }
+        ) { ScField(bmName, { bmName = it }, tr("Name", "Название"), autoFocus = true) }
+    }
     if (thumbsOpen) {
         ScDialog(
             title = tr("Pages overview", "Обзор страниц"),
@@ -797,5 +894,23 @@ private fun PvPage(doc: PvDoc, i: Int, wDp: Float, density: Float) {
                 modifier = Modifier.fillMaxSize()
             )
         }
+    }
+}
+
+
+/** A small ribbon, filled when the page is bookmarked. */
+@Composable
+fun BookmarkGlyph(filled: Boolean, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val p = androidx.compose.ui.graphics.Path()
+        p.moveTo(w * 0.22f, h * 0.08f)
+        p.lineTo(w * 0.78f, h * 0.08f)
+        p.lineTo(w * 0.78f, h * 0.92f)
+        p.lineTo(w * 0.5f, h * 0.7f)
+        p.lineTo(w * 0.22f, h * 0.92f)
+        p.close()
+        if (filled) drawPath(p, color) else drawPath(p, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.1f))
     }
 }

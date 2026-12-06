@@ -119,6 +119,7 @@ dependencies {
     implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.core:core-ktx:1.13.1")
     "fullImplementation"("com.google.android.gms:play-services-auth:22.0.0")
+    "fullImplementation"("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     testImplementation("junit:junit:4.13.2")
 }

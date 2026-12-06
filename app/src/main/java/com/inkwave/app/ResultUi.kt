@@ -59,6 +59,10 @@ fun SavedPdfDialog(act: Activity, uri: Uri, onClose: () -> Unit) {
                     android.widget.Toast.makeText(act, tr("Could not share the PDF", "Не удалось поделиться PDF"), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
+            if (CloudDav.available) ScRow(tr("Save to a cloud folder", "Сохранить в облачную папку")) {
+                onClose()
+                CloudDav.open(act, uri)
+            }
             ScRow(tr("Print", "Печать")) {
                 onClose()
                 try {
