@@ -104,6 +104,7 @@ dependencies {
     implementation(mapOf("name" to "pdfbox", "ext" to "aar"))
     implementation("org.tensorflow:tensorflow-lite:2.16.1")
     implementation("org.opencv:opencv:4.9.0")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
     implementation("org.bouncycastle:bcutil-jdk15to18:1.87")

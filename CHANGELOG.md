@@ -3,6 +3,9 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New: Scan codes (QR and barcodes from the camera or a photo, history, Quick Settings tile, and in the full version a product lookup and a "where does it lead" link check).
+- New: Fill form, for PDFs with form fields (text, boxes, choices), with an option to lock the answers.
+
 - Scanner: a small AI model now finds the page, OpenCV sharpens the corners, edges are the backup.
 - Scanner: page finding now uses OpenCV (native) with InkWave's own detector as a backup.
 - Scanner: the camera outlines the page it sees, optional Auto capture (button A) takes the photo when the page holds still, shots and imported photos arrive cropped to the page, and the crop screen has an Auto button.

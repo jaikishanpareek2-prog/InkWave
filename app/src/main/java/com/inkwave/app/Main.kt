@@ -128,7 +128,9 @@ val TOOLS = listOf(
     Tool(17, "Crop pages", "Обрезать страницы", "Cut the edges of pages", "Обрежь края страниц", SKY, SAFFRON, true),
     Tool(18, "Multi page layout", "Несколько на листе", "Many pages on one sheet", "Много страниц на одном листе", ORCHID, AQUA, true),
     Tool(19, "Smart Erase", "Умное стирание", "Remove things from a photo", "Убери лишнее с фото", CORAL, SAFFRON, true),
-    Tool(20, "ID photo", "Фото на документы", "Passport size, plain background", "Размер паспорта, ровный фон", SKY, CORAL, true)
+    Tool(20, "ID photo", "Фото на документы", "Passport size, plain background", "Размер паспорта, ровный фон", SKY, CORAL, true),
+    Tool(21, "Scan codes", "Сканер кодов", "QR codes and barcodes", "QR коды и штрихкоды", AQUA, ORCHID, true),
+    Tool(22, "Fill form", "Заполнить форму", "Type into PDF forms", "Заполни форму в PDF", SAFFRON, SKY, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
@@ -137,14 +139,16 @@ val SECTIONS = listOf(
     Triple("Change the file type", "Смените формат файла", listOf(4, 5, 14)),
     Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20)),
     Triple("Keep it private", "Защитите документ", listOf(9, 10, 11)),
-    Triple("Put it on paper", "Вывод на бумагу", listOf(13))
+    Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
+    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22))
 )
 val SECTION_CHIPS = listOf(
     "Pages" to "Страницы",
     "Convert" to "Формат",
     "Edit" to "Правка",
     "Privacy" to "Защита",
-    "Print" to "Печать"
+    "Print" to "Печать",
+    "Read" to "Чтение"
 )
 
 class SeaView(context: Context) : View(context) {
@@ -429,6 +433,21 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.38f * s, y + 0.70f * s, x + 0.62f * s, y + 0.70f * s, p)
                 c.drawLine(x + 0.38f * s, y + 0.78f * s, x + 0.62f * s, y + 0.78f * s, p)
             }
+            21 -> {
+                val q = 0.26f * s
+                for (cx in floatArrayOf(0.2f, 0.54f)) for (cy in floatArrayOf(0.2f, 0.54f)) {
+                    if (cx > 0.5f && cy > 0.5f) continue
+                    c.drawRoundRect(x + cx * s, y + cy * s, x + cx * s + q, y + cy * s + q, rr, rr, g)
+                }
+                c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
+                c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
+            }
+            22 -> {
+                c.drawRoundRect(x + 0.22f * s, y + 0.14f * s, x + 0.78f * s, y + 0.86f * s, rr, rr, g)
+                c.drawLine(x + 0.34f * s, y + 0.36f * s, x + 0.66f * s, y + 0.36f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.52f * s, x + 0.66f * s, y + 0.52f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.68f * s, x + 0.54f * s, y + 0.68f * s, g)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)
@@ -541,6 +560,17 @@ class MainActivity : ComponentActivity() {
             startActivityForResult(ei, 5)
             return
         }
+        if (t.id == 21) {
+            QrActivity.open(this)
+            return
+        }
+        if (t.id == 22) {
+            val fi = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            fi.addCategory(Intent.CATEGORY_OPENABLE)
+            fi.type = "application/pdf"
+            startActivityForResult(fi, 7)
+            return
+        }
         if (t.id == 20) {
             val ei = Intent(Intent.ACTION_OPEN_DOCUMENT)
             ei.addCategory(Intent.CATEGORY_OPENABLE)
@@ -622,6 +652,9 @@ class MainActivity : ComponentActivity() {
         } else if (req == 6) {
             val u = data.data
             if (u != null) IdPhotoActivity.open(this, u)
+        } else if (req == 7) {
+            val u = data.data
+            if (u != null) FormFillActivity.open(this, u)
         } else if (req == 4) {
             val u = data.data
             if (u != null) {

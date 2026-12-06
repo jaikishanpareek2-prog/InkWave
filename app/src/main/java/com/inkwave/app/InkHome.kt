@@ -858,6 +858,7 @@ private fun sectionHue(id: Int): Float {
         1 -> 150f
         2 -> 215f
         3 -> 330f
+        5 -> 190f
         else -> 270f
     }
 }
