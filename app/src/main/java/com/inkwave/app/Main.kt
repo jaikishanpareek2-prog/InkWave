@@ -646,6 +646,11 @@ class MainActivity : ComponentActivity() {
         if (Mx.signature() != shownSig) recreate()
     }
 
+    override fun onStop() {
+        super.onStop()
+        RecentWidget.refresh(applicationContext)
+    }
+
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
         if (res != RESULT_OK || data == null) {

@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -458,6 +459,12 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
     val resumeKey = uri?.toString() ?: ""
     var marks by remember { mutableStateOf(BookmarkStore.load(ctx, resumeKey)) }
     var bmOpen by remember { mutableStateOf(false) }
+    var lookOpen by remember { mutableStateOf(false) }
+    var lookMode by remember { mutableIntStateOf(ReadingLook.loadMode(ctx)) }
+    var lookDim by remember { mutableFloatStateOf(ReadingLook.loadDim(ctx)) }
+    var lookFollow by remember { mutableStateOf(ReadingLook.loadFollow(ctx)) }
+    val phoneDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val look = ReadingLook.effective(lookMode, lookFollow, phoneDark)
     var bmRename by remember { mutableStateOf<Int?>(null) }
     var bmName by remember { mutableStateOf("") }
     val bmSaver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")) { dst ->
@@ -500,7 +507,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(if (look == ReadingLook.NIGHT) Color(0xFF0D0D11) else Color.Transparent)) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -548,7 +555,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 84.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(count, key = { it }) { i -> PvPage(doc, i, pageW, density) }
+                    items(count, key = { it }) { i -> PvPage(doc, i, pageW, density, look, lookDim) }
                 }
             }
         }
@@ -644,6 +651,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 ScRow(tr("Pages overview", "Обзор страниц")) { menu = false; thumbsOpen = true }
                 ScRow(tr("Contents", "Содержание")) { menu = false; contentsOpen = true }
                 ScRow(tr("Bookmarks", "Закладки") + (if (marks.isEmpty()) "" else " (" + marks.size + ")")) { menu = false; bmOpen = true }
+                ScRow(tr("Reading look", "Вид чтения")) { menu = false; lookOpen = true }
                 ScRow(tr("Tools", "Инструменты")) { menu = false; tools = true }
                 ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name) }
                 ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name) }
@@ -742,6 +750,35 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                         }
                     }
                 }
+            }
+        }
+    }
+    if (lookOpen) {
+        ScDialog(
+            title = tr("Reading look", "Вид чтения"),
+            onDismiss = { lookOpen = false },
+            dismiss = { ScTextBtn(tr("Done", "Готово"), { lookOpen = false }) }
+        ) {
+            Column {
+                val names = listOf(tr("Normal", "Обычный"), tr("Night", "Ночной"), tr("Sepia", "Сепия"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (k in 0..2) {
+                        ScChip(names[k], Modifier.weight(1f), selected = lookMode == k) {
+                            lookMode = k
+                            ReadingLook.save(ctx, lookMode, lookDim, lookFollow)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                InkSlider(tr("Dimmer ", "Затемнение ") + (lookDim * 100 / 0.6f).toInt() + "%", lookDim, 0f, 0.6f, null) {
+                    lookDim = it
+                    ReadingLook.save(ctx, lookMode, lookDim, lookFollow)
+                }
+                ScSwitchRow(tr("Night when the phone is in dark mode", "Ночной, когда телефон в тёмной теме"), lookFollow) {
+                    lookFollow = it
+                    ReadingLook.save(ctx, lookMode, lookDim, lookFollow)
+                }
+                InkText(tr("Night turns the page dark with light text. It only changes how you see the page, never the file.", "Ночной режим делает страницу тёмной со светлым текстом. Меняется только вид, файл остаётся прежним."), size = 12, color = c.subtle)
             }
         }
     }
@@ -872,7 +909,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
 }
 
 @Composable
-private fun PvPage(doc: PvDoc, i: Int, wDp: Float, density: Float) {
+private fun PvPage(doc: PvDoc, i: Int, wDp: Float, density: Float, look: Int = 0, dim: Float = 0f) {
     val wPx = PdfViewMath.renderWidth(wDp, density, 2000)
     val bmp by produceState<Bitmap?>(null, i, wPx) {
         value = withContext(Dispatchers.IO) { doc.render(i, wPx) }
@@ -891,9 +928,11 @@ private fun PvPage(doc: PvDoc, i: Int, wDp: Float, density: Float) {
             Image(
                 bitmap = b.asImageBitmap(),
                 contentDescription = tr("Page ", "Страница ") + (i + 1),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                colorFilter = ReadingLook.matrix(look)?.let { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(it)) }
             )
         }
+        if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
     }
 }
 

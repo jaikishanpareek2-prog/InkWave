@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="qr_tile_label">Скан кода</string>
+    <string name="widget_scan_desc">Открыть сканер одним нажатием</string>
+    <string name="widget_recent_desc">Последние сканы и PDF</string>
+    <string name="widget_scan_label">Скан</string>
+    <string name="widget_recent_label">Недавние PDF</string>
 </resources>

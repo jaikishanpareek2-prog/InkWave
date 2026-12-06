@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Viewer: Reading look (Normal, Night, Sepia, a dimmer, and Night when the phone is in dark mode). It changes only how pages look.
+- New: home screen widgets, a Scan button and a Recent PDFs list (names are hidden when App Lock is on).
 - Viewer: bookmarks (a ribbon next to the page number, a Bookmarks list, rename, delete, and save a copy of the PDF with the bookmarks inside).
 - New (full version): Cloud folders for Nextcloud, ownCloud and WebDAV: browse, open PDFs, send PDFs, new folders, and "Save to a cloud folder" after a result. The login is locked with a key in the phone secure storage.
 - Compress: shows the current size, describes each level, can aim for a size you pick (online not needed), and shows before and after so you can save or try another level.
