@@ -55,7 +55,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
@@ -70,6 +73,7 @@ import android.media.ImageReader
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.HandlerThread
 import android.provider.MediaStore
 import android.util.Size
@@ -118,6 +122,21 @@ class CameraActivity : ComponentActivity() {
     private var fromEdit = false
     private var opening = false
     private var shooting = false
+    private var autoOn by mutableStateOf(false)
+    private val stable = DocStable()
+    private var quadView: QuadView? = null
+    private var liveQuad: FloatArray? = null
+    private var quadMiss = 0
+    private var detBmp: Bitmap? = null
+    private var detBusy = false
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val detExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val detTick = object : Runnable {
+        override fun run() {
+            detectOnce()
+            uiHandler.postDelayed(this, 170)
+        }
+    }
     private var problemShown = false
     private var fileSeq = 0
     private var accent = SAFFRON
@@ -141,6 +160,7 @@ class CameraActivity : ComponentActivity() {
         fromEdit = intent.getBooleanExtra("fromEdit", false)
         mode = intent.getIntExtra("mode", 0)
         gridOn = getSharedPreferences("inkwave_cam", MODE_PRIVATE).getBoolean("grid", false)
+        autoOn = getSharedPreferences("inkwave_cam", MODE_PRIVATE).getBoolean("auto", false)
         try {
             val tcfg = ThemeStore.load(this)
             val tc = buildInkColors(tcfg.copy(mode = ThemeMode.DARK), true, false, this)
@@ -165,6 +185,9 @@ class CameraActivity : ComponentActivity() {
         holder = FrameLayout(this)
         tv = TextureView(this)
         holder.addView(tv, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        val qv = QuadView(this, accent)
+        quadView = qv
+        holder.addView(qv, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
         root.addView(holder, FrameLayout.LayoutParams(MATCH, MATCH))
         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
@@ -251,6 +274,18 @@ class CameraActivity : ComponentActivity() {
                 }
                 ScRound(Modifier.semantics { contentDescription = tr("Help", "Помощь") }, tone = glass, onClick = { helpDlg = true }) {
                     InkText("?", size = 20, weight = FontWeight.Bold, color = c.text)
+                }
+                Spacer(Modifier.width(8.dp))
+                ScRound(
+                    Modifier.semantics { contentDescription = tr("Auto capture", "Автоснимок") },
+                    tone = if (autoOn) c.primary else glass,
+                    onClick = {
+                        autoOn = !autoOn
+                        getSharedPreferences("inkwave_cam", MODE_PRIVATE).edit().putBoolean("auto", autoOn).apply()
+                        toast(if (autoOn) tr("Auto capture on. Hold the page still.", "Автоснимок включён. Держи страницу неподвижно.") else tr("Auto capture off", "Автоснимок выключен"))
+                    }
+                ) {
+                    InkText("A", size = 18, weight = FontWeight.Bold, color = if (autoOn) c.onPrimary else c.text)
                 }
                 Spacer(Modifier.width(8.dp))
                 ScRound(
@@ -375,6 +410,9 @@ class CameraActivity : ComponentActivity() {
                 InkText(tr("ID card", "Документ ID"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
                 InkText(tr("Take the front, then the back. Both go on one page.", "Сначала лицевая, потом обратная сторона. Обе на одной странице."), size = 14, color = Ink.colors.subtle)
                 Spacer(Modifier.height(10.dp))
+                InkText(tr("Page outline", "Контур страницы"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
+                InkText(tr("InkWave outlines the page it sees. Press A to take the photo by itself when the page holds still.", "InkWave обводит страницу, которую видит. Кнопка A делает снимок сама, когда страница неподвижна."), size = 14, color = Ink.colors.subtle)
+                Spacer(Modifier.height(10.dp))
                 InkText(tr("Flash", "Вспышка"), size = 15, weight = FontWeight.Bold, color = Ink.colors.text)
                 InkText(tr("The bolt turns the flash on for your next photo.", "Молния включает вспышку для следующего снимка."), size = 14, color = Ink.colors.subtle)
             }
@@ -458,14 +496,86 @@ class CameraActivity : ComponentActivity() {
         thread = t
         bg = Handler(t.looper)
         if (tv.isAvailable) openCamera()
+        uiHandler.postDelayed(detTick, 500)
     }
 
     override fun onPause() {
+        uiHandler.removeCallbacks(detTick)
+        liveQuad = null
+        quadView?.show(null, 0f)
+        stable.update(null, 0L)
         closeCamera()
         thread?.quitSafely()
         thread = null
         bg = null
         super.onPause()
+    }
+
+    /** Looks at the live picture a few times a second, draws the page outline and, if asked, takes the photo when the page holds still. */
+    private fun detectOnce() {
+        if (cam == null || shooting || detBusy || !tv.isAvailable || tv.width < 8 || tv.height < 8) return
+        val dw = DocDetect.WORK_SIDE
+        val dh = (dw.toFloat() * tv.height / tv.width).toInt().coerceIn(48, dw * 2)
+        var bmp = detBmp
+        if (bmp == null || bmp.width != dw || bmp.height != dh) {
+            bmp = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
+            detBmp = bmp
+        }
+        try {
+            tv.getBitmap(bmp)
+        } catch (e: Throwable) {
+            return
+        }
+        val px = IntArray(dw * dh)
+        bmp.getPixels(px, 0, dw, 0, 0, dw, dh)
+        detBusy = true
+        detExec.execute {
+            var res: DocDetect.Result? = null
+            try {
+                res = DocDetect.find(DocDetect.fromArgb(px, dw, dh, dw))
+            } catch (e: Throwable) {
+            }
+            val found = res?.corners
+            runOnUiThread {
+                detBusy = false
+                onLive(found)
+            }
+        }
+    }
+
+    private fun onLive(found: FloatArray?) {
+        val old = liveQuad
+        if (found == null) {
+            quadMiss++
+            if (quadMiss >= 3) {
+                liveQuad = null
+                stable.update(null, 0L)
+                quadView?.show(null, 0f)
+            }
+            return
+        }
+        quadMiss = 0
+        val sm = FloatArray(8)
+        for (i in 0 until 8) sm[i] = if (old == null) found[i] else old[i] + (found[i] - old[i]) * 0.55f
+        liveQuad = sm
+        val fire = stable.update(found, android.os.SystemClock.uptimeMillis())
+        quadView?.show(sm, if (autoOn) stable.progress else 0f)
+        if (fire && autoOn && !shooting && !problemShown) shoot()
+    }
+
+    /** Corners of the page in a saved photo, or null when none is clear. Safe to call off the main thread. */
+    private fun autoCorners(f: File): FloatArray? {
+        return try {
+            val b = ScanImg.decode(f, 320) ?: return null
+            val w = b.width
+            val h = b.height
+            val px = IntArray(w * h)
+            b.getPixels(px, 0, w, 0, 0, w, h)
+            val r = DocDetect.find(DocDetect.fromArgb(px, w, h, DocDetect.WORK_SIDE))
+            if (r != null && r.score >= 0.5f) r.corners else null
+        } catch (e: Throwable) {
+            null
+        }
     }
 
     private fun closeCamera() {
@@ -617,6 +727,7 @@ class CameraActivity : ComponentActivity() {
             tw = (ch.toFloat() * ps.height / ps.width).toInt()
         }
         tv.layoutParams = FrameLayout.LayoutParams(tw, th, Gravity.CENTER)
+        quadView?.layoutParams = FrameLayout.LayoutParams(tw, th, Gravity.CENTER)
     }
 
     private fun startPreview() {
@@ -708,9 +819,10 @@ class CameraActivity : ComponentActivity() {
             buf.get(bytes)
             val f = newRawFile()
             FileOutputStream(f).use { it.write(bytes) }
+            val cc = autoCorners(f)
             runOnUiThread {
                 shooting = false
-                onShot(f)
+                onShot(f, cc)
             }
         } catch (e: Exception) {
             // Usually a full phone: tell the person instead of doing nothing.
@@ -728,27 +840,27 @@ class CameraActivity : ComponentActivity() {
         return File(ScanImg.rawDir(this), "r" + System.currentTimeMillis() + "_" + fileSeq + ".jpg")
     }
 
-    private fun onShot(f: File) {
+    private fun onShot(f: File, corners: FloatArray? = null) {
         blinkTick++
         val ri = retakeIdx
         if (ri >= 0) {
             retakeIdx = -1
             if (ri < ScanSession.pages.size) {
                 TempFiles.delete(ScanSession.pages[ri].raw)
-                ScanSession.pages[ri] = ScanPage(f, null, 0, 0)
+                ScanSession.pages[ri] = ScanPage(f, corners, 0, 0)
             } else {
-                ScanSession.pages.add(ScanPage(f, null, 0, 0))
+                ScanSession.pages.add(ScanPage(f, corners, 0, 0))
             }
             updateUi()
             return
         }
         if (replaceIndex >= 0 && replaceIndex < ScanSession.pages.size) {
-            ScanSession.pages[replaceIndex] = ScanPage(f, null, 0, 0)
+            ScanSession.pages[replaceIndex] = ScanPage(f, corners, 0, 0)
             setResult(RESULT_OK)
             finish()
             return
         }
-        ScanSession.pages.add(ScanPage(f, null, 0, 0))
+        ScanSession.pages.add(ScanPage(f, corners, 0, 0))
         updateUi()
         if (mode == 0) goEdit() else if (mode == 2 && ScanSession.pages.size >= 2) goEdit()
     }
@@ -861,20 +973,59 @@ class CameraActivity : ComponentActivity() {
             }
             Thread {
                 val files = ArrayList<File>()
+                val found = ArrayList<FloatArray?>()
                 for (u in list) {
                     val f = copyUri(u)
-                    if (f != null) files.add(f)
+                    if (f != null) { files.add(f); found.add(autoCorners(f)) }
                 }
                 runOnUiThread {
                     if (replaceIndex >= 0 && files.isNotEmpty()) {
-                        onShot(files[0])
+                        onShot(files[0], found[0])
                     } else {
-                        for (f in files) ScanSession.pages.add(ScanPage(f, null, 0, 0))
+                        for (i in files.indices) ScanSession.pages.add(ScanPage(files[i], found[i], 0, 0))
                         updateUi()
                         if (files.isNotEmpty()) goEdit()
                     }
                 }
             }.start()
         }
+    }
+}
+
+
+/** Draws the outline of the page the camera sees, over the preview. Corners are 0..1 fractions of this view. */
+private class QuadView(ctx: Context, private val color: Int) : View(ctx) {
+    private var q: FloatArray? = null
+    private var progress = 0f
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+
+    init {
+        line.style = Paint.Style.STROKE
+        line.strokeJoin = Paint.Join.ROUND
+        line.color = color
+        fill.style = Paint.Style.FILL
+        fill.color = color
+    }
+
+    fun show(c: FloatArray?, p: Float) {
+        q = c
+        progress = p
+        invalidate()
+    }
+
+    override fun onDraw(cv: android.graphics.Canvas) {
+        val c = q ?: return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        path.reset()
+        path.moveTo(c[0] * w, c[1] * h)
+        for (i in 1 until 4) path.lineTo(c[i * 2] * w, c[i * 2 + 1] * h)
+        path.close()
+        fill.alpha = (40 + 110 * progress).toInt().coerceIn(0, 255)
+        cv.drawPath(path, fill)
+        line.strokeWidth = resources.displayMetrics.density * (3f + 3f * progress)
+        cv.drawPath(path, line)
     }
 }

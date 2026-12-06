@@ -360,6 +360,7 @@ class ScanEditActivity : ComponentActivity() {
             ) {
                 ScChip(tr("Cancel", "Отмена"), Modifier.weight(1f), hpad = 6, height = 56) { closeCrop() }
                 ScChip(tr("All", "Всё"), Modifier.weight(1f), hpad = 6, height = 56) { cropAll() }
+                ScChip(tr("Auto", "Авто"), Modifier.weight(1f), hpad = 6, height = 56) { cropAuto() }
                 InkButton(tr("Apply", "Готово"), { applyCrop() }, Modifier.weight(1.2f))
             }
         }
@@ -1003,6 +1004,19 @@ class ScanEditActivity : ComponentActivity() {
 
     private fun closeCrop() {
         showCrop = false
+    }
+
+    private fun cropAuto() {
+        val b = cropBmp ?: return
+        val r = try {
+            val side = DocDetect.WORK_SIDE
+            val px = IntArray(b.width * b.height)
+            b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+            DocDetect.find(DocDetect.fromArgb(px, b.width, b.height, side))
+        } catch (e: Throwable) {
+            null
+        }
+        if (r == null) toast(tr("Could not find the page edges", "Не удалось найти края страницы")) else cropCorners = r.corners
     }
 
     private fun cropAll() {
