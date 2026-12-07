@@ -22,7 +22,7 @@ The copyright holder of InkWave's own code gives you additional permission to co
 | `app/libs/pdfbox.aar` | PdfBox Android port (package `com.tom_roush.pdfbox`) | Apache License 2.0 |
 | `app/src/main/assets/tessdata/eng.traineddata`, `rus.traineddata` | Tesseract trained language data for English and Russian | Apache License 2.0 (Tesseract project). The exact variant (fast, best or standard) is not recorded in the repository. |
 
-The exact upstream version numbers of `tess.aar` and `pdfbox.aar` are not recorded in the repository. TODO: record them and add the Leptonica, libjpeg, libpng and Bouncy Castle license texts to `licenses/`.
+Versions, sources and checksums of every library and bundled file are in `docs/DEPENDENCIES.md` (checked on every build). The upstream version of `tess.aar` is still unverified. TODO: add the Leptonica, libjpeg, libpng and Bouncy Castle license texts to `licenses/`.
 
 ## Fonts
 Comfortaa, Manrope and Nunito are licensed under the SIL Open Font License 1.1. The copyright lines below are read from the fonts' own metadata.
