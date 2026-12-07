@@ -7,7 +7,7 @@ import org.junit.Test
 
 class TextMatchTest {
     @Test fun noMatchInsideWords() {
-        assertFalse(TextMatch.matches("The category is closed", "cat"))
+        assertFalse(TextMatch.matches("Concatenate the files", "cat"))
         assertTrue(TextMatch.matches("My cat sat", "cat"))
         assertTrue(TextMatch.matches("Categories and more", "cat"))
     }
