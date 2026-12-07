@@ -6,6 +6,21 @@ Read this whole file before touching anything. Part 1 to 4 tell you who the user
 
 ---
 
+## 00000. Update 2026-12-07 (batches 16 to 27 of features, read first)
+
+All pushed with CI green. Nothing is tested on a device. Rules unchanged: propose 2 features, wait for a clear "Yes", very short warm replies, no hyphens in prose, English and Russian for everything visible, every feature complete with its internet part (full flavour only). Every build must make two files: inkwave.apk (internet) and inkwave-free.apk (no internet).
+- Scanner: PageFinder.kt (OpenCV edges plus FairScan TFLite mask in PageModel.kt, own DocDetect as backup), live outline, Auto capture, Auto crop. Models are fetched in CI by scripts/fetch_models.sh with pinned SHA-256 (assets/models is gitignored).
+- Tools added (ids in TOOLS must stay in ascending order, the list is indexed by position): 21 Scan codes (QrActivity, CodeParse, CodeDecode, QrOnline), 22 Fill form (FormFillActivity), 23 PDF details (MetaActivity, MetaId, MetaOnline), 24 Cloud folders (WebDAV, full only), 25 Receipts and cards (DocReadActivity, DocFields, Fx), 26 Batch queue (BatchActivity, BatchLogic, BatchPdf), 27 Recovery center (RecoveryActivity, uses ScanTrash, ScanDraft, EditDraft, LibraryStore .bak), 28 Extra reading (ModelsActivity, ModelPacks, PackFetch, full only).
+- Online pattern: the same object in src/full and src/free with `const val available` (QrOnline, MetaOnline, CloudDav, Fx, NameOnline, PackFetch). Pure logic stays in main with JVM tests.
+- Viewer: bookmarks (BookmarkLogic), reading look (ReadingLook). Widgets.kt: Scan and Recent widgets. Compress has size choice and before and after.
+- Smart names: NameSuggest (receipt, invoice, contract, statement, ID, certificate, ticket) names the scan and adds a tag; optional online typo fix NamePolish plus NameOnline (LanguageTool, short name only, off by default). Settings has Smart tags and the online switch.
+- Accessibility: scTap has a role and 48 dp targets when touch exploration is on; ScRound takes a description; headings, switch state, selected chips, live busy text. Reduce motion follows the system animation scale (already existed).
+- Extra reading downloads: tessdata_fast (language packs) and tessdata_best (English and Russian) pinned to commits and SHA-256 in ModelPacks.kt. A downloaded file goes to files/ocr/tessdata, Delete lets OcrData copy the bundled one back. Extra languages show as chips in the scan text dialog.
+- Cleanup: get.sh uses ~/storage/downloads (fallback /sdcard/Download) and also fetches the free APK; build.yml split into a read only build job and a publish job that alone has contents: write (the signing key never reaches the job that can write); lint now also checks release builds.
+- Still open: Windows app core extraction and CI spike (old batch 16); user decisions (public repo for Orion, delete old b1 to b220 releases, bottom navigation, default language, auto rename now exists with an off switch, v1.0.0 timing, old branches, reviewing internal docs); a device test of everything; ISBN and WebDAV never tried against real services.
+
+---
+
 ## 0000. Update 2026-12-05 (batches 7 to 15, read first)
 
 All pushed with CI green (Build InkWave and Check InkWave). Nothing was tested on a device by Claude. The user installs the APK and checks the "please check" lists.

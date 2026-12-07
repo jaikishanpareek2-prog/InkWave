@@ -53,3 +53,6 @@ Exchange rates come from frankfurter.dev, which republishes European Central Ban
 
 ## Spelling check for scan names (full version, optional, off by default)
 The short scan name (never the page) can be sent to the public LanguageTool service (api.languagetool.org) to fix small reading mistakes. Only when you turn it on in Settings.
+
+## Text reading language files (full version, optional downloads)
+Language files come from the Tesseract projects tessdata_fast and tessdata_best (Apache License 2.0), downloaded only when you tap Download in Extra reading, from fixed commits, and checked with a SHA-256 before use.

@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Full version: Extra reading. Download more text reading languages (German, French, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Turkish, Arabic, Hindi, Chinese, Japanese, Korean) or the best quality English and Russian. Files are checked against a fixed checksum before use and can be deleted.
+- Build: the publishing step is separate and the only one allowed to write; lint checks release builds too; get.sh also fetches the free APK.
 - Full version: optional online spelling fix for new scan names (off by default, only the short name is sent to LanguageTool, never the page).
 - New: Batch queue. Pick many PDFs, choose one action (compress, rotate, remove hidden details, lock with a password) and a folder. Results are saved as new files, originals stay untouched, failures are listed and can be retried.
 - New: Recovery center. One place for an unfinished scan, an unfinished PDF edit, the Trash and the last copy of folders, tags and favourites.

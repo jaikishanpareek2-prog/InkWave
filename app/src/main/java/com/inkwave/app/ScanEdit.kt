@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -585,6 +586,13 @@ class ScanEditActivity : ComponentActivity() {
                     ScChip(tr("Table", "Таблица"), Modifier.weight(1f), selected = ocrBlock, tone = Ink.colors.bg, hpad = 6) {
                         ocrBlock = !ocrBlock
                         runOcr(ocrLang)
+                    }
+                }
+                val extra = ModelPacks.extras(filesDir)
+                if (extra.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (p in extra) ScChip(tr(p.en, p.ru), selected = ocrLang == p.lang, tone = Ink.colors.bg, hpad = 10) { runOcr(p.lang) }
                     }
                 }
                 Spacer(Modifier.height(10.dp))

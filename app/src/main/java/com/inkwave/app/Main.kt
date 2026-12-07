@@ -136,7 +136,8 @@ val TOOLS = listOf(
     Tool(24, "Cloud folders", "Облачные папки", "Nextcloud and WebDAV", "Nextcloud и WebDAV", SKY, AQUA, true),
     Tool(25, "Receipts and cards", "Чеки и визитки", "Read a photo into fields", "Фото в поля", SKY, ORCHID, true),
     Tool(26, "Batch queue", "Очередь файлов", "One action on many PDFs", "Одно действие для многих PDF", AQUA, SKY, true),
-    Tool(27, "Recovery center", "Центр восстановления", "Bring back drafts and trash", "Вернуть черновики и корзину", ORCHID, AQUA, true)
+    Tool(27, "Recovery center", "Центр восстановления", "Bring back drafts and trash", "Вернуть черновики и корзину", ORCHID, AQUA, true),
+    Tool(28, "Extra reading", "Дополнительное чтение", "More languages, best quality", "Больше языков, лучшее качество", SKY, ORCHID, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
@@ -146,7 +147,7 @@ val SECTIONS = listOf(
     Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23, 26)),
     Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 27)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
-    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25) + (if (CloudDav.available) listOf(24) else emptyList()))
+    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25) + (if (CloudDav.available) listOf(24) else emptyList()) + (if (PackFetch.available) listOf(28) else emptyList()))
 )
 val SECTION_CHIPS = listOf(
     "Pages" to "Страницы",
@@ -448,6 +449,12 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
                 c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
             }
+            28 -> {
+                c.drawLine(x + 0.5f * s, y + 0.2f * s, x + 0.5f * s, y + 0.62f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.48f * s, x + 0.5f * s, y + 0.64f * s, g)
+                c.drawLine(x + 0.66f * s, y + 0.48f * s, x + 0.5f * s, y + 0.64f * s, g)
+                c.drawLine(x + 0.26f * s, y + 0.80f * s, x + 0.74f * s, y + 0.80f * s, g)
+            }
             26 -> {
                 c.drawRoundRect(x + 0.18f * s, y + 0.30f * s, x + 0.66f * s, y + 0.80f * s, rr, rr, g)
                 c.drawRoundRect(x + 0.34f * s, y + 0.18f * s, x + 0.82f * s, y + 0.68f * s, rr, rr, g)
@@ -596,6 +603,10 @@ class MainActivity : ComponentActivity() {
             ei.addCategory(Intent.CATEGORY_OPENABLE)
             ei.type = "image/*"
             startActivityForResult(ei, 5)
+            return
+        }
+        if (t.id == 28) {
+            ModelsActivity.open(this)
             return
         }
         if (t.id == 26) {
