@@ -256,7 +256,25 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     }
     InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
-@Composable private fun DocumentsPage(usage: String) { ScannerPage(); Spacer(Modifier.height(12.dp)); InkGroup { InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage); InfoRow(RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")) } }
+@Composable private fun DocumentsPage(usage: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var idx by remember { mutableStateOf(IndexPrefs.enabled(ctx)) }
+    ScannerPage()
+    Spacer(Modifier.height(12.dp))
+    InkGroup {
+        InkToggleRow(
+            RowPos.FIRST, tr("Search inside scans", "Поиск внутри сканов"),
+            tr("Reads the text of your scans in the background while Home is open, so search can find words. The text stays on this phone and is part of backups. Turn off to pause.", "Читает текст сканов в фоне, пока открыт главный экран, чтобы поиск находил слова. Текст остаётся на телефоне и входит в копии. Выключите, чтобы приостановить."),
+            idx, { idx = it; IndexPrefs.set(ctx, it) }
+        ) { InkIcon(IconKind.SEARCH, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkRow(RowPos.LAST, tr("Delete the search text", "Удалить текст для поиска"), tr("Removes the saved text of all scans. It is read again when search is on.", "Удаляет сохранённый текст всех сканов. Он прочитается снова, когда поиск включён."), modifier = Modifier.inkClick {
+            val n = IndexPrefs.clear(ScanImg.scansDir(ctx))
+            android.widget.Toast.makeText(ctx, tr("Deleted for $n scans", "Удалено для сканов: $n"), android.widget.Toast.LENGTH_SHORT).show()
+        }, action = true, chevron = false, icon = { InkIcon(IconKind.TRASH, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
+    }
+    Spacer(Modifier.height(12.dp))
+    InkGroup { InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage); InfoRow(RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")) }
+}
 @Composable private fun PrivacyPage() { InkGroup { InfoRow(RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"), tr("No sign in is needed. InkWave collects nothing about you. Only the optional Google Drive backup (full version) asks you to sign in to Google.", "Входить не нужно. InkWave ничего не собирает о вас. Только необязательная копия в Google Drive (полная версия) просит войти в Google.")); InfoRow(RowPos.MIDDLE, IconKind.LOCK, tr("Internet only for enabled cloud features", "Интернет только для включённых облачных функций"), tr("InkWave uses internet only when a feature such as cloud backup needs it. Your local scans stay on this phone unless you choose a cloud feature.", "InkWave использует интернет только когда он нужен, например для облачного резервного копирования. Локальные сканы остаются на телефоне, если вы не используете облачную функцию.")); InfoRow(RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"), tr("It is used for scanning and is not kept active in the background.", "Она используется для сканирования и не работает в фоне.")) } }
 @Composable private fun AboutPage(version: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")); InfoRow(RowPos.MIDDLE, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, Bouncy Castle"); val ctx = androidx.compose.ui.platform.LocalContext.current; InkRow(RowPos.LAST, tr("Phone check", "Проверка на телефоне"), tr("A list of things to try and tick", "Список, что попробовать и отметить"), modifier = Modifier.inkClick { (ctx as? android.app.Activity)?.let { DeviceCheckActivity.open(it) } }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }) } }
 

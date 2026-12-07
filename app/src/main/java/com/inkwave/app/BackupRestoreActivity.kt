@@ -293,7 +293,7 @@ class BackupRestoreActivity : ComponentActivity() {
                             val p = pw
                             runWork(tr("Creating backup…", "Создаю копию…")) {
                                 val n = LocalFolderBackup.backupNow(this, p)
-                                tr("Saved $n", "Сохранено: $n")
+                                tr("Saved $n", "Сохранено: $n") + LocalFolderBackup.pruneNote(this).let { if (it.isEmpty()) "" else "\n" + it }
                             }
                         } else if (pw.isEmpty()) {
                             creator.launch("InkWave-backup.zip")

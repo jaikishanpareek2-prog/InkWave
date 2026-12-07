@@ -3,6 +3,12 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Fix: pictures are now always brought to the size limit (a 4000 px photo no longer stays at full size).
+- PDF import checks free space first, uses smaller page pictures when space is tight, and stops with a clear message if the phone runs out of room.
+- Rotate and crop: after signatures or marks are removed, a banner offers Undo, and the warning says exactly what will be removed.
+- Search inside scans matches the start of words only (no more hits in the middle of a word). New switch to pause reading scans in the background and a button to delete the search text.
+- Backups: a failed cleanup of old backups is now shown as a warning, and a successful one is reported.
+- Tests: the free version's tests now run in every build, with a contract test that it has no online parts.
 - Phone check: Settings, About has a checklist of things to try on your phone, with a button that copies the ones not yet checked.
 - Build: the pure logic now lives in a separate core module (no Android parts) with its tests, checked on Windows and Linux in a new workflow. Groundwork for a Windows app.
 - Full version: Extra reading. Download more text reading languages (German, French, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Turkish, Arabic, Hindi, Chinese, Japanese, Korean) or the best quality English and Russian. Files are checked against a fixed checksum before use and can be deleted.

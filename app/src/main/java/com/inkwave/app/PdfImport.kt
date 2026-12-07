@@ -15,7 +15,6 @@ import java.io.FileOutputStream
 object PdfImport {
     const val MAX_PAGES = 500
     const val MAX_BYTES = 250L * 1024L * 1024L
-    private const val LONG_SIDE = 1800
     private const val THUMB_SIDE = 260
 
     sealed class Result {
@@ -25,6 +24,7 @@ object PdfImport {
         object TooBig : Result()
         object Failed : Result()
         object Cancelled : Result()
+        class NoSpace(val needMb: Long, val freeMb: Long) : Result()
     }
 
     /** Size in pixels for a page of [w] by [h] points, with the longer side at [longSide]. */
@@ -68,11 +68,19 @@ object PdfImport {
                 val count = r.pageCount
                 if (count < 1) return Result.Failed
                 if (count > MAX_PAGES) return Result.TooManyPages
+                // Every page becomes a picture too, so check the room before starting and use smaller pictures when it is tight.
+                val free = try { android.os.StatFs(ScanImg.scansDir(ctx).absolutePath).availableBytes } catch (e: Exception) { Long.MAX_VALUE }
+                val side = ImportBudget.chooseSide(count, 0, free)
+                if (side == 0) return Result.NoSpace(ImportBudget.mb(ImportBudget.needed(count, 0, ImportBudget.SIDES.last())), ImportBudget.mb(free))
                 for (n in 0 until count) {
                     if (cancel != null && cancel.cancelled) return Result.Cancelled
+                    if (n % 10 == 9) {
+                        val left = try { android.os.StatFs(ScanImg.scansDir(ctx).absolutePath).availableBytes } catch (e: Exception) { Long.MAX_VALUE }
+                        if (left < ImportBudget.MIN_FREE_DURING) return Result.NoSpace(ImportBudget.mb(ImportBudget.needed(count - n, 0, side)), ImportBudget.mb(left))
+                    }
                     val p = r.openPage(n)
                     try {
-                        val sz = pixelSize(p.width, p.height, LONG_SIDE)
+                        val sz = pixelSize(p.width, p.height, side)
                         val b = Bitmap.createBitmap(sz[0], sz[1], Bitmap.Config.ARGB_8888)
                         b.eraseColor(android.graphics.Color.WHITE)
                         p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

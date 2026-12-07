@@ -80,14 +80,32 @@ object LocalFolderBackup {
         return name
     }
 
+    /** Old backups are removed after a new one is saved. The result is kept so a failure is shown, not hidden. */
     fun prune(c: Context) {
+        var removed = 0
+        var failed = 0
         try {
             val list = versions(c)
             val drop = BackupVersions.toPrune(list.map { it.name }, keep(c)).toSet()
             for (v in list) if (v.name in drop) {
-                try { DocumentsContract.deleteDocument(c.contentResolver, v.uri) } catch (e: Exception) {}
+                val ok = try { DocumentsContract.deleteDocument(c.contentResolver, v.uri) } catch (e: Exception) { false }
+                if (ok) removed++ else failed++
             }
         } catch (e: Exception) {
+            failed = -1
+        }
+        prefs(c).edit().putInt("prune_removed", removed).putInt("prune_failed", failed).apply()
+    }
+
+    /** A short note about the last cleanup of old backups, or empty when all went well and nothing was removed. */
+    fun pruneNote(c: Context): String {
+        val r = prefs(c).getInt("prune_removed", 0)
+        val f = prefs(c).getInt("prune_failed", 0)
+        return when {
+            f < 0 -> tr("Warning: could not check old backups, so none were removed.", "Внимание: не удалось проверить старые копии, поэтому они не удалены.")
+            f > 0 -> tr("Warning: $f old backup(s) could not be removed. Check the folder.", "Внимание: старые копии не удалены: $f. Проверьте папку.")
+            r > 0 -> tr("Removed $r old backup(s).", "Удалено старых копий: $r.")
+            else -> ""
         }
     }
 

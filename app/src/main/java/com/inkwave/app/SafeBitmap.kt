@@ -7,17 +7,7 @@ import android.graphics.BitmapFactory
 object SafeBitmap {
     const val MAX_SIDE = 2600
 
-    /** Power of two so that the longest side ends up at most maxSide. */
-    fun sampleSize(w: Int, h: Int, maxSide: Int = MAX_SIDE): Int {
-        if (w <= 0 || h <= 0 || maxSide <= 0) return 1
-        var s = 1
-        var longest = maxOf(w, h)
-        while (longest / 2 >= maxSide) {
-            s *= 2
-            longest /= 2
-        }
-        return s
-    }
+    fun sampleSize(w: Int, h: Int, maxSide: Int = MAX_SIDE): Int = ImageBounds.sampleSize(w, h, maxSide)
 
     fun decode(path: String, maxSide: Int = MAX_SIDE): Bitmap? {
         return try {
@@ -26,7 +16,14 @@ object SafeBitmap {
             BitmapFactory.decodeFile(path, o)
             val d = BitmapFactory.Options()
             d.inSampleSize = sampleSize(o.outWidth, o.outHeight, maxSide)
-            BitmapFactory.decodeFile(path, d)
+            val b = BitmapFactory.decodeFile(path, d) ?: return null
+            // Sampling only halves, so finish with an exact fit: the longest side is never above maxSide.
+            val f = ImageBounds.fit(b.width, b.height, maxSide)
+            if (f[0] == b.width && f[1] == b.height) b else {
+                val sc = Bitmap.createScaledBitmap(b, f[0], f[1], true)
+                if (sc !== b) b.recycle()
+                sc
+            }
         } catch (e: Throwable) {
             null
         }

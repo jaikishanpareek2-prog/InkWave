@@ -939,6 +939,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
     androidx.compose.runtime.LaunchedEffect(refresh) {
         val job = this.coroutineContext[kotlinx.coroutines.Job]!!
         withContext(Dispatchers.Default) {
+            if (!IndexPrefs.enabled(ctx)) { reading = null; return@withContext }
             val todo = ScanIndexer.pending(ScanImg.scansDir(ctx))
             for ((i, d) in todo.withIndex()) {
                 if (!job.isActive) break

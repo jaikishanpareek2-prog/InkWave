@@ -654,7 +654,7 @@ class ScanEditActivity : ComponentActivity() {
             confirm = { ScTextBtn(tr("Remove and continue", "Убрать и продолжить"), { dlg = null; then() }) },
             dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
         ) {
-            InkText(tr("Changing this page will remove its signature and marks. Sign and mark last to avoid doing it twice.", "Если изменить эту страницу, её подпись и пометки будут убраны. Подписывай и рисуй в конце, чтобы не делать дважды."), size = 15, color = Ink.colors.text)
+            InkText(tr("Changing this page will remove " + marksText() + ". You can undo it right after. Sign and mark last to avoid doing it twice.", "Если изменить эту страницу, будут убраны " + marksText() + ". Сразу после этого можно отменить. Подписывай и рисуй в конце, чтобы не делать дважды."), size = 15, color = Ink.colors.text)
         }
     }
 
@@ -729,6 +729,13 @@ class ScanEditActivity : ComponentActivity() {
         render(false)
     }
 
+    private fun marksText(): String {
+        val p = page()
+        val sg = p.sigs.size
+        val mk = p.marks.size
+        return if (sg > 0 && mk > 0) tr("$sg signature(s) and $mk mark(s)", "подписи: $sg, пометки: $mk") else if (sg > 0) tr("$sg signature(s)", "подписи: $sg") else tr("$mk mark(s)", "пометки: $mk")
+    }
+
     private fun hasMarks(): Boolean = page().sigs.isNotEmpty() || page().marks.isNotEmpty()
 
     private fun rotate(deg: Int) {
@@ -741,6 +748,8 @@ class ScanEditActivity : ComponentActivity() {
 
     private fun doRotate(deg: Int) {
         val p = page()
+        val lost = hasMarks()
+        if (lost) rememberEdit(tr("Page rotated, signature and marks removed", "Страница повёрнута, подпись и пометки убраны"))
         p.rot = ((p.rot + deg) % 360 + 360) % 360
         clearSigs()
         render(true)
@@ -804,6 +813,7 @@ class ScanEditActivity : ComponentActivity() {
             dlg = ScanDlg.DelLast
             return
         }
+        editUndo = null
         lastDeleted = ScanSession.pages.removeAt(idx)
         lastDelIdx = idx
         if (idx >= ScanSession.pages.size) idx = ScanSession.pages.size - 1
@@ -827,7 +837,40 @@ class ScanEditActivity : ComponentActivity() {
         undoMsg = null
     }
 
+    // Undo for rotate and crop: the page keeps its picture, so putting back the old settings, signatures and marks is enough.
+    private var editUndo: (() -> Unit)? = null
+
+    private fun rememberEdit(msg: String) {
+        val pg = page()
+        val oldRot = pg.rot
+        val oldCorners = pg.corners?.copyOf()
+        val oldAuto = pg.auto
+        val oldSigs = ArrayList(pg.sigs)
+        val oldMarks = ArrayList(pg.marks)
+        editUndo = {
+            pg.rot = oldRot
+            pg.corners = oldCorners
+            pg.auto = oldAuto
+            pg.sigs.clear(); pg.sigs.addAll(oldSigs)
+            pg.marks.clear(); pg.marks.addAll(oldMarks)
+            val at = ScanSession.pages.indexOf(pg)
+            if (at >= 0) idx = at
+            updateCounter()
+            render(true)
+        }
+        lastDeleted = null
+        showUndo(msg)
+    }
+
     private fun undoDelete() {
+        val eu = editUndo
+        if (eu != null && lastDeleted == null) {
+            editUndo = null
+            hideUndoBanner()
+            eu()
+            return
+        }
+        editUndo = null
         val pg = lastDeleted ?: return
         lastDeleted = null
         hideUndoBanner()
@@ -1042,6 +1085,8 @@ class ScanEditActivity : ComponentActivity() {
 
     private fun doApplyCrop(corners: FloatArray) {
         val p = page()
+        val lost = hasMarks()
+        if (lost) rememberEdit(tr("Page cropped, signature and marks removed", "Страница обрезана, подпись и пометки убраны"))
         p.corners = corners
         p.auto = true
         clearSigs()

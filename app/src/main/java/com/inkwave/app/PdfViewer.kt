@@ -643,6 +643,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                             is PdfImport.Result.Locked -> pvMsg("locked")
                             is PdfImport.Result.TooManyPages -> tr("Too many pages to add (the limit is " + PdfImport.MAX_PAGES + ")", "Слишком много страниц (максимум " + PdfImport.MAX_PAGES + ")")
                             is PdfImport.Result.TooBig -> pvMsg("toobig")
+                            is PdfImport.Result.NoSpace -> tr("Not enough free space: about " + r.needMb + " MB needed, " + r.freeMb + " MB free", "Не хватает места: нужно около " + r.needMb + " МБ, свободно " + r.freeMb + " МБ")
                             else -> tr("Could not add this PDF", "Не удалось добавить этот PDF")
                         }
                         Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()

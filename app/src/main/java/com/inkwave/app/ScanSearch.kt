@@ -6,6 +6,22 @@ import java.io.File
 
 // Text of each scan, saved as ocr.txt inside the scan folder so search can find words inside documents.
 // Format: first line "INKWAVE_TEXT 1", then the text of every page separated by a form feed.
+object IndexPrefs {
+    private fun p(c: Context) = c.getSharedPreferences("inkwave_index", Context.MODE_PRIVATE)
+    fun enabled(c: Context): Boolean = p(c).getBoolean("on", true)
+    fun set(c: Context, v: Boolean) { p(c).edit().putBoolean("on", v).apply() }
+
+    /** Deletes the saved text of every scan. Search finds nothing in old scans until they are read again. */
+    fun clear(scansDir: File): Int {
+        var n = 0
+        scansDir.listFiles()?.forEach { d ->
+            val f = File(d, ScanText.FILE)
+            if (f.isFile && f.delete()) n++
+        }
+        return n
+    }
+}
+
 object ScanText {
     const val FILE = "ocr.txt"
     private const val HEAD = "INKWAVE_TEXT 1"
@@ -21,19 +37,14 @@ object ScanText {
 
     private fun norm(s: String): String = s.lowercase().replace(Regex("\\s+"), " ").trim()
 
-    // Every word typed must appear somewhere in the text (order does not matter).
-    fun matches(text: String, query: String): Boolean {
-        val words = norm(query).split(' ').filter { it.isNotEmpty() }
-        if (words.isEmpty()) return false
-        val t = norm(text)
-        return words.all { t.contains(it) }
-    }
+    // Every word typed must start a word in the text (order does not matter). No matches inside the middle of a word.
+    fun matches(text: String, query: String): Boolean = TextMatch.matches(text, query)
 
     // A short piece of text around the first typed word, for the result row.
     fun snippet(text: String, query: String, radius: Int = 36): String {
         val t = text.replace(Regex("\\s+"), " ").trim()
         val first = norm(query).split(' ').firstOrNull { it.isNotEmpty() } ?: return t.take(radius * 2)
-        val at = t.lowercase().indexOf(first)
+        val at = TextMatch.indexOfWord(t, first)
         if (at < 0) return t.take(radius * 2)
         val from = (at - radius).coerceAtLeast(0)
         val to = (at + first.length + radius).coerceAtMost(t.length)

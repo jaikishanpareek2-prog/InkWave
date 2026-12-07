@@ -45,7 +45,7 @@ jobs:
       - name: Fetch on device models
         run: sh scripts/fetch_models.sh
       - name: Unit tests and lint
-        run: ./gradlew :app:testFullDebugUnitTest :app:lintFullDebug :app:lintFreeDebug --stacktrace
+        run: ./gradlew :core:test :app:testFullDebugUnitTest :app:testFreeDebugUnitTest :app:lintFullDebug :app:lintFreeDebug --stacktrace
       - name: Require release signing key
         env:
           KS_B64: ${{ secrets.KS_B64 }}

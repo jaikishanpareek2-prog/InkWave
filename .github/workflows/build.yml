@@ -54,7 +54,7 @@ jobs:
       - name: Fetch on device models
         run: sh scripts/fetch_models.sh
       - name: Quality gates (tests and lint must pass before anything is built or published)
-        run: ./gradlew :core:test :app:testFullDebugUnitTest :app:lintFullDebug :app:lintFreeDebug --stacktrace
+        run: ./gradlew :core:test :app:testFullDebugUnitTest :app:testFreeDebugUnitTest :app:lintFullDebug :app:lintFreeDebug --stacktrace
       - name: Build
         run: ./gradlew :app:assembleFullRelease :app:assembleFreeRelease --stacktrace
       - name: Verify APK signature
