@@ -19,6 +19,12 @@ object SmartScan {
         c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putBoolean("tag", v).apply()
     }
 
+    fun onlineEnabled(c: Context): Boolean = NameOnline.available && c.getSharedPreferences(F, Context.MODE_PRIVATE).getBoolean("online", false)
+
+    fun setOnlineEnabled(c: Context, v: Boolean) {
+        c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putBoolean("online", v).apply()
+    }
+
     fun setEnabled(c: Context, v: Boolean) {
         c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putBoolean("on", v).apply()
     }
@@ -56,7 +62,7 @@ object SmartScan {
     }
 
     // Runs in the background after the scan is saved. Renames only if the person did not rename it meanwhile.
-    fun renameLater(dir: File, defaultName: String, onTag: ((String) -> Unit)? = null, readText: () -> String) {
+    fun renameLater(dir: File, defaultName: String, onTag: ((String) -> Unit)? = null, online: Boolean = false, readText: () -> String) {
         val t = Thread {
             try {
                 val text = readText()
@@ -64,9 +70,17 @@ object SmartScan {
                 val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 val sug = NameSuggest.suggest(text, ru, today) ?: return@Thread
                 val meta = File(dir, "meta.txt")
-                val lines = meta.readText().split("\n").toMutableList()
+                var lines = meta.readText().split("\n").toMutableList()
                 if (lines.isEmpty() || lines[0] != defaultName) return@Thread
-                lines[0] = sug.name
+                var finalName = sug.name
+                if (online) {
+                    val (words, tail) = NamePolish.wordsPart(finalName)
+                    val edits = NameOnline.check(words, ru)
+                    if (edits != null) finalName = NamePolish.apply(words, edits) + tail
+                }
+                lines = meta.readText().split("\n").toMutableList()
+                if (lines.isEmpty() || lines[0] != defaultName) return@Thread
+                lines[0] = finalName
                 meta.writeText(lines.joinToString("\n"))
                 val tg = sug.tag
                 if (tg != null && onTag != null) onTag(tg)

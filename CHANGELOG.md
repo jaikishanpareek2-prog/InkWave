@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Full version: optional online spelling fix for new scan names (off by default, only the short name is sent to LanguageTool, never the page).
 - New: Batch queue. Pick many PDFs, choose one action (compress, rotate, remove hidden details, lock with a password) and a folder. Results are saved as new files, originals stay untouched, failures are listed and can be retried.
 - New: Recovery center. One place for an unfinished scan, an unfinished PDF edit, the Trash and the last copy of folders, tags and favourites.
 - Scanner: smart names and tags. Receipts, invoices, contracts, statements, IDs, certificates and tickets are recognised on the phone, the scan is named after them (for receipts and invoices with the shop and the date on the paper) and gets a tag. Can be turned off in Settings.

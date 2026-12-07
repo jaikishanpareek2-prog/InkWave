@@ -1182,7 +1182,7 @@ class ScanEditActivity : ComponentActivity() {
                                 LibraryStore.write(libF, st)
                             }
                         }
-                    } else null) { SmartScan.readTitleText(act, first) }
+                    } else null, SmartScan.onlineEnabled(this)) { SmartScan.readTitleText(act, first) }
                 }
             } catch (e: Throwable) {
                 ok = false

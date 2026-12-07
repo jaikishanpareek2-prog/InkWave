@@ -236,6 +236,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val ctx = LocalContext.current; val c = Ink.colors
     var smart by remember { mutableStateOf(SmartScan.enabled(ctx)) }
     var autoTag by remember { mutableStateOf(SmartScan.tagEnabled(ctx)) }
+    var online by remember { mutableStateOf(SmartScan.onlineEnabled(ctx)) }
     InkGroup {
         InkToggleRow(
             RowPos.FIRST, tr("Smart helpers", "Умные помощники"),
@@ -243,10 +244,15 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
             smart, { smart = it; SmartScan.setEnabled(ctx, it) }
         ) { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }
         InkToggleRow(
-            RowPos.LAST, tr("Smart tags", "Умные теги"),
+            if (NameOnline.available) RowPos.MIDDLE else RowPos.LAST, tr("Smart tags", "Умные теги"),
             tr("Recognises receipts, invoices, contracts, IDs, tickets and more, names the scan after them and adds a tag.", "Узнаёт чеки, счета, договоры, документы, билеты и другое, называет скан по ним и добавляет тег."),
             autoTag, { autoTag = it; SmartScan.setTagEnabled(ctx, it) }
         ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        if (NameOnline.available) InkToggleRow(
+            RowPos.LAST, tr("Fix typos in names online", "Исправлять опечатки в названиях онлайн"),
+            tr("Sends only the short new name, never the page, to the LanguageTool service to fix small reading mistakes. Off by default.", "Отправляет в сервис LanguageTool только короткое название, не страницу, чтобы исправить мелкие ошибки чтения. По умолчанию выключено."),
+            online, { online = it; SmartScan.setOnlineEnabled(ctx, it) }
+        ) { InkIcon(IconKind.CLOUD, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }
     InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
