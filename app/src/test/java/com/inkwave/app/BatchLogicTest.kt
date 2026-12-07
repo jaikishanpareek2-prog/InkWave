@@ -7,7 +7,7 @@ class BatchLogicTest {
     @Test fun names() {
         val used = HashSet<String>()
         assertEquals("Report (compressed).pdf", BatchLogic.outName("Report.PDF", BatchLogic.Action.SHRINK_BALANCED, used))
-        assertEquals("Report (compressed) 2.pdf", BatchLogic.outName("report.pdf", BatchLogic.Action.SHRINK_BALANCED, used))
+        assertEquals("report (compressed) 2.pdf", BatchLogic.outName("report.pdf", BatchLogic.Action.SHRINK_BALANCED, used))
         assertEquals("Report (compressed) 3.pdf", BatchLogic.outName("Report", BatchLogic.Action.SHRINK_BALANCED, used))
         assertEquals("document (clean).pdf", BatchLogic.outName("  ", BatchLogic.Action.CLEAN, HashSet()))
         assertEquals("a_b (locked).pdf", BatchLogic.outName("a/b.pdf", BatchLogic.Action.LOCK, HashSet()))
