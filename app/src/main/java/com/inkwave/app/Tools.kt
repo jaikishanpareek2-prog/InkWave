@@ -520,7 +520,7 @@ class ToolActivity : ComponentActivity() {
     }
 
     // Cancel for the long runs (make a PDF, make pictures).
-    @Volatile private var job: JobCancel? = null
+    @Volatile internal var job: JobCancel? = null
     internal var cancelAction by mutableStateOf<(() -> Unit)?>(null)
 
     internal fun startJob(): JobCancel {

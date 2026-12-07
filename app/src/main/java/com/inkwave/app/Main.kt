@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
     internal var docMode = false
 
     // Cancel for long runs (Compress, Protect, Unlock, make a PDF).
-    @Volatile private var job: JobCancel? = null
+    @Volatile internal var job: JobCancel? = null
     internal var cancelAction by mutableStateOf<(() -> Unit)?>(null)
 
     internal fun startJob(): JobCancel {

@@ -178,7 +178,7 @@ internal fun EditPdfActivity.EditDialogs() {
     val bm = busyMsg
     if (bm != null) BusyDialog(bm, null)
     val su = savedUri
-    if (su != null) SavedPdfDialog(this@EditPdfActivity, su) { savedUri = null }
+    if (su != null) SavedPdfDialog(this, su) { savedUri = null }
     if (rasterAsk > 0) {
         val n = rasterAsk
         ScDialog(

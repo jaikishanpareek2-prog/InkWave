@@ -343,7 +343,7 @@ internal fun ToolActivity.ToolDialogs() {
         }
         is ToolDlg.Crop -> CropDialog()
         is ToolDlg.Layout -> LayoutDialog()
-        is ToolDlg.Saved -> SavedPdfDialog(this@ToolActivity, d.u) { dlg = null }
+        is ToolDlg.Saved -> SavedPdfDialog(this, d.u) { dlg = null }
         is ToolDlg.Leave -> ScDialog(
             title = tr("Leave without saving?", "Выйти без сохранения?"),
             onDismiss = { dlg = null },
