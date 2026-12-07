@@ -1,5 +1,7 @@
 package com.inkwave.app
 
+class ScanItem(val id: String, var name: String, val created: Long, val pages: Int)
+
 /** How the scan list is ordered. The number is what is saved in the settings. */
 enum class LibSort(val code: Int) {
     NEWEST(0), OLDEST(1), NAME(2), NAME_DESC(3), PAGES(4);

@@ -1,0 +1,97 @@
+package com.inkwave.app
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+/** A checklist of things to try on this phone. Ticks are kept on the phone only. */
+class DeviceCheckActivity : ComponentActivity() {
+    private var done by mutableStateOf<Set<String>>(emptySet())
+
+    private fun prefs() = getSharedPreferences("inkwave_checks", Context.MODE_PRIVATE)
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        done = prefs().getStringSet("done", emptySet())?.toSet() ?: emptySet()
+        setContent {
+            InkWaveTheme(ThemeStore.load(LocalContext.current)) {
+                InkSystemBars()
+                Screen()
+            }
+        }
+    }
+
+    private fun toggle(id: String) {
+        done = if (id in done) done - id else done + id
+        prefs().edit().putStringSet("done", HashSet(done)).apply()
+    }
+
+    private fun copyOpen() {
+        val ru = java.util.Locale.getDefault().language == "ru"
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("InkWave", DeviceChecks.notDone(done, ru)))
+        Toast.makeText(this, tr("Copied the unchecked list", "Список непроверенного скопирован"), Toast.LENGTH_SHORT).show()
+    }
+
+    @Composable
+    private fun Screen() {
+        val c = Ink.colors
+        val total = DeviceChecks.ALL.size
+        Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding()) {
+            ScTopBar(tr("Phone check", "Проверка на телефоне")) { finish() }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+                InkText(tr("Try each one on your phone and tick it. Send me the ones that did not work.", "Попробуйте каждый пункт на телефоне и отметьте. Пришлите мне те, что не сработали."), size = 14, color = c.subtle)
+                Spacer(Modifier.height(6.dp))
+                InkText("${done.size} / $total", size = 13, color = c.subtle)
+                Spacer(Modifier.height(8.dp))
+                for (area in DeviceChecks.areas()) {
+                    InkText(area, size = 13, color = c.primary, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    for (k in DeviceChecks.ALL.filter { it.area == area }) {
+                        ScSwitchRow(tr(k.en, k.ru), k.id in done, { toggle(k.id) })
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChip(tr("Copy the unchecked ones", "Копировать непроверенное")) { copyOpen() }
+                    ScChip(tr("Clear ticks", "Сбросить отметки")) { done = emptySet(); prefs().edit().remove("done").apply() }
+                }
+                Spacer(Modifier.height(30.dp))
+            }
+        }
+    }
+
+    companion object {
+        fun open(a: Activity) {
+            a.startActivity(Intent(a, DeviceCheckActivity::class.java))
+        }
+    }
+}

@@ -121,5 +121,6 @@ dependencies {
     "fullImplementation"("com.google.android.gms:play-services-auth:22.0.0")
     "fullImplementation"("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    implementation(project(":core"))
     testImplementation("junit:junit:4.13.2")
 }

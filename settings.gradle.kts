@@ -14,4 +14,5 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "InkWave"
+include(":core")
 include(":app")

@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Phone check: Settings, About has a checklist of things to try on your phone, with a button that copies the ones not yet checked.
+- Build: the pure logic now lives in a separate core module (no Android parts) with its tests, checked on Windows and Linux in a new workflow. Groundwork for a Windows app.
 - Full version: Extra reading. Download more text reading languages (German, French, Spanish, Italian, Portuguese, Dutch, Polish, Ukrainian, Turkish, Arabic, Hindi, Chinese, Japanese, Korean) or the best quality English and Russian. Files are checked against a fixed checksum before use and can be deleted.
 - Build: the publishing step is separate and the only one allowed to write; lint checks release builds too; get.sh also fetches the free APK.
 - Full version: optional online spelling fix for new scan names (off by default, only the short name is sent to LanguageTool, never the page).

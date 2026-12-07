@@ -57,7 +57,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class ScanItem(val id: String, var name: String, val created: Long, val pages: Int)
 
 sealed class LibDlg {
     class Actions(val si: ScanItem) : LibDlg()

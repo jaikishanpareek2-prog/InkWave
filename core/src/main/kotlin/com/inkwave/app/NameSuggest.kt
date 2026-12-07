@@ -59,7 +59,7 @@ object NameSuggest {
     fun suggest(text: String, ru: Boolean, today: String): Result? {
         val kind = kindOf(text)
         if (kind == Kind.OTHER) {
-            val title = SmartScan.titleFrom(text) ?: return null
+            val title = TitleGuess.titleFrom(text) ?: return null
             return Result(kind, cap("$title · $today"), null)
         }
         val lab = label(kind, ru)
