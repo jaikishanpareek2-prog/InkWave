@@ -1,5 +1,5 @@
 // Builds and tests only the pure core, with no Android SDK. Used by the Windows check:
-//   ./gradlew -c settings-core.gradle.kts :core:test
+//   ./gradlew -p ci-core :core:test
 pluginManagement {
     repositories {
         google()
@@ -18,3 +18,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "InkWaveCore"
 include(":core")
+project(":core").projectDir = file("../core")

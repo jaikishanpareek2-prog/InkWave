@@ -21,4 +21,4 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Test the core (no Android SDK needed)
-        run: ./gradlew -c settings-core.gradle.kts :core:test --stacktrace
+        run: ./gradlew -p ci-core :core:test --stacktrace
