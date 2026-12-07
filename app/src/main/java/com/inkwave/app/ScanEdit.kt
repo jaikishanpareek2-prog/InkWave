@@ -1171,7 +1171,18 @@ class ScanEditActivity : ComponentActivity() {
                     first.sigs.clear()
                     first.marks.clear()
                     val act = this
-                    SmartScan.renameLater(dir, name) { SmartScan.readTitleText(act, first) }
+                    val tagOn = SmartScan.tagEnabled(this)
+                    val libF = File(filesDir, "library.txt")
+                    SmartScan.renameLater(dir, name, if (tagOn) { tg ->
+                        synchronized(LibraryStore) {
+                            val st = LibraryStore.read(libF)
+                            val ct = LibTags.clean(tg)
+                            if (ct.isNotEmpty()) {
+                                st.tags.getOrPut(id) { LinkedHashSet() }.add(ct)
+                                LibraryStore.write(libF, st)
+                            }
+                        }
+                    } else null) { SmartScan.readTitleText(act, first) }
                 }
             } catch (e: Throwable) {
                 ok = false

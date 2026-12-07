@@ -134,15 +134,17 @@ val TOOLS = listOf(
     Tool(22, "Fill form", "Заполнить форму", "Type into PDF forms", "Заполни форму в PDF", SAFFRON, SKY, true),
     Tool(23, "PDF details", "Свойства PDF", "Title, author, hidden info", "Название, автор, скрытые данные", ORCHID, AQUA, true),
     Tool(24, "Cloud folders", "Облачные папки", "Nextcloud and WebDAV", "Nextcloud и WebDAV", SKY, AQUA, true),
-    Tool(25, "Receipts and cards", "Чеки и визитки", "Read a photo into fields", "Фото в поля", SKY, ORCHID, true)
+    Tool(25, "Receipts and cards", "Чеки и визитки", "Read a photo into fields", "Фото в поля", SKY, ORCHID, true),
+    Tool(26, "Batch queue", "Очередь файлов", "One action on many PDFs", "Одно действие для многих PDF", AQUA, SKY, true),
+    Tool(27, "Recovery center", "Центр восстановления", "Bring back drafts and trash", "Вернуть черновики и корзину", ORCHID, AQUA, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
 val SECTIONS = listOf(
     Triple("Arrange your pages", "Наведите порядок в страницах", listOf(0, 1, 2, 3, 15, 17, 18)),
     Triple("Change the file type", "Смените формат файла", listOf(4, 5, 14)),
-    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23)),
-    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11)),
+    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23, 26)),
+    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 27)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
     Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25) + (if (CloudDav.available) listOf(24) else emptyList()))
 )
@@ -446,6 +448,16 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
                 c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
             }
+            26 -> {
+                c.drawRoundRect(x + 0.18f * s, y + 0.30f * s, x + 0.66f * s, y + 0.80f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.34f * s, y + 0.18f * s, x + 0.82f * s, y + 0.68f * s, rr, rr, g)
+            }
+            27 -> {
+                c.drawCircle(x + 0.5f * s, y + 0.5f * s, 0.28f * s, g)
+                c.drawLine(x + 0.5f * s, y + 0.38f * s, x + 0.5f * s, y + 0.62f * s, g)
+                c.drawLine(x + 0.38f * s, y + 0.5f * s, x + 0.5f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.62f * s, y + 0.5f * s, x + 0.5f * s, y + 0.38f * s, g)
+            }
             25 -> {
                 c.drawRoundRect(x + 0.26f * s, y + 0.14f * s, x + 0.74f * s, y + 0.86f * s, rr, rr, g)
                 c.drawLine(x + 0.36f * s, y + 0.32f * s, x + 0.64f * s, y + 0.32f * s, g)
@@ -584,6 +596,14 @@ class MainActivity : ComponentActivity() {
             ei.addCategory(Intent.CATEGORY_OPENABLE)
             ei.type = "image/*"
             startActivityForResult(ei, 5)
+            return
+        }
+        if (t.id == 26) {
+            BatchActivity.open(this)
+            return
+        }
+        if (t.id == 27) {
+            RecoveryActivity.open(this)
             return
         }
         if (t.id == 25) {

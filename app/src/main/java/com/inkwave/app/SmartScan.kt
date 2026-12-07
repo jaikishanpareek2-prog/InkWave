@@ -13,6 +13,12 @@ object SmartScan {
 
     fun enabled(c: Context): Boolean = c.getSharedPreferences(F, Context.MODE_PRIVATE).getBoolean("on", true)
 
+    fun tagEnabled(c: Context): Boolean = c.getSharedPreferences(F, Context.MODE_PRIVATE).getBoolean("tag", true)
+
+    fun setTagEnabled(c: Context, v: Boolean) {
+        c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putBoolean("tag", v).apply()
+    }
+
     fun setEnabled(c: Context, v: Boolean) {
         c.getSharedPreferences(F, Context.MODE_PRIVATE).edit().putBoolean("on", v).apply()
     }
@@ -50,16 +56,20 @@ object SmartScan {
     }
 
     // Runs in the background after the scan is saved. Renames only if the person did not rename it meanwhile.
-    fun renameLater(dir: File, defaultName: String, readText: () -> String) {
+    fun renameLater(dir: File, defaultName: String, onTag: ((String) -> Unit)? = null, readText: () -> String) {
         val t = Thread {
             try {
-                val title = titleFrom(readText()) ?: return@Thread
+                val text = readText()
+                val ru = Locale.getDefault().language == "ru"
+                val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val sug = NameSuggest.suggest(text, ru, today) ?: return@Thread
                 val meta = File(dir, "meta.txt")
                 val lines = meta.readText().split("\n").toMutableList()
                 if (lines.isEmpty() || lines[0] != defaultName) return@Thread
-                val date = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date())
-                lines[0] = title + " \u00b7 " + date
+                lines[0] = sug.name
                 meta.writeText(lines.joinToString("\n"))
+                val tg = sug.tag
+                if (tg != null && onTag != null) onTag(tg)
             } catch (e: Throwable) {
             }
         }

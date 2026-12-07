@@ -3,6 +3,9 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New: Batch queue. Pick many PDFs, choose one action (compress, rotate, remove hidden details, lock with a password) and a folder. Results are saved as new files, originals stay untouched, failures are listed and can be retried.
+- New: Recovery center. One place for an unfinished scan, an unfinished PDF edit, the Trash and the last copy of folders, tags and favourites.
+- Scanner: smart names and tags. Receipts, invoices, contracts, statements, IDs, certificates and tickets are recognised on the phone, the scan is named after them (for receipts and invoices with the shop and the date on the paper) and gets a tag. Can be turned off in Settings.
 - New: Receipts and cards. Reads a photo of a receipt (shop, date, items, tax, total, CSV export) or a business card (name, title, company, phones, emails, sites, address, add to contacts) in English or Russian. Fields stay editable. In the full version the total can be converted with ECB rates.
 - Accessibility: screen reader names for round buttons, headings, switches that announce on or off, selected chips, busy messages read aloud, and 48 dp touch targets when a screen reader is on.
 - Viewer: Reading look (Normal, Night, Sepia, a dimmer, and Night when the phone is in dark mode). It changes only how pages look.

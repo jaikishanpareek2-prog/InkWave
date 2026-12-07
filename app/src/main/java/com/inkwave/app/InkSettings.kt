@@ -235,12 +235,18 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors
     var smart by remember { mutableStateOf(SmartScan.enabled(ctx)) }
+    var autoTag by remember { mutableStateOf(SmartScan.tagEnabled(ctx)) }
     InkGroup {
         InkToggleRow(
-            RowPos.ONLY, tr("Smart helpers", "Умные помощники"),
+            RowPos.FIRST, tr("Smart helpers", "Умные помощники"),
             tr("Names a new scan from its first words and picks a good filter for each page. Works on this phone, nothing is sent out.", "Называет новый скан по первым словам и подбирает фильтр для каждой страницы. Работает на телефоне, ничего не отправляется."),
             smart, { smart = it; SmartScan.setEnabled(ctx, it) }
         ) { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkToggleRow(
+            RowPos.LAST, tr("Smart tags", "Умные теги"),
+            tr("Recognises receipts, invoices, contracts, IDs, tickets and more, names the scan after them and adds a tag.", "Узнаёт чеки, счета, договоры, документы, билеты и другое, называет скан по ним и добавляет тег."),
+            autoTag, { autoTag = it; SmartScan.setTagEnabled(ctx, it) }
+        ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }
     InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
