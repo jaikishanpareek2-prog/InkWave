@@ -42,7 +42,7 @@ class ModelsActivity : ComponentActivity() {
         setContent {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
                 InkSystemBars()
-                Screen()
+                PageFrame { Screen() }
             }
         }
     }
@@ -63,7 +63,7 @@ class ModelsActivity : ComponentActivity() {
                 if (PackFetch.download(p, tmp, { n -> runOnUiThread { done = n } }, { j.cancelled })) {
                     if (ModelPacks.install(tmp, filesDir, p)) ok = true else tooBad = true
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             } finally {
                 TempFiles.delete(tmp)
             }

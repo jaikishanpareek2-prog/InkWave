@@ -126,7 +126,7 @@ object ScanIndexer {
             val bmp: Bitmap = SafeBitmap.decode(File(dir, "p$n.jpg").absolutePath, 2200) ?: return false
             try {
                 pages.add(OcrKit.readText(c, bmp, lang()))
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 return false
             } finally {
                 bmp.recycle()

@@ -1,5 +1,6 @@
 package com.inkwave.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
@@ -344,5 +345,14 @@ fun ScSwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         InkText(text, size = 15, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
         InkSwitch(checked)
+    }
+}
+
+
+/** Keeps simple list and form screens at a comfortable width on wide screens and in landscape. */
+@Composable
+fun PageFrame(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) { content() }
     }
 }

@@ -52,10 +52,10 @@ object PdfFromJpegs {
             }
             out.outputStream().use { doc.save(it) }
             true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             false
         } finally {
-            try { doc.close() } catch (e: Throwable) { }
+            try { doc.close() } catch (e: Throwable) { Diag.handle(e); }
         }
     }
 }

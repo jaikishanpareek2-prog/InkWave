@@ -214,7 +214,7 @@ private class PvDoc(val r: PdfRenderer, val pfd: ParcelFileDescriptor, val dims:
                 } finally {
                     p.close()
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 null
             }
         }
@@ -317,7 +317,7 @@ private fun pvOpen(ctx: Context, uri: Uri, nameUri: Uri = uri): PvState {
     } catch (e: SecurityException) {
         try { pfd?.close() } catch (x: Exception) {}
         return PvState.Locked
-    } catch (e: Throwable) {
+    } catch (e: Throwable) { Diag.handle(e);
         try { pfd?.close() } catch (x: Exception) {}
         return PvState.Fail(pvMsg("broken"))
     }

@@ -991,7 +991,7 @@ class ToolActivity : ComponentActivity() {
                         FileOutputStream(File(cacheDir, "sign_page.jpg")).use { rb.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                         ok = true
                     }
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                     ok = false
                 }
                 runOnUiThread {
@@ -1035,7 +1035,7 @@ class ToolActivity : ComponentActivity() {
                     FileOutputStream(File(cacheDir, "markup_page.jpg")).use { rb.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                     ok = true
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ok = false
             }
             runOnUiThread {
@@ -1094,7 +1094,7 @@ class ToolActivity : ComponentActivity() {
                         j.check()
                         runOnUiThread { if (!j.cancelled) busyMsg = tr("Page ", "Страница ") + n + " / " + snap.size }
                     }
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                     false
                 }
             }
@@ -1154,17 +1154,17 @@ class ToolActivity : ComponentActivity() {
             if (n == 0) return false
             FileOutputStream(out).use { o -> target.save(o) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             try {
                 target.close()
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
             for (sd in sources.values) {
                 try {
                     sd.close()
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                 }
             }
         }
@@ -1395,13 +1395,13 @@ class ToolActivity : ComponentActivity() {
             }
             var ok = try {
                 keep(out, prog)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 false
             }
             if (!ok && !j.cancelled) {
                 ok = try {
                     fallback(out, prog)
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                     false
                 }
             }
@@ -1490,17 +1490,17 @@ class ToolActivity : ComponentActivity() {
             if (n == 0) return false
             FileOutputStream(out).use { o -> target.save(o) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             try {
                 target.close()
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
             for (sd in sources.values) {
                 try {
                     sd.close()
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                 }
             }
         }
@@ -1657,21 +1657,21 @@ class ToolActivity : ComponentActivity() {
             if (n == 0) return false
             FileOutputStream(out).use { o -> target.save(o) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             try {
                 cs?.close()
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
             try {
                 target.close()
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
             for (sd in sources.values) {
                 try {
                     sd.close()
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                 }
             }
         }

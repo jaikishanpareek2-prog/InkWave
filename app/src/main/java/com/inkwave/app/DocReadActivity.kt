@@ -85,7 +85,7 @@ class DocReadActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
                 InkSystemBars()
                 BackHandler { if (busy == null) finish() }
-                Screen()
+                PageFrame { Screen() }
                 val m = busy
                 if (m != null) BusyDialog(m, null)
             }
@@ -100,7 +100,7 @@ class DocReadActivity : ComponentActivity() {
             try {
                 val bm = PhotoLoad.decode(this, u, 2200, 0)
                 if (bm != null) text = OcrKit.readText(this, bm, lang, true)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 text = ""
             }
             runOnUiThread {

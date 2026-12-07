@@ -101,7 +101,7 @@ class FormFillActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
                 InkSystemBars()
                 BackHandler { if (busy == null) tryLeave() }
-                Screen()
+                PageFrame { Screen() }
                 val m = busy
                 if (m != null) BusyDialog(m, null)
                 if (leaveDlg) {
@@ -200,7 +200,7 @@ class FormFillActivity : ComponentActivity() {
                 }
             } catch (e: InvalidPasswordException) {
                 st = 3
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 st = 4
             }
             runOnUiThread {
@@ -264,7 +264,7 @@ class FormFillActivity : ComponentActivity() {
                     FileOutputStream(o).use { doc.save(it) }
                 }
                 out = o
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 out = null
             }
             runOnUiThread {

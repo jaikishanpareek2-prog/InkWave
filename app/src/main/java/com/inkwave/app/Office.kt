@@ -1206,7 +1206,7 @@ object OfPdf {
             pg.close()
             FileOutputStream(out).use { pdf.writeTo(it) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             pdf.close()
@@ -1347,7 +1347,7 @@ object OfPdf {
             pg.close()
             FileOutputStream(out).use { pdf.writeTo(it) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             pdf.close()
@@ -1452,7 +1452,7 @@ object OfficeKit {
             return OfResult(false, 0, "toobig")
         } catch (e: IllegalStateException) {
             return OfResult(false, 0, if (e.message == "toobig") "toobig" else "broken")
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return OfResult(false, 0, "broken")
         }
     }

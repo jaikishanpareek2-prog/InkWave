@@ -21,7 +21,7 @@ object AppLang {
     fun choice(c: Context): String = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("lang", SYSTEM) ?: SYSTEM
 
     fun apply(c: Context) {
-        val s = sys ?: (try { android.content.res.Resources.getSystem().configuration.locales[0] } catch (e: Throwable) { Locale.getDefault() }).also { sys = it }
+        val s = sys ?: (try { android.content.res.Resources.getSystem().configuration.locales[0] } catch (e: Throwable) { Diag.handle(e); Locale.getDefault() }).also { sys = it }
         val code = codeFor(choice(c), s.language)
         Locale.setDefault(if (code == s.language) s else Locale(code))
     }

@@ -24,7 +24,7 @@ object SafeBitmap {
                 if (sc !== b) b.recycle()
                 sc
             }
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             null
         }
     }

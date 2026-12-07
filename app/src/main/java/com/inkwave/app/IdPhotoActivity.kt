@@ -178,7 +178,7 @@ class IdPhotoActivity : ComponentActivity() {
                 }
             } catch (e: JobCancelled) {
                 return@Thread
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 result = null
             }
             runOnUiThread {
@@ -225,7 +225,7 @@ class IdPhotoActivity : ComponentActivity() {
                 val out = Matte.compose(px, Matte.alpha(p, e), bg)
                 bm = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
                 bm.setPixels(out, 0, b.width, 0, 0, b.width, b.height)
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 bm = null
             }
             runOnUiThread {
@@ -424,7 +424,7 @@ class IdPhotoActivity : ComponentActivity() {
                 page.compress(Bitmap.CompressFormat.JPEG, 95, bo)
                 val data = Jfif.setDpi(bo.toByteArray(), IdPhoto.DPI)
                 contentResolver.openOutputStream(u)?.use { o -> o.write(data) } ?: run { ok = false }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ok = false
             }
             runOnUiThread {

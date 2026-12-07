@@ -23,7 +23,7 @@ object PageFinder {
     private val ready: Boolean by lazy {
         try {
             OpenCVLoader.initLocal()
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             false
         }
     }
@@ -34,7 +34,7 @@ object PageFinder {
         if (ready) {
             classic = try {
                 withOpenCv(gray)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 null
             }
         }
@@ -43,7 +43,7 @@ object PageFinder {
         val ai = if (ready) {
             try {
                 fromModel(c, px, w, h)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 null
             }
         } else null

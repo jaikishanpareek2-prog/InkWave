@@ -892,7 +892,7 @@ class LibraryActivity : ComponentActivity() {
             value = withContext(Dispatchers.IO) {
                 try {
                     BitmapFactory.decodeFile(File(File(ScanTrash.dir(filesDir), t.id), "thumb.jpg").absolutePath)
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                     null
                 }
             }
@@ -984,7 +984,7 @@ class LibraryActivity : ComponentActivity() {
             val b = BitmapFactory.decodeFile(File(File(ScanImg.scansDir(this), si.id), "thumb.jpg").absolutePath)
             if (b != null) thumbs.put(si.id, b)
             b
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             null
         }
     }
@@ -995,7 +995,7 @@ class LibraryActivity : ComponentActivity() {
         val dir = ScanImg.scansDir(this)
         val files = filesDir
         Thread {
-            val st = try { LibraryStore.read(libFile()) } catch (e: Throwable) { null }
+            val st = try { LibraryStore.read(libFile()) } catch (e: Throwable) { Diag.handle(e); null }
             val tr0 = ArrayList<TrashedScan>()
             try {
                 ScanTrash.purgeExpired(files, System.currentTimeMillis())
@@ -1211,7 +1211,7 @@ class LibraryActivity : ComponentActivity() {
                     j.check()
                     runOnUiThread { if (!j.cancelled) busyMsg = tr("Page ", "Страница ") + n + " / " + total }
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 false
             }
             runOnUiThread {

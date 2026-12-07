@@ -52,7 +52,7 @@ object PageModel {
             val m = ByteArray(SIDE * SIDE)
             for (i in m.indices) m[i] = if (fb.get() > 0f) 255.toByte() else 0
             m
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             if (e is java.io.IOException) broken = true
             null
         }

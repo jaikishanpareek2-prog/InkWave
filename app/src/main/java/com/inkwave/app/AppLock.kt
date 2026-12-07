@@ -166,6 +166,7 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         CrashNote.install(base)
+        Diag.init(base)
     }
 
     private var startedActivities = 0

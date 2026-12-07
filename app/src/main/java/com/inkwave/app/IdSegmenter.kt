@@ -68,10 +68,10 @@ object IdSegmenter {
             return Matte.upscale(prob, ow, oh, bmp.width, bmp.height)
         } catch (e: JobCancelled) {
             throw e
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return null
         } finally {
-            try { interp?.close() } catch (e: Throwable) { }
+            try { interp?.close() } catch (e: Throwable) { Diag.handle(e); }
         }
     }
 }

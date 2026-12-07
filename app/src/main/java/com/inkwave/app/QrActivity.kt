@@ -275,12 +275,12 @@ class QrActivity : ComponentActivity() {
             bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             detBmp = bmp
         }
-        try { v.getBitmap(bmp) } catch (e: Throwable) { return }
+        try { v.getBitmap(bmp) } catch (e: Throwable) { Diag.handle(e); return }
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, 0, 0, w, h)
         decoding = true
         exec.execute {
-            val hit = try { CodeDecode.decode(px, w, h) } catch (e: Throwable) { null }
+            val hit = try { CodeDecode.decode(px, w, h) } catch (e: Throwable) { Diag.handle(e); null }
             runOnUiThread {
                 decoding = false
                 if (hit != null && info == null && !showHistory) found(hit)
@@ -305,7 +305,7 @@ class QrActivity : ComponentActivity() {
                         hit = CodeDecode.decode(p2, sm.width, sm.height)
                     }
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
             runOnUiThread {
                 val h = hit

@@ -113,7 +113,7 @@ object PhotoLoad {
                 bmp = b2
             }
             return bmp
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return null
         }
     }
@@ -157,7 +157,7 @@ class PhotosToPdfActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(ctx)) {
                 InkSystemBars()
                 BackHandler { finish() }
-                Screen()
+                PageFrame { Screen() }
                 val bm = busyMsg
                 if (bm != null) BusyDialog(bm, { job?.cancel(); busyMsg = null })
                 val t = tapped
@@ -282,7 +282,7 @@ class PhotosToPdfActivity : ComponentActivity() {
                     bmp.recycle()
                 }
                 if (ok && !j.cancelled) ok = PdfFromJpegs.make(this, tmp, out, spec) { j.cancelled }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ok = false
             }
             for (f in tmp) TempFiles.delete(f)

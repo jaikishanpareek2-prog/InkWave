@@ -1362,7 +1362,7 @@ object OfOld {
             return OfOldResult(null, null, "unsupported")
         } catch (e: OutOfMemoryError) {
             return OfOldResult(null, null, "toobig")
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return OfOldResult(null, null, "broken")
         }
     }

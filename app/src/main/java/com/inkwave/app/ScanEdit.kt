@@ -930,7 +930,7 @@ class ScanEditActivity : ComponentActivity() {
         exec.execute {
             val txt = try {
                 OcrKit.readText(this, src, lang, block)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ""
             }
             runOnUiThread {
@@ -976,7 +976,7 @@ class ScanEditActivity : ComponentActivity() {
                     FileOutputStream(File(cacheDir, "markup_page.jpg")).use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                     ok = true
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ok = false
             }
             runOnUiThread {
@@ -1063,7 +1063,7 @@ class ScanEditActivity : ComponentActivity() {
             val px = IntArray(b.width * b.height)
             b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
             PageFinder.find(this, px, b.width, b.height)
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             null
         }
         if (r == null) toast(tr("Could not find the page edges", "Не удалось найти края страницы")) else cropCorners = r.corners
@@ -1144,7 +1144,7 @@ class ScanEditActivity : ComponentActivity() {
                     FileOutputStream(File(cacheDir, "sign_page.jpg")).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                     ok = true
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ok = false
             }
             runOnUiThread {
@@ -1180,10 +1180,10 @@ class ScanEditActivity : ComponentActivity() {
                 for ((pi, p) in snap.withIndex()) {
                     var b: Bitmap? = try {
                         ScanImg.process(p, side, true)
-                    } catch (e: Throwable) {
+                    } catch (e: Throwable) { Diag.handle(e);
                         null
                     }
-                    if (b == null && side > 2000) b = try { ScanImg.process(p, 2000, true) } catch (e: Throwable) { null }
+                    if (b == null && side > 2000) b = try { ScanImg.process(p, 2000, true) } catch (e: Throwable) { Diag.handle(e); null }
                     if (b == null) {
                         failedPage = pi + 1
                         break
@@ -1237,9 +1237,9 @@ class ScanEditActivity : ComponentActivity() {
                         }
                     } else null, SmartScan.onlineEnabled(this)) { SmartScan.readTitleText(act, first) }
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 ok = false
-                try { File(ScanImg.scansDir(this), id).deleteRecursively() } catch (x: Throwable) { }
+                try { File(ScanImg.scansDir(this), id).deleteRecursively() } catch (x: Throwable) { Diag.handle(x); }
             }
             runOnUiThread {
                 busyMsg = null

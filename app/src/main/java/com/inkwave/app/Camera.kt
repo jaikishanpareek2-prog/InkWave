@@ -176,7 +176,7 @@ class CameraActivity : ComponentActivity() {
                 else -> 0
             }
             if (fres != 0) face = resources.getFont(fres)
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
         }
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
@@ -523,7 +523,7 @@ class CameraActivity : ComponentActivity() {
         }
         try {
             tv.getBitmap(bmp)
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return
         }
         val px = IntArray(dw * dh)
@@ -533,7 +533,7 @@ class CameraActivity : ComponentActivity() {
             var res: DocDetect.Result? = null
             try {
                 res = PageFinder.find(this, px, dw, dh)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
             val found = res?.corners
             runOnUiThread {
@@ -573,7 +573,7 @@ class CameraActivity : ComponentActivity() {
             b.getPixels(px, 0, w, 0, 0, w, h)
             val r = PageFinder.find(this, px, w, h)
             if (r != null && r.score >= 0.5f) r.corners else null
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             null
         }
     }

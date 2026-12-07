@@ -45,7 +45,7 @@ class DeviceCheckActivity : ComponentActivity() {
         setContent {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
                 InkSystemBars()
-                Screen()
+                PageFrame { Screen() }
             }
         }
     }
@@ -60,6 +60,13 @@ class DeviceCheckActivity : ComponentActivity() {
         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("InkWave", DeviceChecks.notDone(done, ru)))
         Toast.makeText(this, tr("Copied the unchecked list", "Список непроверенного скопирован"), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun copyLog() {
+        val t = Diag.text(this)
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("InkWave", if (t.isBlank()) "No problems logged." else t))
+        Toast.makeText(this, if (t.isBlank()) tr("Nothing logged yet. 💛", "Пока ничего не записано. 💛") else tr("Problem log copied", "Журнал проблем скопирован"), Toast.LENGTH_SHORT).show()
     }
 
     @Composable
@@ -84,6 +91,13 @@ class DeviceCheckActivity : ComponentActivity() {
                     ScChip(tr("Copy the unchecked ones", "Копировать непроверенное")) { copyOpen() }
                     ScChip(tr("Clear ticks", "Сбросить отметки")) { done = emptySet(); prefs().edit().remove("done").apply() }
                 }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChip(tr("Copy problem log", "Копировать журнал проблем")) { copyLog() }
+                    ScChip(tr("Clear log", "Очистить журнал")) { Diag.clear(this@DeviceCheckActivity) }
+                }
+                Spacer(Modifier.height(6.dp))
+                InkText(tr("The log has only the time, the kind of error and the place in the code. Never your documents.", "В журнале только время, тип ошибки и место в коде. Никогда не ваши документы."), size = 12, color = Ink.colors.subtle)
                 Spacer(Modifier.height(30.dp))
             }
         }

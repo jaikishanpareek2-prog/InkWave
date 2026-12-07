@@ -172,7 +172,7 @@ private class OfHolder(val r: PdfRenderer, val pfd: ParcelFileDescriptor, val di
                 p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 p.close()
                 b
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 null
             }
         }
@@ -269,7 +269,7 @@ private fun PagesView(st: OfState.Ready, modifier: Modifier, onSave: () -> Unit)
                 p.close()
             }
             OfHolder(r, pfd, dims)
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             null
         }
     }

@@ -83,20 +83,20 @@ object PvText {
                         onProgress(i, minOf(n, MAX_PAGES))
                         st.startPage = i
                         st.endPage = i
-                        pages.add(try { st.getText(doc) } catch (e: Throwable) { "" })
+                        pages.add(try { st.getText(doc) } catch (e: Throwable) { Diag.handle(e); "" })
                     }
                 }
                 val outline = ArrayList<PvOutline>()
                 try {
                     val root = doc.documentCatalog.documentOutline
                     if (root != null) walk(doc, root, 0, outline)
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                 }
                 return PvTextInfo(pages, outline)
             } finally {
-                try { doc.close() } catch (e: Throwable) { }
+                try { doc.close() } catch (e: Throwable) { Diag.handle(e); }
             }
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return null
         }
     }
@@ -107,7 +107,7 @@ object PvText {
             val page = try {
                 val pg = item.findDestinationPage(doc)
                 if (pg != null) doc.pages.indexOf(pg) else -1
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 -1
             }
             val title = (item.title ?: "").replace(Regex("\\s+"), " ").trim()
@@ -130,12 +130,12 @@ object PvUnlock {
                 doc.isAllSecurityToBeRemoved = true
                 out.outputStream().use { doc.save(it) }
             } finally {
-                try { doc.close() } catch (e: Throwable) { }
+                try { doc.close() } catch (e: Throwable) { Diag.handle(e); }
             }
             return PvUnlockResult.OK
         } catch (e: InvalidPasswordException) {
             return PvUnlockResult.WRONG
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return PvUnlockResult.FAIL
         }
     }

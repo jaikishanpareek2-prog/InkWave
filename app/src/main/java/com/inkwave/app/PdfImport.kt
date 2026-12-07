@@ -102,7 +102,7 @@ object PdfImport {
             } finally {
                 r.close()
             }
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return Result.Failed
         } finally {
             if (!done) dir.deleteRecursively()

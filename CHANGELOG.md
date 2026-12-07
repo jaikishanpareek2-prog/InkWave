@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Landscape and wide screens: Library, Edit PDF, Tools, Settings, Batch queue, Recovery, Extra reading, Receipts and cards, PDF details, Fill form, Photos to PDF, Cloud folders and Phone check now rotate. Simple list and form screens keep a comfortable width. The camera, scan editor, Home, code scanner, ID photo and Erase stay portrait.
+- Errors: about 120 broad catches now go through one handler. Fatal system errors are no longer swallowed, and every other caught error is noted in a small problem log (time, kind of error, place in the code, never document content). Phone check can copy or clear it.
 - Fix: pictures are now always brought to the size limit (a 4000 px photo no longer stays at full size).
 - PDF import checks free space first, uses smaller page pictures when space is tight, and stops with a clear message if the phone runs out of room.
 - Rotate and crop: after signatures or marks are removed, a banner offers Undo, and the warning says exactly what will be removed.

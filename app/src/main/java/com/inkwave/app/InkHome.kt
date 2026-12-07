@@ -137,7 +137,7 @@ fun loadRecents(ctx: Context, limit: Int): RecentData {
         for (r in metas.take(limit)) {
             val tb = try {
                 BitmapFactory.decodeFile(File(File(ScanImg.scansDir(ctx), r.id), "thumb.jpg").absolutePath)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 null
             }
             out.add(RecentDoc(r.id, r.name, r.created, r.pages, tb?.asImageBitmap()))

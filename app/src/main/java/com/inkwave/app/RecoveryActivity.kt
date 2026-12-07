@@ -55,7 +55,7 @@ class RecoveryActivity : ComponentActivity() {
         setContent {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
                 InkSystemBars()
-                Screen()
+                PageFrame { Screen() }
             }
         }
     }

@@ -70,7 +70,7 @@ class BatchActivity : ComponentActivity() {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
                 InkSystemBars()
                 BackHandler { if (running) job?.cancel() else finish() }
-                Screen()
+                PageFrame { Screen() }
             }
         }
     }
@@ -130,7 +130,7 @@ class BatchActivity : ComponentActivity() {
                     }
                 } catch (e: JobCancelled) {
                     it.state = BatchLogic.State.WAITING
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                     it.state = BatchLogic.State.FAILED
                     it.note = tr("Could not process this PDF", "Не удалось обработать этот PDF")
                 } finally {

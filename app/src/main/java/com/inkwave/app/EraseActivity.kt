@@ -298,7 +298,7 @@ class EraseActivity : ComponentActivity() {
                 }
             } catch (e: JobCancelled) {
                 out = null
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 failed = true
             }
             runOnUiThread {

@@ -53,7 +53,7 @@ object BlurCheck {
             val m = s1 / n
             val lapVar = s2 / n - m * m
             lapVar / std2 < 0.45
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             false
         }
     }

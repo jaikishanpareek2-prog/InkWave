@@ -11,7 +11,7 @@ object OcrLayout {
     private fun ensure(c: Context, lang: String): Boolean = try {
         OcrData.base(c, lang)
         true
-    } catch (t: Throwable) {
+    } catch (t: Throwable) { Diag.handle(t);
         false
     }
 

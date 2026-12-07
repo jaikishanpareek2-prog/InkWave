@@ -749,7 +749,7 @@ class EditPdfActivity : ComponentActivity() {
                 var doc: PDDocument? = null
                 try {
                     doc = FileInputStream(f).use { PDDocument.load(it) }
-                } catch (t: Throwable) {
+                } catch (t: Throwable) { Diag.handle(t);
                     doc = null
                 }
                 srcFile = f
@@ -759,7 +759,7 @@ class EditPdfActivity : ComponentActivity() {
                 sizes.clear()
                 sizes.addAll(szs)
                 ok = szs.isNotEmpty()
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 ok = false
             }
             ui.post {
@@ -826,7 +826,7 @@ class EditPdfActivity : ComponentActivity() {
                         blocksOf[src] = bl
                     }
                 }
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 if (!blocksOf.containsKey(src)) blocksOf[src] = emptyList()
             }
             ui.post {
@@ -853,7 +853,7 @@ class EditPdfActivity : ComponentActivity() {
         var out: List<EBlock> = emptyList()
         try {
             out = OcrLayout.parse(OcrLayout.hocr(this, bmp), sc)
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
         } finally {
             bmp.recycle()
         }
@@ -874,7 +874,7 @@ class EditPdfActivity : ComponentActivity() {
                     var nm = ""
                     try {
                         nm = a.font.name ?: ""
-                    } catch (t: Throwable) {
+                    } catch (t: Throwable) { Diag.handle(t);
                     }
                     val low = nm.lowercase()
                     val bold = low.contains("bold") || low.contains("black") || low.contains("heavy")
@@ -887,7 +887,7 @@ class EditPdfActivity : ComponentActivity() {
             st.setStartPage(src + 1)
             st.setEndPage(src + 1)
             st.getText(doc)
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
         }
         val out = ArrayList<EBlock>()
         for (w in words) {
@@ -1146,7 +1146,7 @@ class EditPdfActivity : ComponentActivity() {
                     try {
                         val ex = contentResolver.openInputStream(u)?.use { ExifInterface(it) }
                         if (ex != null) ori = ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
-                    } catch (t: Throwable) {
+                    } catch (t: Throwable) { Diag.handle(t);
                     }
                     val deg = if (ori == 6) 90f else if (ori == 3) 180f else if (ori == 8) 270f else 0f
                     if (deg != 0f) {
@@ -1158,7 +1158,7 @@ class EditPdfActivity : ComponentActivity() {
                     }
                 }
                 bmp = b
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 bmp = null
             }
             ui.post {
@@ -1233,7 +1233,7 @@ class EditPdfActivity : ComponentActivity() {
         exec.execute {
             val ok = try {
                 buildOutput(snap, out)
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 false
             }
             ui.post {
@@ -1328,7 +1328,7 @@ class EditPdfActivity : ComponentActivity() {
                                 keep.add(a)
                             }
                         }
-                    } catch (t: Throwable) {
+                    } catch (t: Throwable) { Diag.handle(t);
                         keep.clear()
                     }
                 }
@@ -1336,20 +1336,20 @@ class EditPdfActivity : ComponentActivity() {
             }
             FileOutputStream(out).use { tg.save(it) }
             ok = true
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
             ok = false
         } finally {
             try {
                 target?.close()
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
             }
             try {
                 ep?.close()
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
             }
             try {
                 sd?.close()
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
             }
             TempFiles.delete(editedFile)
         }
@@ -1360,7 +1360,7 @@ class EditPdfActivity : ComponentActivity() {
             for (pos in snap.indices) rasterPage(r, all, snap[pos], pos)
             FileOutputStream(out).use { all.writeTo(it) }
             return true
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
             return false
         } finally {
             all.close()
@@ -1376,7 +1376,7 @@ class EditPdfActivity : ComponentActivity() {
                 contentResolver.openOutputStream(u)?.use { o ->
                     FileInputStream(src).use { it.copyTo(o) }
                 }
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 ok = false
             }
             runOnUiThread {
@@ -1422,7 +1422,7 @@ class EditPdfActivity : ComponentActivity() {
                 val tmp = File(d, EditDraft.STATE + ".tmp")
                 tmp.writeText(text)
                 if (!tmp.renameTo(File(d, EditDraft.STATE))) tmp.delete()
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
             }
         }.start()
     }
@@ -1442,7 +1442,7 @@ class EditPdfActivity : ComponentActivity() {
                         loaded[id] = b
                     }
                 }
-            } catch (t: Throwable) {
+            } catch (t: Throwable) { Diag.handle(t);
                 parsed = null
             }
             ui.post {
@@ -1467,15 +1467,15 @@ class EditPdfActivity : ComponentActivity() {
         exec.shutdown()
         try {
             renderer?.close()
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
         }
         try {
             pfd?.close()
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
         }
         try {
             pdDoc?.close()
-        } catch (t: Throwable) {
+        } catch (t: Throwable) { Diag.handle(t);
         }
         if (isFinishing) {
             TempFiles.delete(srcFile)

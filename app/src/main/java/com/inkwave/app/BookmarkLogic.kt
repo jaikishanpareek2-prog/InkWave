@@ -90,11 +90,11 @@ object BookmarkExport {
                 o.use { doc.save(it) }
                 return 0
             } finally {
-                try { doc.close() } catch (e: Throwable) { }
+                try { doc.close() } catch (e: Throwable) { Diag.handle(e); }
             }
         } catch (e: InvalidPasswordException) {
             return 1
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return 2
         }
     }

@@ -38,10 +38,10 @@ object SmartScan {
             var t = OcrKit.readText(act, bmp, "eng", false)
             if (titleFrom(t) == null) t = OcrKit.readText(act, bmp, "rus", false)
             t
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             ""
         } finally {
-            try { bmp.recycle() } catch (e: Throwable) { }
+            try { bmp.recycle() } catch (e: Throwable) { Diag.handle(e); }
         }
     }
 
@@ -68,7 +68,7 @@ object SmartScan {
                 meta.writeText(lines.joinToString("\n"))
                 val tg = sug.tag
                 if (tg != null && onTag != null) onTag(tg)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
         }
         t.priority = Thread.MIN_PRIORITY

@@ -383,7 +383,7 @@ class BackupRestoreActivity : ComponentActivity() {
                 "NEEDPW"
             } catch (e: BackupCrypto.WrongPassword) {
                 "WRONGPW"
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 "ERROR: " + (e.message ?: e.javaClass.simpleName)
             }
             if ((text == "NEEDPW" || text == "WRONGPW") && onPassword != null) {

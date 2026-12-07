@@ -1033,7 +1033,7 @@ class MainActivity : ComponentActivity() {
                         if (err == 0 && osz > 0 && nsz >= osz * 0.97) err = 5
                     }
                 }
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 err = 1
             }
             val o1 = osz
@@ -1103,7 +1103,7 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (e: InvalidPasswordException) {
                 err = if (protect) 3 else 2
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 err = 1
             }
             runOnUiThread {

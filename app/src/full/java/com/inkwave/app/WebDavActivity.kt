@@ -154,7 +154,7 @@ class WebDavActivity : ComponentActivity() {
             var err: String? = null
             try {
                 list = WebDavClient.list(c, url)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 err = message(e)
             }
             runOnUiThread {
@@ -193,7 +193,7 @@ class WebDavActivity : ComponentActivity() {
                     val code = WebDavClient.check(DavSecret.Config(cu, user, pass), cu)
                     if (code == 207) { ok = cu; break }
                     if (code == 401 || code == 403) { err = tr("Wrong user name or password", "Неверное имя или пароль"); break }
-                } catch (e: Throwable) {
+                } catch (e: Throwable) { Diag.handle(e);
                     err = message(e)
                 }
             }
@@ -244,7 +244,7 @@ class WebDavActivity : ComponentActivity() {
                 if (!name.lowercase().endsWith(".pdf")) name += ".pdf"
                 val size = try { contentResolver.openFileDescriptor(u, "r")?.use { it.statSize } ?: -1L } catch (e: Exception) { -1L }
                 contentResolver.openInputStream(u)?.use { WebDavClient.upload(c, DavParse.join(folder, name), it, size) } ?: throw IOException("open")
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
                 err = message(e)
             }
             runOnUiThread {
@@ -265,7 +265,7 @@ class WebDavActivity : ComponentActivity() {
         val base = curUrl
         Thread {
             var err: String? = null
-            try { WebDavClient.mkcol(c, DavParse.join(base, name, true)) } catch (e: Throwable) { err = message(e) }
+            try { WebDavClient.mkcol(c, DavParse.join(base, name, true)) } catch (e: Throwable) { Diag.handle(e); err = message(e) }
             runOnUiThread {
                 busy = null
                 folderName = ""
@@ -280,7 +280,7 @@ class WebDavActivity : ComponentActivity() {
         val url = DavParse.join(curUrl, e.name)
         Thread {
             var err: String? = null
-            try { WebDavClient.download(c, url, out) } catch (x: Throwable) { err = message(x); out.delete() }
+            try { WebDavClient.download(c, url, out) } catch (x: Throwable) { Diag.handle(x); err = message(x); out.delete() }
             runOnUiThread {
                 busy = null
                 if (err != null) Toast.makeText(this, err, Toast.LENGTH_LONG).show() else then()

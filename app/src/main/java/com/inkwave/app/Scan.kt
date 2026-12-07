@@ -103,7 +103,7 @@ object ScanImg {
                 bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
             }
             return bmp
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return null
         }
     }
@@ -168,7 +168,7 @@ object ScanImg {
                 b = mb
             }
             return b
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return null
         }
     }
@@ -185,7 +185,7 @@ object ScanImg {
         if (f <= 0) return src
         try {
             return ScanFilters.apply(src, f)
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return src
         }
     }
@@ -368,7 +368,7 @@ object ScanImg {
                 if (raw !== b) raw.recycle()
                 b = rotate(b, p.rot)
                 return normalize(b, 3)
-            } catch (e: Throwable) {
+            } catch (e: Throwable) { Diag.handle(e);
             }
         }
         return null
@@ -399,7 +399,7 @@ object ScanImg {
             if (n == 0) return false
             FileOutputStream(out).use { doc.writeTo(it) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             doc.close()

@@ -50,7 +50,7 @@ object SearchPdf {
         var total = 0
         while (File(dir, "p" + total + ".jpg").exists()) total++
         if (total == 0) return false
-        val base = try { ready(c, lang) } catch (e: Throwable) { return false }
+        val base = try { ready(c, lang) } catch (e: Throwable) { Diag.handle(e); return false }
         val api = TessBaseAPI()
         val doc = PDDocument()
         try {
@@ -81,7 +81,7 @@ object SearchPdf {
                             cs.setFont(font, fs)
                             cs.setTextMatrix(sx, 0.0, 0.0, 1.0, (w.l * sc).toDouble(), (ph - w.b * sc).toDouble())
                             cs.showText(w.text)
-                        } catch (e: Throwable) {
+                        } catch (e: Throwable) { Diag.handle(e);
                         }
                     }
                     cs.endText()
@@ -92,7 +92,7 @@ object SearchPdf {
             }
             FileOutputStream(out).use { os -> doc.save(os) }
             return true
-        } catch (e: Throwable) {
+        } catch (e: Throwable) { Diag.handle(e);
             return false
         } finally {
             api.recycle()
