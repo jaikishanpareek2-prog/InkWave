@@ -1,5 +1,8 @@
 package com.inkwave.app
 
+import com.inkwave.app.EditPdfActivity.PageAdapter
+import com.inkwave.app.EditPdfActivity.TS
+import com.inkwave.app.EditPdfActivity.TextDlgData
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
