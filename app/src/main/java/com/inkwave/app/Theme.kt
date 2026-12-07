@@ -258,6 +258,103 @@ class GlyphPainter {
                 path.cubicTo(x + 0.34f * s, y + 0.56f * s, x + 0.66f * s, y + 0.56f * s, x + 0.68f * s, y + 0.74f * s)
                 c.drawPath(path, g)
             }
+            11 -> {
+                c.drawLine(x + 0.22f * s, y + 0.46f * s, x + 0.32f * s, y + 0.56f * s, g)
+                c.drawLine(x + 0.32f * s, y + 0.46f * s, x + 0.22f * s, y + 0.56f * s, g)
+                c.drawLine(x + 0.22f * s, y + 0.76f * s, x + 0.78f * s, y + 0.76f * s, g)
+                path.reset()
+                path.moveTo(x + 0.38f * s, y + 0.60f * s)
+                path.cubicTo(x + 0.44f * s, y + 0.28f * s, x + 0.52f * s, y + 0.28f * s, x + 0.52f * s, y + 0.54f * s)
+                path.cubicTo(x + 0.52f * s, y + 0.72f * s, x + 0.62f * s, y + 0.34f * s, x + 0.78f * s, y + 0.46f * s)
+                c.drawPath(path, g)
+            }
+            17 -> {
+                c.drawLine(x + 0.30f * s, y + 0.18f * s, x + 0.30f * s, y + 0.70f * s, g)
+                c.drawLine(x + 0.30f * s, y + 0.70f * s, x + 0.82f * s, y + 0.70f * s, g)
+                c.drawLine(x + 0.18f * s, y + 0.30f * s, x + 0.70f * s, y + 0.30f * s, g)
+                c.drawLine(x + 0.70f * s, y + 0.30f * s, x + 0.70f * s, y + 0.82f * s, g)
+            }
+            18 -> {
+                c.drawRoundRect(x + 0.18f * s, y + 0.26f * s, x + 0.46f * s, y + 0.74f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.54f * s, y + 0.26f * s, x + 0.82f * s, y + 0.74f * s, rr, rr, g)
+            }
+            21 -> {
+                c.drawRoundRect(x + 0.20f * s, y + 0.20f * s, x + 0.42f * s, y + 0.42f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.58f * s, y + 0.20f * s, x + 0.80f * s, y + 0.42f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.20f * s, y + 0.58f * s, x + 0.42f * s, y + 0.80f * s, rr, rr, g)
+                c.drawCircle(x + 0.62f * s, y + 0.62f * s, s * 0.025f, g)
+                c.drawCircle(x + 0.76f * s, y + 0.62f * s, s * 0.025f, g)
+                c.drawCircle(x + 0.62f * s, y + 0.76f * s, s * 0.025f, g)
+                c.drawCircle(x + 0.76f * s, y + 0.76f * s, s * 0.025f, g)
+            }
+            22 -> {
+                c.drawRoundRect(x + 0.24f * s, y + 0.16f * s, x + 0.76f * s, y + 0.84f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.34f * s, y + 0.30f * s, x + 0.44f * s, y + 0.40f * s, rr * 0.5f, rr * 0.5f, g)
+                c.drawLine(x + 0.50f * s, y + 0.35f * s, x + 0.66f * s, y + 0.35f * s, g)
+                c.drawRoundRect(x + 0.34f * s, y + 0.50f * s, x + 0.44f * s, y + 0.60f * s, rr * 0.5f, rr * 0.5f, g)
+                c.drawLine(x + 0.50f * s, y + 0.55f * s, x + 0.66f * s, y + 0.55f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.72f * s, x + 0.66f * s, y + 0.72f * s, g)
+            }
+            23 -> {
+                c.drawRoundRect(x + 0.24f * s, y + 0.16f * s, x + 0.76f * s, y + 0.84f * s, rr, rr, g)
+                c.drawCircle(x + 0.50f * s, y + 0.34f * s, s * 0.03f, g)
+                c.drawLine(x + 0.50f * s, y + 0.46f * s, x + 0.50f * s, y + 0.68f * s, g)
+            }
+            24 -> {
+                path.reset()
+                path.moveTo(x + 0.30f * s, y + 0.70f * s)
+                path.cubicTo(x + 0.12f * s, y + 0.70f * s, x + 0.12f * s, y + 0.46f * s, x + 0.32f * s, y + 0.46f * s)
+                path.cubicTo(x + 0.32f * s, y + 0.26f * s, x + 0.64f * s, y + 0.24f * s, x + 0.68f * s, y + 0.44f * s)
+                path.cubicTo(x + 0.88f * s, y + 0.44f * s, x + 0.90f * s, y + 0.70f * s, x + 0.70f * s, y + 0.70f * s)
+                path.close()
+                c.drawPath(path, g)
+            }
+            25 -> {
+                path.reset()
+                path.moveTo(x + 0.28f * s, y + 0.16f * s)
+                path.lineTo(x + 0.72f * s, y + 0.16f * s)
+                path.lineTo(x + 0.72f * s, y + 0.84f * s)
+                path.lineTo(x + 0.6467f * s, y + 0.77f * s)
+                path.lineTo(x + 0.5733f * s, y + 0.84f * s)
+                path.lineTo(x + 0.50f * s, y + 0.77f * s)
+                path.lineTo(x + 0.4267f * s, y + 0.84f * s)
+                path.lineTo(x + 0.3533f * s, y + 0.77f * s)
+                path.lineTo(x + 0.28f * s, y + 0.84f * s)
+                path.close()
+                c.drawPath(path, g)
+                c.drawLine(x + 0.36f * s, y + 0.30f * s, x + 0.64f * s, y + 0.30f * s, g)
+                c.drawLine(x + 0.36f * s, y + 0.44f * s, x + 0.56f * s, y + 0.44f * s, g)
+            }
+            26 -> {
+                c.drawRoundRect(x + 0.20f * s, y + 0.24f * s, x + 0.62f * s, y + 0.36f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.20f * s, y + 0.44f * s, x + 0.62f * s, y + 0.56f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.20f * s, y + 0.64f * s, x + 0.62f * s, y + 0.76f * s, rr, rr, g)
+                c.drawLine(x + 0.68f * s, y + 0.50f * s, x + 0.82f * s, y + 0.50f * s, g)
+                c.drawLine(x + 0.76f * s, y + 0.43f * s, x + 0.82f * s, y + 0.50f * s, g)
+                c.drawLine(x + 0.76f * s, y + 0.57f * s, x + 0.82f * s, y + 0.50f * s, g)
+            }
+            27 -> {
+                c.drawArc(RectF(x + 0.22f * s, y + 0.22f * s, x + 0.78f * s, y + 0.78f * s), -60f, 290f, false, g)
+                c.drawLine(x + 0.64f * s, y + 0.26f * s, x + 0.76f * s, y + 0.26f * s, g)
+                c.drawLine(x + 0.64f * s, y + 0.26f * s, x + 0.64f * s, y + 0.38f * s, g)
+                c.drawRoundRect(x + 0.40f * s, y + 0.38f * s, x + 0.60f * s, y + 0.62f * s, rr, rr, g)
+            }
+            28 -> {
+                path.reset()
+                path.moveTo(x + 0.18f * s, y + 0.28f * s)
+                path.lineTo(x + 0.50f * s, y + 0.34f * s)
+                path.lineTo(x + 0.50f * s, y + 0.78f * s)
+                path.lineTo(x + 0.18f * s, y + 0.72f * s)
+                path.close()
+                c.drawPath(path, g)
+                path.reset()
+                path.moveTo(x + 0.82f * s, y + 0.28f * s)
+                path.lineTo(x + 0.50f * s, y + 0.34f * s)
+                path.lineTo(x + 0.50f * s, y + 0.78f * s)
+                path.lineTo(x + 0.82f * s, y + 0.72f * s)
+                path.close()
+                c.drawPath(path, g)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)

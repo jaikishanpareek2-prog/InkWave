@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -89,7 +90,10 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import java.io.File
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -523,6 +527,11 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+private fun dateLine(): String {
+    val loc = if (tr("a", "b") == "a") Locale.ENGLISH else Locale("ru")
+    return SimpleDateFormat("EEEE, d MMMM", loc).format(Date()).replaceFirstChar { it.uppercase() }
+}
+
 private fun greeting(): String {
     val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     return when {
@@ -575,8 +584,9 @@ private fun HomeHeader(a: HomeActions) {
     ) {
         Column(Modifier.weight(1f)) {
             InkWordmark(34)
-            Spacer(Modifier.height(2.dp))
-            InkText(greeting(), size = 15, color = c.subtle)
+            Spacer(Modifier.height(6.dp))
+            InkText(greeting(), Modifier.padding(start = 2.dp), size = 16, weight = FontWeight.Medium, color = c.text, maxLines = 1)
+            InkText(dateLine(), Modifier.padding(start = 2.dp), size = 13, color = c.subtle, maxLines = 1)
         }
         LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.secondaryContainer, c.text, onClick = a.settings)
         Spacer(Modifier.width(8.dp))
@@ -889,19 +899,50 @@ private fun ToolTile(tool: Tool, onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
-// Filter chip: a round pill, the chosen one is rich and bold. No tick mark.
+// Chips that wrap onto a second row, so none is cut off and nothing needs sliding.
+@Composable
+private fun ChipFlow(modifier: Modifier = Modifier, gap: Dp = 8.dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val g = gap.roundToPx()
+        val placed = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val pos = ArrayList<IntArray>()
+        var x = 0
+        var y = 0
+        var rowH = 0
+        for (p in placed) {
+            if (x > 0 && x + p.width > constraints.maxWidth) {
+                x = 0
+                y += rowH + g
+                rowH = 0
+            }
+            pos.add(intArrayOf(x, y))
+            x += p.width + g
+            rowH = maxOf(rowH, p.height)
+        }
+        val h = if (placed.isEmpty()) 0 else y + rowH
+        layout(constraints.maxWidth, h) {
+            for (i in placed.indices) placed[i].placeRelative(pos[i][0], pos[i][1])
+        }
+    }
+}
+
+// Filter chip: the chosen one is a rich full pill, the others are soft shapes with a thin outline. No tick mark.
 @Composable
 private fun HomeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val c = Ink.colors
     val m = Ink.motion
     val bg by androidx.compose.animation.animateColorAsState(if (selected) c.primary else c.surface3, m.soft<Color>(220), label = "homeChip")
+    val pct by androidx.compose.animation.core.animateFloatAsState(if (selected) 50f else 30f, m.fastSpatial<Float>(), label = "homeChipShape")
+    val shape = RoundedCornerShape(percent = pct.toInt().coerceIn(0, 50))
     Box(
         Modifier
             .inkClick(onClick = onClick)
             .semantics(mergeDescendants = true) { semSelected = selected }
             .height(44.dp)
-            .clip(RoundedCornerShape(50))
+            .widthIn(min = 60.dp)
+            .clip(shape)
             .background(bg)
+            .border(1.dp, if (selected) Color.Transparent else c.outline.copy(alpha = 0.55f), shape)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1042,10 +1083,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
                 item { SectionTitle(tr("All tools", "Все инструменты")) }
                 item { Spacer(Modifier.height(12.dp)) }
                 item {
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    ChipFlow(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                         HomeChip(tr("All", "Все"), sec == -1, { sec = -1 })
                         for (i in SECTIONS.indices) {
                             HomeChip(tr(SECTION_CHIPS[i].first, SECTION_CHIPS[i].second), sec == i, { sec = i })
