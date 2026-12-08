@@ -4,7 +4,7 @@ package com.inkwave.app
  * Pure logic for Bookmarks: a flat list of entries with a depth (level), the edits that keep the depths valid,
  * and suggestions made from the headings of a document.
  */
-object BookmarkLogic {
+object OutlineLogic {
     /** [page] is 0 based, [level] 0 is top level. */
     class Entry(val title: String, val page: Int, val level: Int)
 

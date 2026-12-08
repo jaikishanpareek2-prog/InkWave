@@ -60,12 +60,12 @@ class BookmarksActivity : ComponentActivity() {
 
     private var state by mutableStateOf(0) // 0 loading, 1 ready, 3 locked, 4 failed
     private var busy by mutableStateOf<String?>(null)
-    private var entries by mutableStateOf<List<BookmarkLogic.Entry>>(emptyList())
+    private var entries by mutableStateOf<List<OutlineLogic.Entry>>(emptyList())
     private var sel by mutableStateOf(-1)
     private var dirty by mutableStateOf(false)
     private var edit by mutableStateOf<Edit?>(null)
     private var editBmp by mutableStateOf<Bitmap?>(null)
-    private var suggestions by mutableStateOf<List<BookmarkLogic.Entry>?>(null)
+    private var suggestions by mutableStateOf<List<OutlineLogic.Entry>?>(null)
     private var picked by mutableStateOf<Set<Int>>(emptySet())
     private var leaveDlg by mutableStateOf(false)
     private var clearDlg by mutableStateOf(false)
@@ -132,7 +132,7 @@ class BookmarksActivity : ComponentActivity() {
         busy = tr("Opening the PDF…", "Открываю PDF…")
         Thread {
             var st = 1
-            var list: List<BookmarkLogic.Entry> = emptyList()
+            var list: List<OutlineLogic.Entry> = emptyList()
             var ps: PageSource? = null
             try {
                 try {
@@ -144,10 +144,10 @@ class BookmarksActivity : ComponentActivity() {
                 val s = PageSource.open(this, u, "bm_src")
                 ps = s
                 PDDocument.load(s.file).use { doc ->
-                    val out = ArrayList<BookmarkLogic.Entry>()
+                    val out = ArrayList<OutlineLogic.Entry>()
                     val root = doc.documentCatalog.documentOutline
                     if (root != null) walk(doc, root, 0, out)
-                    list = BookmarkLogic.normalize(out)
+                    list = OutlineLogic.normalize(out)
                 }
             } catch (e: PageSource.Locked) {
                 st = 3
@@ -168,7 +168,7 @@ class BookmarksActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun walk(doc: PDDocument, node: PDOutlineNode, level: Int, out: MutableList<BookmarkLogic.Entry>) {
+    private fun walk(doc: PDDocument, node: PDOutlineNode, level: Int, out: MutableList<OutlineLogic.Entry>) {
         var item: PDOutlineItem? = node.firstChild
         while (item != null && out.size < MAX_ENTRIES) {
             val page = try {
@@ -178,8 +178,8 @@ class BookmarksActivity : ComponentActivity() {
                 -1
             }
             val title = (item.title ?: "").replace(Regex("\\s+"), " ").trim()
-            if (title.isNotEmpty()) out.add(BookmarkLogic.Entry(title, maxOf(page, 0), minOf(level, BookmarkLogic.MAX_LEVEL)))
-            if (level < BookmarkLogic.MAX_LEVEL) walk(doc, item, level + 1, out)
+            if (title.isNotEmpty()) out.add(OutlineLogic.Entry(title, maxOf(page, 0), minOf(level, OutlineLogic.MAX_LEVEL)))
+            if (level < OutlineLogic.MAX_LEVEL) walk(doc, item, level + 1, out)
             item = item.nextSibling
         }
     }
@@ -210,9 +210,9 @@ class BookmarksActivity : ComponentActivity() {
             return
         }
         if (e.index >= 0) {
-            entries = BookmarkLogic.replace(entries, e.index, t, page)
+            entries = OutlineLogic.replace(entries, e.index, t, page)
         } else {
-            val (l, at) = BookmarkLogic.insertAfter(entries, sel, BookmarkLogic.Entry(t, page, 0))
+            val (l, at) = OutlineLogic.insertAfter(entries, sel, OutlineLogic.Entry(t, page, 0))
             entries = l
             sel = at
         }
@@ -227,12 +227,12 @@ class BookmarksActivity : ComponentActivity() {
         job = cancel
         busy = tr("Looking for headings…", "Ищу заголовки…")
         Thread {
-            var found: List<BookmarkLogic.Entry> = emptyList()
+            var found: List<OutlineLogic.Entry> = emptyList()
             var failed = false
             try {
                 PDDocument.load(s.file).use { doc ->
                     val lines = HeadingScan.lines(doc, cancel) { p, n -> runOnUiThread { if (busy != null) busy = tr("Looking for headings… $p / $n", "Ищу заголовки… $p / $n") } }
-                    found = BookmarkLogic.suggest(lines)
+                    found = OutlineLogic.suggest(lines)
                 }
             } catch (e: JobCancelled) {
                 failed = true
@@ -257,7 +257,7 @@ class BookmarksActivity : ComponentActivity() {
         if (chosen.isEmpty()) return
         val merged = (entries.mapIndexed { i, e -> Triple(e.page, i, e) } + chosen.mapIndexed { i, e -> Triple(e.page, 100000 + i, e) })
             .sortedWith(compareBy({ it.first }, { it.second })).map { it.third }
-        entries = BookmarkLogic.normalize(merged).take(MAX_ENTRIES)
+        entries = OutlineLogic.normalize(merged).take(MAX_ENTRIES)
         sel = -1
         dirty = true
     }
@@ -360,13 +360,13 @@ class BookmarksActivity : ComponentActivity() {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ScChip(tr("Add", "Добавить")) { openEdit(Edit(-1, "", if (sel in entries.indices) entries[sel].page else 0)) }
                 ScChip(tr("Edit", "Изменить")) { if (sel in entries.indices) openEdit(Edit(sel, entries[sel].title, entries[sel].page)) else pickFirst() }
-                ScChip(tr("Delete", "Удалить")) { if (sel in entries.indices) { entries = BookmarkLogic.delete(entries, sel); sel = -1; dirty = true } else pickFirst() }
+                ScChip(tr("Delete", "Удалить")) { if (sel in entries.indices) { entries = OutlineLogic.delete(entries, sel); sel = -1; dirty = true } else pickFirst() }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ScChip(tr("Up", "Вверх")) { if (sel in entries.indices) { val (l, i) = BookmarkLogic.moveUp(entries, sel); entries = l; sel = i; dirty = true } else pickFirst() }
-                ScChip(tr("Down", "Вниз")) { if (sel in entries.indices) { val (l, i) = BookmarkLogic.moveDown(entries, sel); entries = l; sel = i; dirty = true } else pickFirst() }
-                ScChip(tr("Indent", "Вложить")) { if (sel in entries.indices) { entries = BookmarkLogic.indent(entries, sel); dirty = true } else pickFirst() }
-                ScChip(tr("Outdent", "Вынести")) { if (sel in entries.indices) { entries = BookmarkLogic.outdent(entries, sel); dirty = true } else pickFirst() }
+                ScChip(tr("Up", "Вверх")) { if (sel in entries.indices) { val (l, i) = OutlineLogic.moveUp(entries, sel); entries = l; sel = i; dirty = true } else pickFirst() }
+                ScChip(tr("Down", "Вниз")) { if (sel in entries.indices) { val (l, i) = OutlineLogic.moveDown(entries, sel); entries = l; sel = i; dirty = true } else pickFirst() }
+                ScChip(tr("Indent", "Вложить")) { if (sel in entries.indices) { entries = OutlineLogic.indent(entries, sel); dirty = true } else pickFirst() }
+                ScChip(tr("Outdent", "Вынести")) { if (sel in entries.indices) { entries = OutlineLogic.outdent(entries, sel); dirty = true } else pickFirst() }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ScChip(tr("Suggest from headings", "Предложить по заголовкам")) { suggest() }
