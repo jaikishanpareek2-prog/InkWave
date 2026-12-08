@@ -3,7 +3,6 @@ package com.inkwave.app
 import android.app.Activity
 import androidx.activity.ComponentActivity
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -17,7 +16,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.graphics.pdf.PdfDocument
 import android.media.ExifInterface
 import android.net.Uri
@@ -35,8 +33,6 @@ import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.TextWatcher
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -71,9 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.EditText
 import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 import java.io.FileInputStream

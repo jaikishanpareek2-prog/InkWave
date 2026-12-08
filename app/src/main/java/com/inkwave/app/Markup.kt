@@ -2,7 +2,6 @@ package com.inkwave.app
 
 import java.io.File
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -13,18 +12,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.TextView
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot

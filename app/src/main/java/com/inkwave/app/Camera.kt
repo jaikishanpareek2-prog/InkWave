@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color as ComposeColor
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -62,7 +61,6 @@ import android.graphics.Path
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
@@ -77,14 +75,11 @@ import android.os.Looper
 import android.os.HandlerThread
 import android.provider.MediaStore
 import android.util.Size
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.ui.graphics.toArgb
 import java.io.File

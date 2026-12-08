@@ -9,15 +9,10 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.text.TextPaint
 import android.text.TextUtils
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -105,13 +100,6 @@ object Mx {
     }
 
     fun dp(c: Context, v: Int): Int = (v * c.resources.displayMetrics.density).toInt()
-
-    fun rounded(color: Int, radiusPx: Float): GradientDrawable {
-        val g = GradientDrawable()
-        g.setColor(color)
-        g.cornerRadius = radiusPx
-        return g
-    }
 
     fun medium(): Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 }

@@ -59,7 +59,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -70,7 +69,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -80,8 +78,6 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.util.LruCache
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -89,8 +85,6 @@ import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.GridView
 import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 import java.io.FileInputStream

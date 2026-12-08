@@ -1,7 +1,6 @@
 package com.inkwave.app
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -14,7 +13,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
@@ -25,8 +23,6 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.text.InputType
 import android.util.LruCache
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -35,9 +31,7 @@ import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.TextView
 import android.widget.Toast
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -170,27 +164,6 @@ class EditPdfActivity : ComponentActivity() {
 
     internal fun toast(s: String) {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
-    }
-
-    internal fun setChipOn(t: TextView, on: Boolean) {
-        t.setTextColor(if (on) palette.onPrimary else palette.text)
-        val bg = GradientDrawable()
-        bg.setColor(if (on) palette.primary else palette.surface2)
-        bg.cornerRadius = d(24).toFloat()
-        bg.setStroke(d(1), if (on) palette.primary else palette.outline)
-        t.background = bg
-    }
-
-    internal fun chipView(text: String, on: Boolean, f: (TextView) -> Unit): TextView {
-        val t = TextView(this)
-        t.text = text
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        t.setTypeface(t.typeface, Typeface.BOLD)
-        t.gravity = Gravity.CENTER
-        t.setPadding(d(16), 0, d(16), 0)
-        setChipOn(t, on)
-        t.setOnClickListener { f(t) }
-        return t
     }
 
     inner class PageAdapter : BaseAdapter() {
@@ -350,16 +323,6 @@ class EditPdfActivity : ComponentActivity() {
         val c0 = l.getChildAt(0)
         if (c0 != null && c0.bottom < l.height / 3 && p + 1 < pages.size) p++
         return max(0, min(p, pages.size - 1))
-    }
-
-    internal fun swatch(color: Int, on: Boolean): View {
-        val v = View(this)
-        val g = GradientDrawable()
-        g.shape = GradientDrawable.OVAL
-        g.setColor(color)
-        g.setStroke(if (on) d(4) else d(1), if (on) palette.primary else palette.outline)
-        v.background = g
-        return v
     }
 
     internal class TS(var size: Float, var bold: Boolean, var italic: Boolean, var color: Int, var align: Int, var font: Int)
