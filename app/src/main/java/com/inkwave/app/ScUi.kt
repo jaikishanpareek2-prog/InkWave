@@ -245,7 +245,7 @@ fun ScRow(text: String, danger: Boolean = false, onClick: () -> Unit) {
             .scTap(onClick = onClick),
         contentAlignment = Alignment.CenterStart
     ) {
-        InkText(text, size = 16, weight = FontWeight.Medium, color = if (danger) Color(0xFFE5484D) else Ink.colors.text, maxLines = 1)
+        InkText(text, size = 16, weight = FontWeight.Medium, color = if (danger) Ink.colors.error else Ink.colors.text, maxLines = 1)
         if (!danger) InkIcon(IconKind.CHEVRON, Ink.colors.subtle, Modifier.align(Alignment.CenterEnd).size(18.dp))
     }
 }
