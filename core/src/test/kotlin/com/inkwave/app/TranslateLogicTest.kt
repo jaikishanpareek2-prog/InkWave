@@ -22,8 +22,9 @@ class TranslateLogicTest {
     @Test fun shortSentenceLineEndsParagraph() {
         val text = "Dear Sir,\nThis letter is a long line that explains the matter in some detail.\nThanks."
         val p = TranslateLogic.paragraphs(text)
-        assertEquals(3, p.size)
+        assertEquals(2, p.size)
         assertEquals("Dear Sir,", p[0])
+        assertTrue(p[1].endsWith("detail. Thanks."))
     }
 
     @Test fun chunkRespectsMaxAndKeepsText() {
