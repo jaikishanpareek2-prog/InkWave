@@ -23,8 +23,8 @@ object HeadingScan {
         }
     }
 
-    fun lines(doc: PDDocument, cancel: JobCancel, progress: (Int, Int) -> Unit): List<BookmarkLogic.Line> {
-        val out = ArrayList<BookmarkLogic.Line>()
+    fun lines(doc: PDDocument, cancel: JobCancel, progress: (Int, Int) -> Unit): List<OutlineLogic.Line> {
+        val out = ArrayList<OutlineLogic.Line>()
         val n = minOf(doc.numberOfPages, MAX_PAGES)
         for (p in 0 until n) {
             cancel.check()
@@ -38,7 +38,7 @@ object HeadingScan {
             var count = 0
             var y = Float.NaN
             fun flush() {
-                if (text.isNotEmpty()) out.add(BookmarkLogic.Line(text.toString(), size / maxOf(count, 1), p))
+                if (text.isNotEmpty()) out.add(OutlineLogic.Line(text.toString(), size / maxOf(count, 1), p))
                 text = StringBuilder(); size = 0f; count = 0
             }
             for (w in c.words) {
