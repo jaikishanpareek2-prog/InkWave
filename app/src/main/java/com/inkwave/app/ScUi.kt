@@ -315,6 +315,7 @@ fun ScChoice(text: String, selected: Boolean, modifier: Modifier = Modifier, hei
 fun ScAction(label: String, icon: IconKind, modifier: Modifier = Modifier, tone: Color? = null, onClick: () -> Unit) {
     Column(
         modifier
+            .expEnter()
             .scTap(onClick = onClick)
             .widthIn(min = 76.dp)
             .heightIn(min = 72.dp)

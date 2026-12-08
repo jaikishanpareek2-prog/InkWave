@@ -256,13 +256,30 @@ fun ExpToggleButton(label: String, selected: Boolean, modifier: Modifier = Modif
 }
 
 // Material 3 Expressive entrance: the item fades in, rises and grows a little with a soft spring.
-// index = its place in the list, so items arrive one after another. Follows the Motion setting (Full, Reduced, Off).
-fun Modifier.expEnter(index: Int = 0): Modifier = composed {
+// Items that appear when a screen opens arrive one after another (in the order they are drawn).
+// Items that appear later, for example while scrolling a long list, do not replay it. Follows the Motion setting.
+private class ExpBirth(val start: Long, var count: Int = 0)
+
+private val expBirths = java.util.WeakHashMap<android.view.View, ExpBirth>()
+
+fun Modifier.expEnter(index: Int = -1): Modifier = composed {
     val m = Ink.motion
-    val prog = remember { Animatable(if (m.animated) 0f else 1f) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val slot = remember {
+        val now = android.os.SystemClock.uptimeMillis()
+        val born = expBirths.getOrPut(view) { ExpBirth(now) }
+        if (now - born.start > 900L) {
+            -1
+        } else {
+            val k = if (index >= 0) index else born.count
+            born.count++
+            k
+        }
+    }
+    val prog = remember { Animatable(if (m.animated && slot >= 0) 0f else 1f) }
     LaunchedEffect(Unit) {
-        if (m.animated && prog.value < 1f) {
-            delay(minOf(index, 12) * 45L)
+        if (m.animated && slot >= 0 && prog.value < 1f) {
+            delay(minOf(slot, 12) * 45L)
             prog.animateTo(1f, m.spatial())
         }
     }
