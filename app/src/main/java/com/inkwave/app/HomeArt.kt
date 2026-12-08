@@ -378,6 +378,20 @@ class ArtCard(context: Context, private val tool: Tool) : View(context) {
                 c.drawLine(x + 0.56f * s, y + 0.70f * s, x + 0.80f * s, y + 0.70f * s, g)
                 c.drawLine(x + 0.68f * s, y + 0.56f * s, x + 0.68f * s, y + 0.82f * s, g)
             }
+            29 -> {
+                c.drawRoundRect(x + 0.22f * s, y + 0.14f * s, x + 0.78f * s, y + 0.86f * s, rr, rr, g)
+                c.drawLine(x + 0.34f * s, y + 0.32f * s, x + 0.66f * s, y + 0.32f * s, g)
+                c.drawRect(x + 0.32f * s, y + 0.44f * s, x + 0.68f * s, y + 0.58f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.72f * s, x + 0.58f * s, y + 0.72f * s, g)
+            }
+            30 -> {
+                c.drawLine(x + 0.2f * s, y + 0.38f * s, x + 0.8f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.66f * s, y + 0.24f * s, x + 0.8f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.66f * s, y + 0.52f * s, x + 0.8f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.8f * s, y + 0.64f * s, x + 0.2f * s, y + 0.64f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.50f * s, x + 0.2f * s, y + 0.64f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.78f * s, x + 0.2f * s, y + 0.64f * s, g)
+            }
             28 -> {
                 c.drawLine(x + 0.5f * s, y + 0.2f * s, x + 0.5f * s, y + 0.62f * s, g)
                 c.drawLine(x + 0.34f * s, y + 0.48f * s, x + 0.5f * s, y + 0.64f * s, g)

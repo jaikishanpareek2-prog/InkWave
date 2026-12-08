@@ -103,6 +103,21 @@ internal fun MainActivity.openTool(t: Tool) {
         startActivityForResult(ei, 5)
         return
     }
+    if (t.id == 29) {
+        val xi = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        xi.addCategory(Intent.CATEGORY_OPENABLE)
+        xi.type = "application/pdf"
+        startActivityForResult(xi, 10)
+        return
+    }
+    if (t.id == 30) {
+        val ti = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        ti.addCategory(Intent.CATEGORY_OPENABLE)
+        ti.type = "*/*"
+        ti.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+        startActivityForResult(ti, 11)
+        return
+    }
     if (t.id == 28) {
         ModelsActivity.open(this)
         return

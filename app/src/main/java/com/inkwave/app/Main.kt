@@ -137,7 +137,9 @@ val TOOLS = listOf(
     Tool(25, "Receipts and cards", "Чеки и визитки", "Read a photo into fields", "Фото в поля", SKY, ORCHID, true),
     Tool(26, "Batch queue", "Очередь файлов", "One action on many PDFs", "Одно действие для многих PDF", AQUA, SKY, true),
     Tool(27, "Recovery center", "Центр восстановления", "Bring back drafts and trash", "Вернуть черновики и корзину", ORCHID, AQUA, true),
-    Tool(28, "Extra reading", "Дополнительное чтение", "More languages, best quality", "Больше языков, лучшее качество", SKY, ORCHID, true)
+    Tool(28, "Extra reading", "Дополнительное чтение", "More languages, best quality", "Больше языков, лучшее качество", SKY, ORCHID, true),
+    Tool(29, "Safe redaction", "Безопасное закрашивание", "Black out private details for good", "Закрась личные данные навсегда", CORAL, ORCHID, true),
+    Tool(30, "Translate document", "Перевод документа", "PDF, scan or photo into another language", "PDF, скан или фото на другой язык", AQUA, SAFFRON, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
@@ -145,9 +147,9 @@ val SECTIONS = listOf(
     Triple("Arrange your pages", "Наведите порядок в страницах", listOf(0, 1, 2, 3, 15, 17, 18)),
     Triple("Change the file type", "Смените формат файла", listOf(4, 5, 14)),
     Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 12, 19, 20, 23, 26)),
-    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 27)),
+    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 29, 27)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
-    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25) + (if (CloudDav.available) listOf(24) else emptyList()) + (if (PackFetch.available) listOf(28) else emptyList()))
+    Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25, 30) + (if (CloudDav.available) listOf(24) else emptyList()) + (if (PackFetch.available) listOf(28) else emptyList()))
 )
 val SECTION_CHIPS = listOf(
     "Pages" to "Страницы",
@@ -302,6 +304,12 @@ class MainActivity : ComponentActivity() {
         } else if (req == 9) {
             val u = data.data
             if (u != null) DocReadActivity.open(this, u, false)
+        } else if (req == 10) {
+            val u = data.data
+            if (u != null) RedactActivity.open(this, u)
+        } else if (req == 11) {
+            val u = data.data
+            if (u != null) TranslateActivity.open(this, u)
         } else if (req == 8) {
             val u = data.data
             if (u != null) MetaActivity.open(this, u)

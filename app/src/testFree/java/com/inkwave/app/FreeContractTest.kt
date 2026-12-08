@@ -12,10 +12,12 @@ class FreeContractTest {
         assertFalse(Fx.available)
         assertFalse(NameOnline.available)
         assertFalse(PackFetch.available)
+        assertFalse(TranslateOnline.available)
     }
 
     @Test fun noRatesNoEdits() {
         org.junit.Assert.assertNull(Fx.rate("EUR", "USD"))
         org.junit.Assert.assertNull(NameOnline.check("Hello", false))
+        org.junit.Assert.assertNull(TranslateOnline.translate("Hello", "en", "ru", 0, "", "").text)
     }
 }

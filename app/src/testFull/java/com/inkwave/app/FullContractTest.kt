@@ -12,5 +12,6 @@ class FullContractTest {
         assertTrue(Fx.available)
         assertTrue(NameOnline.available)
         assertTrue(PackFetch.available)
+        assertTrue(TranslateOnline.available)
     }
 }

@@ -6,14 +6,16 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 import java.io.FileOutputStream
 
-// Reads text with Tesseract (Apache 2.0, Tesseract4Android). lang is "eng" or "rus".
+// Reads text with Tesseract (Apache 2.0, Tesseract4Android). lang is "eng" or "rus", or both joined with a plus ("eng+rus").
 // block = true reads the page as one block of rows (better for tables).
 object OcrKit {
     fun readText(c: Context, page: Bitmap, lang: String, block: Boolean = false): String =
         OcrData.serial { readTextLocked(c, page, lang, block) }
 
     private fun readTextLocked(c: Context, page: Bitmap, lang: String, block: Boolean): String {
-        val base = OcrData.base(c, lang)
+        val parts = lang.split("+")
+        val base = OcrData.base(c, parts[0])
+        for (extra in parts.drop(1)) OcrData.base(c, extra)
         val api = TessBaseAPI()
         try {
             if (!api.init(base.absolutePath, lang)) return ""

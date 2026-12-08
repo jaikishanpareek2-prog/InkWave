@@ -14,6 +14,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -354,5 +355,28 @@ fun ScSwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 fun PageFrame(content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) { content() }
+    }
+}
+
+/** A many line text box that scrolls inside a limited height. */
+@Composable
+fun ScArea(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, minHeight: Int = 140, maxHeight: Int = 340) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight.dp, max = maxHeight.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Ink.colors.bg)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        if (value.isEmpty()) InkText(hint, size = 16, color = Ink.colors.subtle)
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            textStyle = TextStyle(color = Ink.colors.text, fontSize = 16.sp, fontFamily = InkFonts.family(Ink.cfg.font)),
+            cursorBrush = SolidColor(Ink.colors.primary),
+            modifier = Modifier.fillMaxWidth().verticalScroll(scroll)
+        )
     }
 }

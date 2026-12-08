@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool Safe redaction: draw black boxes (or let it find emails, phone numbers, card numbers, IBANs, links and words you type), and every page with a box is saved as a picture with the boxes burned in, so the text underneath is really gone. The new file carries no old title or author, and the app checks that no text is left on the redacted pages. Works fully offline.
+- New tool Translate document: reads the text of a PDF, scan or photo on the phone (you can fix it), translates it (full version, internet: free public service or your own LibreTranslate server) and saves the result as PDF or text. The free version reads and saves the text but does not translate. Target languages are the ones the saved PDF can write: English, Russian, Spanish, German, French, Italian, Portuguese, Turkish, Polish, Ukrainian.
 - Dependency record: `docs/DEPENDENCIES.md` lists every library, bundled file and model with version, source, licence and checksum. The Check workflow fails if a library or an AAR changes without being recorded, and every build now publishes `sbom.json` (CycloneDX parts list, direct libraries only).
 - Code layout: the biggest files (Tools, Edit PDF, Library, Main) are split by job. No behaviour change.
 - Landscape and wide screens: Library, Edit PDF, Tools, Settings, Batch queue, Recovery, Extra reading, Receipts and cards, PDF details, Fill form, Photos to PDF, Cloud folders and Phone check now rotate. Simple list and form screens keep a comfortable width. The camera, scan editor, Home, code scanner, ID photo and Erase stay portrait.
