@@ -197,6 +197,9 @@ fun buildInkColors(cfg: ThemeConfig, dark: Boolean, oled: Boolean, ctx: Context?
     var h3 = 323f
     var bgH = 243f
     var tint = 0.35f
+    if (cfg.accent == "dynamic" && Build.VERSION.SDK_INT >= 31 && ctx != null) {
+        return dynamicInk(if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx), dark, oled, cfg.highContrast)
+    }
     if (cfg.accent == "custom") {
         h = cfg.cHue; s = cfg.cSat; h2 = cfg.cHue2; h3 = cfg.cHue3; bgH = cfg.cHue; tint = cfg.bgTint
     } else if (cfg.accent == "dynamic" && Build.VERSION.SDK_INT >= 31 && ctx != null) {
@@ -267,6 +270,34 @@ fun buildInkColors(cfg: ThemeConfig, dark: Boolean, oled: Boolean, ctx: Context?
             success = Color(0xFF1B7A3A)
         )
     }
+}
+
+// Real Material You colors: the wallpaper palette is used directly, not rebuilt from one hue.
+fun dynamicInk(s: ColorScheme, dark: Boolean, oled: Boolean, hc: Boolean): InkColors {
+    val black = dark && oled
+    return InkColors(
+        dark = dark,
+        bg = if (black) Color.Black else s.surface,
+        surface = if (black) s.surfaceContainerLowest else s.surfaceContainerLow,
+        surface2 = if (black) s.surfaceContainerLow else s.surfaceContainer,
+        surface3 = if (black) s.surfaceContainer else s.surfaceContainerHigh,
+        surfaceTop = if (black) s.surfaceContainerHigh else s.surfaceContainerHighest,
+        primary = s.primary,
+        onPrimary = s.onPrimary,
+        primaryContainer = s.primaryContainer,
+        onPrimaryContainer = s.onPrimaryContainer,
+        secondary = s.secondary,
+        onSecondary = s.onSecondary,
+        secondaryContainer = s.secondaryContainer,
+        tertiary = s.tertiary,
+        onTertiary = s.onTertiary,
+        tertiaryContainer = s.tertiaryContainer,
+        text = if (hc) (if (dark) Color.White else Color.Black) else s.onSurface,
+        subtle = if (hc) (if (dark) Color(0xFFE6E6E6) else Color(0xFF222222)) else s.onSurfaceVariant,
+        outline = if (hc) s.outline else s.outlineVariant,
+        error = s.error,
+        success = if (dark) Color(0xFF8FE3A6) else Color(0xFF1B7A3A)
+    )
 }
 
 @Immutable
