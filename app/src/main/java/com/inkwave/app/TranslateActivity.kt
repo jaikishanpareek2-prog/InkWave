@@ -88,7 +88,7 @@ class TranslateActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         val p = getSharedPreferences("translate", Context.MODE_PRIVATE)
-        engine = p.getInt("engine", if (TranslateOnline.available) TranslateOnline.ENGINE_GOOGLE else 0)
+        engine = if (p.getInt("engine", TranslateOnline.ENGINE_OFFLINE) == TranslateOnline.ENGINE_OWN) TranslateOnline.ENGINE_OWN else TranslateOnline.ENGINE_OFFLINE
         server = p.getString("server", "") ?: ""
         key = p.getString("key", "") ?: ""
         to = p.getString("to", null) ?: (if (java.util.Locale.getDefault().language == "ru") "ru" else "en")
@@ -235,10 +235,19 @@ class TranslateActivity : ComponentActivity() {
             note = tr("Choose two different languages.", "Выберите разные языки.")
             return
         }
+        if (from == "auto" && engine == TranslateOnline.ENGINE_OFFLINE) {
+            from = if (TranslateLogic.cyrillicShare(src) > 0.3f) "ru" else "en"
+            note = tr("Source language set to " + (TranslateLogic.lang(from)?.en ?: from) + ". Change it above if that is wrong.", "Язык оригинала: " + (TranslateLogic.lang(from)?.ru ?: from) + ". Если это неверно, измените его выше.")
+        } else {
+            note = ""
+        }
+        if (from == to) {
+            note = tr("Choose two different languages.", "Выберите разные языки.")
+            return
+        }
         persist()
-        note = ""
         val paras = TranslateLogic.paragraphs(src)
-        val max = if (engine == TranslateOnline.ENGINE_PUBLIC) TranslateLogic.MYMEMORY_CHUNK else if (engine == TranslateOnline.ENGINE_GOOGLE) 1500 else TranslateLogic.LIBRE_CHUNK
+        val max = if (engine == TranslateOnline.ENGINE_OWN) TranslateLogic.LIBRE_CHUNK else TranslateLogic.OFFLINE_CHUNK
         val pieces = paras.map { TranslateLogic.chunk(it, max) }
         val total = pieces.sumOf { it.size }
         val cancel = JobCancel()
@@ -265,7 +274,6 @@ class TranslateActivity : ComponentActivity() {
                         done++
                         val d = done
                         runOnUiThread { if (busy != null) busy = tr("Translating… $d / $total", "Перевожу… $d / $total") }
-                        if (eng == TranslateOnline.ENGINE_PUBLIC || eng == TranslateOnline.ENGINE_GOOGLE) Thread.sleep(150)
                     }
                     if (err != 0) break
                     if (sb.isNotEmpty()) sb.append("\n\n")
@@ -391,28 +399,16 @@ class TranslateActivity : ComponentActivity() {
             if (TranslateOnline.available) {
                 Label(tr("Service", "Сервис"))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScChip(tr("Public service", "Общий сервис"), selected = engine == TranslateOnline.ENGINE_PUBLIC) { engine = TranslateOnline.ENGINE_PUBLIC; persist() }
-                    ScChip(tr("My own server", "Мой сервер"), selected = engine == TranslateOnline.ENGINE_OWN) { engine = TranslateOnline.ENGINE_OWN; persist() }
                     ScChip(tr("On this phone", "На этом телефоне"), selected = engine == TranslateOnline.ENGINE_OFFLINE) { engine = TranslateOnline.ENGINE_OFFLINE; persist() }
-                    ScChip(tr("Google (web)", "Google (веб)"), selected = engine == TranslateOnline.ENGINE_GOOGLE) { engine = TranslateOnline.ENGINE_GOOGLE; persist() }
+                    ScChip(tr("My own server", "Мой сервер"), selected = engine == TranslateOnline.ENGINE_OWN) { engine = TranslateOnline.ENGINE_OWN; persist() }
                 }
                 if (engine == TranslateOnline.ENGINE_OFFLINE) InkText(tr("No limit. Each language downloads once (about 30 MB), then it works offline.", "Без лимита. Каждый язык скачивается один раз (около 30 МБ), потом работает без интернета."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp))
-                if (engine == TranslateOnline.ENGINE_GOOGLE) InkText(tr("Google Translate quality. Needs internet. Very long texts may be slowed or paused by Google.", "Качество Google Translate. Нужен интернет. Очень длинные тексты Google может замедлить или приостановить."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp))
                 if (engine == TranslateOnline.ENGINE_OWN) {
                     Spacer(Modifier.height(8.dp))
                     ScField(server, { server = it }, tr("Server address (LibreTranslate)", "Адрес сервера (LibreTranslate)"), Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ScField(key, { key = it }, tr("Key, if the server needs one", "Ключ, если сервер требует"), Modifier.fillMaxWidth(), password = true)
                     InkText(tr("The key stays on this phone only.", "Ключ хранится только на этом телефоне."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 4.dp))
-                } else if (engine == TranslateOnline.ENGINE_PUBLIC) {
-                    InkText(
-                        tr("The free public service takes about ${TranslateLogic.MYMEMORY_DAILY} characters a day.", "Бесплатный общий сервис принимает около ${TranslateLogic.MYMEMORY_DAILY} знаков в день."),
-                        size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp)
-                    )
-                    if (src.length > TranslateLogic.MYMEMORY_DAILY) InkText(
-                        tr("This text is longer, so it may stop part way. A server of your own has no such limit.", "Этот текст длиннее, перевод может остановиться на середине. У собственного сервера такого лимита нет."),
-                        size = 12, color = c.error
-                    )
                 }
                 InkText(
                     if (engine == TranslateOnline.ENGINE_OFFLINE) tr("Translation runs on this phone. Only the language pack is downloaded, once.", "Перевод идёт на этом телефоне. Скачивается только языковой пакет, один раз.") else tr("Translating sends this text to the service you chose over the internet. Nothing else leaves your phone.", "При переводе этот текст уходит по интернету выбранному сервису. Больше ничего не покидает телефон."),

@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Translate document has no limits: it translates on the phone (each language pack downloads once, then it works offline) or through your own LibreTranslate server. The public MyMemory service (small daily limit) and the unofficial Google web address are removed, so nothing can run out for people who use the app.
 - New tool Compare PDFs: pick an old and a new version; it finds words that were added, removed or changed, lists them with page numbers, marks them in red (old) and green (new) on the pages, and saves a change report as PDF. Text PDFs are read directly, scans on the phone. The full version can also write a short summary through a chat service you set up (any OpenAI compatible address and key); only the list of changed passages is sent.
 - New tool Header and footer: text at the top and bottom of pages with {page}, {total} and {date}. Watermark gets a picture mode, and Watermark, Page numbers and Header and footer can now go on a page range (like 1-3, 5, 8-) and on odd or even pages only.
 - New tool Safe redaction: draw black boxes (or let it find emails, phone numbers, card numbers, IBANs, links and words you type), and every page with a box is saved as a picture with the boxes burned in, so the text underneath is really gone. The new file carries no old title or author, and the app checks that no text is left on the redacted pages. Works fully offline.

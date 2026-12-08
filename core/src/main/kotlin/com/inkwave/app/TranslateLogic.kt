@@ -95,12 +95,10 @@ object TranslateLogic {
         return out
     }
 
-    /** Longest piece each service takes in one request (characters, kept safe for two byte letters). */
-    const val MYMEMORY_CHUNK = 240
+    /** Longest piece sent in one request, in characters. */
+    const val OFFLINE_CHUNK = 1500
     const val LIBRE_CHUNK = 3000
 
-    /** The free public service stops after about this many characters a day. */
-    const val MYMEMORY_DAILY = 5000
 
     /** Number of characters that would be sent. */
     fun sendSize(paras: List<String>): Int = paras.sumOf { it.length }
