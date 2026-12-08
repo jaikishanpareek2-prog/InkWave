@@ -312,7 +312,7 @@ class ToolActivity : ComponentActivity() {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(pages.size) { i -> PageCell(i, rv) }
+            items(pages.size) { i -> androidx.compose.foundation.layout.Box(Modifier.expEnter()) { PageCell(i, rv) } }
         }
         val um = undoMsg
         if (um != null) {

@@ -524,7 +524,7 @@ class LibraryActivity : ComponentActivity() {
                     ScTextBtn(tr("Empty Trash", "Очистить"), { dlg = LibDlg.EmptyTrash })
                 }
             }
-            items(trashed.toList(), key = { "t_" + it.id }) { t -> TrashCard(t) }
+            items(trashed.toList(), key = { "t_" + it.id }) { t -> androidx.compose.foundation.layout.Box(Modifier.expEnter()) { TrashCard(t) } }
         }
     }
 

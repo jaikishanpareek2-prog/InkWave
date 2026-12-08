@@ -173,7 +173,7 @@ internal fun LibraryActivity.Screen() {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(shown, key = { it.id }) { si ->
-                        ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id], textHits[si.id] ?: "")
+                        androidx.compose.foundation.layout.Box(Modifier.expEnter()) { ScanCard(si, si.name, favs.contains(si.id), folderOf[si.id], textHits[si.id] ?: "") }
                     }
                 }
             }

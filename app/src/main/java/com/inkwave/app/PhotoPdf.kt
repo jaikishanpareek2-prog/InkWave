@@ -194,7 +194,7 @@ class PhotosToPdfActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        itemsIndexed(items, key = { _, it -> System.identityHashCode(it) }) { i, it -> Thumb(i, it) }
+                        itemsIndexed(items, key = { _, it -> System.identityHashCode(it) }) { i, it -> androidx.compose.foundation.layout.Box(Modifier.expEnter()) { Thumb(i, it) } }
                     }
                 }
                 Column(Modifier.fillMaxWidth().background(c.surface2).padding(16.dp)) {
