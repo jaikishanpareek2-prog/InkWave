@@ -30,14 +30,14 @@ object DocText {
         return "document"
     }
 
-    fun read(c: Context, u: Uri, cancel: JobCancel, progress: (String) -> Unit): Result {
+    fun read(c: Context, u: Uri, cancel: JobCancel, progress: (String) -> Unit, maxPages: Int = MAX_PAGES, maxChars: Int = MAX_CHARS): Result {
         var text = ""
         var cut = false
         var scanned = false
         try {
             val mime = c.contentResolver.getType(u) ?: ""
             if (mime.startsWith("text/")) {
-                text = c.contentResolver.openInputStream(u)?.use { it.readBytes().take(MAX_CHARS * 4).toByteArray().toString(Charsets.UTF_8) } ?: ""
+                text = c.contentResolver.openInputStream(u)?.use { it.readBytes().take(maxChars * 4).toByteArray().toString(Charsets.UTF_8) } ?: ""
             } else if (mime.startsWith("image/")) {
                 scanned = true
                 progress(tr("Reading the picture…", "Читаю картинку…"))
@@ -54,7 +54,7 @@ object DocText {
                     val pages = ArrayList<String>()
                     PDDocument.load(f).use { doc ->
                         val total = doc.numberOfPages
-                        val n = minOf(total, MAX_PAGES)
+                        val n = minOf(total, maxPages)
                         if (total > n) cut = true
                         val ts = PDFTextStripper()
                         for (p in 1..n) {
@@ -98,7 +98,7 @@ object DocText {
                     TempFiles.delete(f)
                 }
             }
-            if (text.length > MAX_CHARS) { text = text.substring(0, MAX_CHARS); cut = true }
+            if (text.length > maxChars) { text = text.substring(0, maxChars); cut = true }
         } catch (e: JobCancelled) {
             return Result(-1, "", scanned, cut)
         } catch (e: InvalidPasswordException) {

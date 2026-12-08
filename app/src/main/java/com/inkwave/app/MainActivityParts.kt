@@ -123,6 +123,21 @@ internal fun MainActivity.openTool(t: Tool) {
         startActivityForResult(bi, 12)
         return
     }
+    if (t.id == 35) {
+        val ei = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        ei.addCategory(Intent.CATEGORY_OPENABLE)
+        ei.type = "*/*"
+        ei.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+        startActivityForResult(ei, 14)
+        return
+    }
+    if (t.id == 36) {
+        val fi = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        fi.addCategory(Intent.CATEGORY_OPENABLE)
+        fi.type = "application/pdf"
+        startActivityForResult(fi, 15)
+        return
+    }
     if (t.id == 34) {
         val ri = Intent(Intent.ACTION_OPEN_DOCUMENT)
         ri.addCategory(Intent.CATEGORY_OPENABLE)

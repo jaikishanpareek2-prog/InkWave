@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool Extract text and pictures: saves all the text of a PDF, scan or photo as a .txt file (scans are read on the phone), and saves the pictures inside a PDF as one zip in their own quality. Works offline, no limits.
+- New tool Flatten and fix: flatten form fields into the page, turn every page into a picture so nothing can be edited, or rebuild a damaged PDF that will not open (it checks that all pages are there). The original is never changed. Works offline.
 - New tool Bookmarks: builds a clickable table of contents for a PDF. It suggests headings from big or bold lines, you rename, move, indent, add or remove entries, and the file is saved with bookmarks. Works offline, text PDFs only.
 - New tool Read aloud: the phone's own voice reads a PDF, scan, photo or text file sentence by sentence with the sentence highlighted, speed, voice language, sleep timer, and saving as a WAV audio file. No limits, works offline if the phone has the voice.
 - Translate document has no limits: it translates on the phone (each language pack downloads once, then it works offline) or through your own LibreTranslate server. The public MyMemory service (small daily limit) and the unofficial Google web address are removed, so nothing can run out for people who use the app.
