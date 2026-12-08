@@ -6,6 +6,7 @@ object TranslateOnline {
     const val ENGINE_PUBLIC = 0
     const val ENGINE_OWN = 1
     const val ENGINE_OFFLINE = 2
+    const val ENGINE_GOOGLE = 3
     fun translate(text: String, from: String, to: String, engine: Int, server: String, key: String): TranslateLogic.Reply =
         TranslateLogic.Reply(null, TranslateLogic.Reply.NETWORK)
 }

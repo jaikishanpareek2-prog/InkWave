@@ -88,7 +88,7 @@ class TranslateActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         val p = getSharedPreferences("translate", Context.MODE_PRIVATE)
-        engine = p.getInt("engine", if (TranslateOnline.available) TranslateOnline.ENGINE_OFFLINE else 0)
+        engine = p.getInt("engine", if (TranslateOnline.available) TranslateOnline.ENGINE_GOOGLE else 0)
         server = p.getString("server", "") ?: ""
         key = p.getString("key", "") ?: ""
         to = p.getString("to", null) ?: (if (java.util.Locale.getDefault().language == "ru") "ru" else "en")
@@ -238,7 +238,7 @@ class TranslateActivity : ComponentActivity() {
         persist()
         note = ""
         val paras = TranslateLogic.paragraphs(src)
-        val max = if (engine == TranslateOnline.ENGINE_PUBLIC) TranslateLogic.MYMEMORY_CHUNK else TranslateLogic.LIBRE_CHUNK
+        val max = if (engine == TranslateOnline.ENGINE_PUBLIC) TranslateLogic.MYMEMORY_CHUNK else if (engine == TranslateOnline.ENGINE_GOOGLE) 1500 else TranslateLogic.LIBRE_CHUNK
         val pieces = paras.map { TranslateLogic.chunk(it, max) }
         val total = pieces.sumOf { it.size }
         val cancel = JobCancel()
@@ -265,7 +265,7 @@ class TranslateActivity : ComponentActivity() {
                         done++
                         val d = done
                         runOnUiThread { if (busy != null) busy = tr("Translating… $d / $total", "Перевожу… $d / $total") }
-                        if (eng == TranslateOnline.ENGINE_PUBLIC) Thread.sleep(120)
+                        if (eng == TranslateOnline.ENGINE_PUBLIC || eng == TranslateOnline.ENGINE_GOOGLE) Thread.sleep(150)
                     }
                     if (err != 0) break
                     if (sb.isNotEmpty()) sb.append("\n\n")
@@ -394,8 +394,10 @@ class TranslateActivity : ComponentActivity() {
                     ScChip(tr("Public service", "Общий сервис"), selected = engine == TranslateOnline.ENGINE_PUBLIC) { engine = TranslateOnline.ENGINE_PUBLIC; persist() }
                     ScChip(tr("My own server", "Мой сервер"), selected = engine == TranslateOnline.ENGINE_OWN) { engine = TranslateOnline.ENGINE_OWN; persist() }
                     ScChip(tr("On this phone", "На этом телефоне"), selected = engine == TranslateOnline.ENGINE_OFFLINE) { engine = TranslateOnline.ENGINE_OFFLINE; persist() }
+                    ScChip(tr("Google (web)", "Google (веб)"), selected = engine == TranslateOnline.ENGINE_GOOGLE) { engine = TranslateOnline.ENGINE_GOOGLE; persist() }
                 }
                 if (engine == TranslateOnline.ENGINE_OFFLINE) InkText(tr("No limit. Each language downloads once (about 30 MB), then it works offline.", "Без лимита. Каждый язык скачивается один раз (около 30 МБ), потом работает без интернета."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp))
+                if (engine == TranslateOnline.ENGINE_GOOGLE) InkText(tr("Google Translate quality. Needs internet. Very long texts may be slowed or paused by Google.", "Качество Google Translate. Нужен интернет. Очень длинные тексты Google может замедлить или приостановить."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp))
                 if (engine == TranslateOnline.ENGINE_OWN) {
                     Spacer(Modifier.height(8.dp))
                     ScField(server, { server = it }, tr("Server address (LibreTranslate)", "Адрес сервера (LibreTranslate)"), Modifier.fillMaxWidth())
