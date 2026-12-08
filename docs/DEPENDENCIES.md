@@ -25,6 +25,7 @@ To add or change a library: edit the build file, then update the row below (vers
 | androidx.core:core-ktx:1.13.1 | Google Maven | Apache-2.0 | both |
 | com.google.android.gms:play-services-auth:22.0.0 | Google Maven | Google terms, see NOTICE.md | full only |
 | com.squareup.okhttp3:okhttp:4.12.0 | Maven Central | Apache-2.0 | full only |
+| com.google.mlkit:translate:17.0.3 | Google Maven | ML Kit terms of service (not Apache-2.0); language models are downloaded by the app when the person uses offline translation | full only |
 | androidx.work:work-runtime-ktx:2.9.0 | Google Maven | Apache-2.0 | full only |
 
 Test only: junit 4.13.2 (EPL-1.0).

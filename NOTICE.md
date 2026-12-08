@@ -14,6 +14,7 @@ The copyright holder of InkWave's own code gives you additional permission to co
 | AndroidX activity-compose 1.9.0, core-ktx 1.13.1, biometric 1.1.0, work-runtime-ktx 2.9.0 | Platform support | Apache License 2.0 |
 | Bouncy Castle bcprov, bcpkix, bcutil (jdk15to18) 1.87, from Maven Central | Cryptography for protected PDFs | Bouncy Castle License (MIT style) |
 | Google Play services Auth 22.0.0 | Google Drive sign in (optional Drive backup, full version only; the free version does not contain it) | Google terms (proprietary), see the additional permission above |
+| Google ML Kit Translate 17.0.3 | Offline translation in Translate document (full version only; language models are downloaded when used) | ML Kit terms of service (proprietary). The additional permission above names only Play services Auth, so the copyright holder should decide whether to extend it to ML Kit |
 
 ## Bundled binaries (`app/libs`, `app/src/main/assets`)
 | File | What it is | License |
