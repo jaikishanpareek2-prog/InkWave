@@ -355,6 +355,44 @@ class GlyphPainter {
                 path.close()
                 c.drawPath(path, g)
             }
+            29 -> {
+                c.drawRoundRect(x + 0.24f * s, y + 0.16f * s, x + 0.76f * s, y + 0.84f * s, rr, rr, g)
+                c.drawLine(x + 0.34f * s, y + 0.30f * s, x + 0.62f * s, y + 0.30f * s, g)
+                val w0 = g.strokeWidth
+                g.strokeWidth = w0 * 3.2f
+                c.drawLine(x + 0.36f * s, y + 0.48f * s, x + 0.64f * s, y + 0.48f * s, g)
+                g.strokeWidth = w0
+                c.drawLine(x + 0.34f * s, y + 0.66f * s, x + 0.56f * s, y + 0.66f * s, g)
+            }
+            30 -> {
+                c.drawLine(x + 0.18f * s, y + 0.74f * s, x + 0.32f * s, y + 0.28f * s, g)
+                c.drawLine(x + 0.32f * s, y + 0.28f * s, x + 0.46f * s, y + 0.74f * s, g)
+                c.drawLine(x + 0.23f * s, y + 0.58f * s, x + 0.41f * s, y + 0.58f * s, g)
+                c.drawLine(x + 0.56f * s, y + 0.34f * s, x + 0.82f * s, y + 0.34f * s, g)
+                c.drawLine(x + 0.74f * s, y + 0.27f * s, x + 0.82f * s, y + 0.34f * s, g)
+                c.drawLine(x + 0.74f * s, y + 0.41f * s, x + 0.82f * s, y + 0.34f * s, g)
+                c.drawLine(x + 0.56f * s, y + 0.66f * s, x + 0.82f * s, y + 0.66f * s, g)
+                c.drawLine(x + 0.64f * s, y + 0.59f * s, x + 0.56f * s, y + 0.66f * s, g)
+                c.drawLine(x + 0.64f * s, y + 0.73f * s, x + 0.56f * s, y + 0.66f * s, g)
+            }
+            31 -> {
+                c.drawRoundRect(x + 0.16f * s, y + 0.22f * s, x + 0.45f * s, y + 0.78f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.55f * s, y + 0.22f * s, x + 0.84f * s, y + 0.78f * s, rr, rr, g)
+                c.drawLine(x + 0.23f * s, y + 0.38f * s, x + 0.38f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.23f * s, y + 0.52f * s, x + 0.38f * s, y + 0.52f * s, g)
+                c.drawLine(x + 0.62f * s, y + 0.38f * s, x + 0.77f * s, y + 0.38f * s, g)
+                c.drawLine(x + 0.62f * s, y + 0.52f * s, x + 0.72f * s, y + 0.52f * s, g)
+            }
+            32 -> {
+                c.drawRoundRect(x + 0.24f * s, y + 0.16f * s, x + 0.76f * s, y + 0.84f * s, rr, rr, g)
+                val w1 = g.strokeWidth
+                g.strokeWidth = w1 * 2.4f
+                c.drawLine(x + 0.34f * s, y + 0.28f * s, x + 0.66f * s, y + 0.28f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.72f * s, x + 0.66f * s, y + 0.72f * s, g)
+                g.strokeWidth = w1
+                c.drawLine(x + 0.34f * s, y + 0.46f * s, x + 0.66f * s, y + 0.46f * s, g)
+                c.drawLine(x + 0.34f * s, y + 0.57f * s, x + 0.58f * s, y + 0.57f * s, g)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)
