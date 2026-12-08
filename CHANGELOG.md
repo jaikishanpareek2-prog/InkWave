@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool Bookmarks: builds a clickable table of contents for a PDF. It suggests headings from big or bold lines, you rename, move, indent, add or remove entries, and the file is saved with bookmarks. Works offline, text PDFs only.
+- New tool Read aloud: the phone's own voice reads a PDF, scan, photo or text file sentence by sentence with the sentence highlighted, speed, voice language, sleep timer, and saving as a WAV audio file. No limits, works offline if the phone has the voice.
 - Translate document has no limits: it translates on the phone (each language pack downloads once, then it works offline) or through your own LibreTranslate server. The public MyMemory service (small daily limit) and the unofficial Google web address are removed, so nothing can run out for people who use the app.
 - New tool Compare PDFs: pick an old and a new version; it finds words that were added, removed or changed, lists them with page numbers, marks them in red (old) and green (new) on the pages, and saves a change report as PDF. Text PDFs are read directly, scans on the phone. The full version can also write a short summary through a chat service you set up (any OpenAI compatible address and key); only the list of changed passages is sent.
 - New tool Header and footer: text at the top and bottom of pages with {page}, {total} and {date}. Watermark gets a picture mode, and Watermark, Page numbers and Header and footer can now go on a page range (like 1-3, 5, 8-) and on odd or even pages only.
