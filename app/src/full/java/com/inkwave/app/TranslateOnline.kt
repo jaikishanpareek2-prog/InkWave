@@ -1,5 +1,10 @@
 package com.inkwave.app
 
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.nl.translate.TranslatorOptions
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -13,10 +18,12 @@ object TranslateOnline {
     const val available = true
     const val ENGINE_PUBLIC = 0
     const val ENGINE_OWN = 1
+    const val ENGINE_OFFLINE = 2
     private const val AGENT = "InkWave/1.0 (Android; https://github.com/jaikishanpareek2-prog/InkWave)"
 
     fun translate(text: String, from: String, to: String, engine: Int, server: String, key: String): TranslateLogic.Reply {
         if (text.isBlank()) return TranslateLogic.Reply("", TranslateLogic.Reply.OK)
+        if (engine == ENGINE_OFFLINE) return offline(text, from, to)
         return if (engine == ENGINE_OWN) own(text, from, to, server, key) else publicService(text, from, to)
     }
 
@@ -72,6 +79,24 @@ object TranslateOnline {
             TranslateLogic.Reply(null, TranslateLogic.Reply.NETWORK)
         } finally {
             try { c?.disconnect() } catch (e: Exception) { }
+        }
+    }
+
+    private val offlineTr = HashMap<String, Translator>()
+
+    private fun offline(text: String, from: String, to: String): TranslateLogic.Reply {
+        return try {
+            val src = if (from == "auto") (if (TranslateLogic.cyrillicShare(text) > 0.3f) "ru" else "en") else from
+            if (src == to) return TranslateLogic.Reply(text, TranslateLogic.Reply.OK)
+            val t = synchronized(offlineTr) {
+                offlineTr.getOrPut("$src>$to") {
+                    Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(src).setTargetLanguage(to).build())
+                }
+            }
+            Tasks.await(t.downloadModelIfNeeded(DownloadConditions.Builder().build()))
+            TranslateLogic.Reply(Tasks.await(t.translate(text)), TranslateLogic.Reply.OK)
+        } catch (e: Exception) {
+            TranslateLogic.Reply(null, TranslateLogic.Reply.NETWORK)
         }
     }
 

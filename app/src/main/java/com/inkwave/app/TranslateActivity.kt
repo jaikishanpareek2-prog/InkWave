@@ -88,7 +88,7 @@ class TranslateActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         val p = getSharedPreferences("translate", Context.MODE_PRIVATE)
-        engine = p.getInt("engine", 0)
+        engine = p.getInt("engine", if (TranslateOnline.available) TranslateOnline.ENGINE_OFFLINE else 0)
         server = p.getString("server", "") ?: ""
         key = p.getString("key", "") ?: ""
         to = p.getString("to", null) ?: (if (java.util.Locale.getDefault().language == "ru") "ru" else "en")
@@ -238,7 +238,7 @@ class TranslateActivity : ComponentActivity() {
         persist()
         note = ""
         val paras = TranslateLogic.paragraphs(src)
-        val max = if (engine == TranslateOnline.ENGINE_OWN) TranslateLogic.LIBRE_CHUNK else TranslateLogic.MYMEMORY_CHUNK
+        val max = if (engine == TranslateOnline.ENGINE_PUBLIC) TranslateLogic.MYMEMORY_CHUNK else TranslateLogic.LIBRE_CHUNK
         val pieces = paras.map { TranslateLogic.chunk(it, max) }
         val total = pieces.sumOf { it.size }
         val cancel = JobCancel()
@@ -390,17 +390,19 @@ class TranslateActivity : ComponentActivity() {
             }
             if (TranslateOnline.available) {
                 Label(tr("Service", "Сервис"))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ScChip(tr("Public service", "Общий сервис"), selected = engine == TranslateOnline.ENGINE_PUBLIC) { engine = TranslateOnline.ENGINE_PUBLIC; persist() }
                     ScChip(tr("My own server", "Мой сервер"), selected = engine == TranslateOnline.ENGINE_OWN) { engine = TranslateOnline.ENGINE_OWN; persist() }
+                    ScChip(tr("On this phone", "На этом телефоне"), selected = engine == TranslateOnline.ENGINE_OFFLINE) { engine = TranslateOnline.ENGINE_OFFLINE; persist() }
                 }
+                if (engine == TranslateOnline.ENGINE_OFFLINE) InkText(tr("No limit. Each language downloads once (about 30 MB), then it works offline.", "Без лимита. Каждый язык скачивается один раз (около 30 МБ), потом работает без интернета."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp))
                 if (engine == TranslateOnline.ENGINE_OWN) {
                     Spacer(Modifier.height(8.dp))
                     ScField(server, { server = it }, tr("Server address (LibreTranslate)", "Адрес сервера (LibreTranslate)"), Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     ScField(key, { key = it }, tr("Key, if the server needs one", "Ключ, если сервер требует"), Modifier.fillMaxWidth(), password = true)
                     InkText(tr("The key stays on this phone only.", "Ключ хранится только на этом телефоне."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 4.dp))
-                } else {
+                } else if (engine == TranslateOnline.ENGINE_PUBLIC) {
                     InkText(
                         tr("The free public service takes about ${TranslateLogic.MYMEMORY_DAILY} characters a day.", "Бесплатный общий сервис принимает около ${TranslateLogic.MYMEMORY_DAILY} знаков в день."),
                         size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp)
@@ -411,7 +413,7 @@ class TranslateActivity : ComponentActivity() {
                     )
                 }
                 InkText(
-                    tr("Translating sends this text to the service you chose over the internet. Nothing else leaves your phone.", "При переводе этот текст уходит по интернету выбранному сервису. Больше ничего не покидает телефон."),
+                    if (engine == TranslateOnline.ENGINE_OFFLINE) tr("Translation runs on this phone. Only the language pack is downloaded, once.", "Перевод идёт на этом телефоне. Скачивается только языковой пакет, один раз.") else tr("Translating sends this text to the service you chose over the internet. Nothing else leaves your phone.", "При переводе этот текст уходит по интернету выбранному сервису. Больше ничего не покидает телефон."),
                     size = 12, color = c.subtle, modifier = Modifier.padding(top = 8.dp)
                 )
                 Spacer(Modifier.height(10.dp))
