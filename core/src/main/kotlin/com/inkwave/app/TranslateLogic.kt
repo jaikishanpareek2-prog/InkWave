@@ -33,7 +33,7 @@ object TranslateLogic {
 
     /**
      * Paragraphs from text with hard line breaks (PDF text or reading results). Blank lines split paragraphs; a single
-     * line break inside a paragraph becomes a space unless a short line ends a sentence.
+     * line break inside a paragraph becomes a space unless the line is clearly shorter than the others (a heading, greeting or address line).
      */
     fun paragraphs(text: String): List<String> {
         val out = ArrayList<String>()
@@ -45,9 +45,8 @@ object TranslateLogic {
             for ((i, l) in lines.withIndex()) {
                 sb.append(l)
                 if (i < lines.size - 1) {
-                    val endsSentence = l.last() in ".!?:;"
                     val short = l.length < longest * 0.6
-                    if (endsSentence && short) { out.add(sb.toString()); sb.setLength(0) } else sb.append(' ')
+                    if (short) { out.add(sb.toString()); sb.setLength(0) } else sb.append(' ')
                 }
             }
             if (sb.isNotEmpty()) out.add(sb.toString().trim())
