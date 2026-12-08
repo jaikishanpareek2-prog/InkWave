@@ -103,6 +103,10 @@ internal fun MainActivity.openTool(t: Tool) {
         startActivityForResult(ei, 5)
         return
     }
+    if (t.id == 31) {
+        CompareActivity.open(this)
+        return
+    }
     if (t.id == 29) {
         val xi = Intent(Intent.ACTION_OPEN_DOCUMENT)
         xi.addCategory(Intent.CATEGORY_OPENABLE)

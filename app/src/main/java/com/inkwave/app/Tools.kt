@@ -119,6 +119,7 @@ class ToolActivity : ComponentActivity() {
     internal var tool = 0
     internal var busyMsg by mutableStateOf<String?>(null)
     internal var dlg by mutableStateOf<ToolDlg?>(null)
+    internal var wmPicture by mutableStateOf<Bitmap?>(null)
     internal var outPdf: File? = null
     internal var rev by mutableIntStateOf(0)
     internal var undoMsg by mutableStateOf<String?>(null)
@@ -145,6 +146,7 @@ class ToolActivity : ComponentActivity() {
         12 -> tr("Markup a PDF", "Пометки в PDF")
         5 -> tr("PDF to images", "PDF в фото")
         7 -> tr("Watermark", "Водяной знак")
+        32 -> tr("Header and footer", "Колонтитулы")
         else -> tr("Page numbers", "Номера страниц")
     }
 
@@ -572,6 +574,12 @@ class ToolActivity : ComponentActivity() {
         } else if (req == 11) {
             val u = data.data
             if (u != null) saveTo(u)
+        } else if (req == 63) {
+            val u = data.data
+            if (u != null) {
+                val bm = try { PhotoLoad.decode(this, u, 1200, 0) } catch (e: Throwable) { Diag.handle(e); null }
+                if (bm != null) wmPicture = bm else toast(tr("Could not open the picture", "Не удалось открыть картинку"))
+            }
         } else if (req == 12) {
             val u = data.data
             if (u != null) exportImages(u)
@@ -599,6 +607,8 @@ class ToolActivity : ComponentActivity() {
             askWatermark()
         } else if (tool == 8) {
             askNumbers()
+        } else if (tool == 32) {
+            dlg = ToolDlg.Header
         } else if (tool == 13) {
             val doc = docs.firstOrNull()
             if (doc != null) {
@@ -611,6 +621,13 @@ class ToolActivity : ComponentActivity() {
                 toast(tr("Choose a PDF to print", "Выберите PDF для печати"))
             }
         }
+    }
+
+    internal fun pickWatermarkPicture() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "image/*"
+        startActivityForResult(i, 63)
     }
 
     internal fun askWatermark() {
@@ -819,6 +836,7 @@ internal sealed class ToolDlg {
     class Message(val text: String) : ToolDlg()
     object Watermark : ToolDlg()
     object Numbers : ToolDlg()
+    object Header : ToolDlg()
     object Crop : ToolDlg()
     object Layout : ToolDlg()
     object Leave : ToolDlg()

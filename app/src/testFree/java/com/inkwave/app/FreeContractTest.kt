@@ -13,6 +13,7 @@ class FreeContractTest {
         assertFalse(NameOnline.available)
         assertFalse(PackFetch.available)
         assertFalse(TranslateOnline.available)
+        assertFalse(CompareOnline.available)
     }
 
     @Test fun noRatesNoEdits() {

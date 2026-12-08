@@ -229,6 +229,10 @@ internal fun ToolActivity.ToolDialogs() {
             var layout by remember { mutableIntStateOf(0) }
             var size by remember { mutableIntStateOf(1) }
             var first by remember { mutableStateOf(false) }
+            var mode by remember { mutableIntStateOf(0) }
+            var rng by remember { mutableStateOf("") }
+            var par by remember { mutableIntStateOf(0) }
+            val pic = wmPicture
             val st = WmStyle(col, strength, layout, size, first)
             ScDialog(
                 title = tr("Watermark", "Водяной знак"),
@@ -237,20 +241,38 @@ internal fun ToolActivity.ToolDialogs() {
                 confirm = {
                     ScTextBtn(tr("Apply", "Применить"), {
                         val w = txt.trim()
-                        if (w.isEmpty()) {
+                        if (!PageRange.valid(rng)) {
+                            toast(tr("Check the page range", "Проверьте диапазон страниц"))
+                        } else if (mode == 1 && pic == null) {
+                            toast(tr("Choose a picture", "Выберите картинку"))
+                        } else if (mode == 0 && w.isEmpty()) {
                             toast(tr("Please type a word", "Напиши слово"))
                         } else {
                             dlg = null
-                            runExport(pages.toList(), Stamp.watermark(w, st))
+                            val base = if (mode == 1 && pic != null) Stamp.picture(pic, strength, layout, size, first) else Stamp.watermark(w, st)
+                            runExport(pages.toList(), Stamp.limit(base, rng, par))
                         }
                     })
                 },
                 dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null; finish() }) }
             ) {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolField(txt, { txt = it }, tr("For example: CONFIDENTIAL", "Например: КОПИЯ"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ScChoice(tr("Text", "Текст"), mode == 0, height = 38, hpad = 14) { mode = 0 }
+                        ScChoice(tr("Picture", "Картинка"), mode == 1, height = 38, hpad = 14) { mode = 1 }
+                    }
+                    if (mode == 0) {
+                        ToolField(txt, { txt = it }, tr("For example: CONFIDENTIAL", "Например: КОПИЯ"))
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ScChoice(if (pic == null) tr("Choose a picture", "Выбрать картинку") else tr("Change picture", "Другая картинка"), false, height = 38, hpad = 14) { pickWatermarkPicture() }
+                            if (pic != null) InkText(tr("Picture ready", "Картинка выбрана"), size = 13, color = c.subtle)
+                        }
+                    }
                     val shown = txt.trim().ifEmpty { tr("SAMPLE", "ОБРАЗЕЦ") }
-                    val ov = remember(shown, col, strength, layout, size, first) { Stamp.watermark(shown, st) }
+                    val ov = remember(shown, col, strength, layout, size, first, mode, pic, rng, par) {
+                        Stamp.limit(if (mode == 1 && pic != null) Stamp.picture(pic, strength, layout, size, first) else Stamp.watermark(shown, st), rng, par)
+                    }
                     Box(Modifier.fillMaxWidth(0.55f).align(Alignment.CenterHorizontally)) { StampPreview(ov) }
                     InkText(tr("Colour", "Цвет"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -285,6 +307,7 @@ internal fun ToolActivity.ToolDialogs() {
                         ScChoice(tr("All pages", "Все"), !first, height = 38, hpad = 14) { first = false }
                         ScChoice(tr("First page only", "Только первая"), first, height = 38, hpad = 14) { first = true }
                     }
+                    PageSpecRows(rng, { rng = it }, par, { par = it })
                 }
             }
         }
@@ -294,17 +317,24 @@ internal fun ToolActivity.ToolDialogs() {
             var size by remember { mutableIntStateOf(1) }
             var startTxt by remember { mutableStateOf("1") }
             var skip by remember { mutableStateOf(false) }
+            var rng by remember { mutableStateOf("") }
+            var par by remember { mutableIntStateOf(0) }
             val ru = tr("en", "ru") == "ru"
             val st = NumStyle(fmt, pos, size, (startTxt.toIntOrNull() ?: 1).coerceIn(0, 9999), skip)
             ScDialog(
                 title = tr("Page numbers", "Номера страниц"),
                 onDismiss = { },
                 cancelable = false,
-                confirm = { ScTextBtn(tr("Apply", "Применить"), { dlg = null; runExport(pages.toList(), Stamp.numbers(st, ru)) }) },
+                confirm = {
+                    ScTextBtn(tr("Apply", "Применить"), {
+                        if (!PageRange.valid(rng)) toast(tr("Check the page range", "Проверьте диапазон страниц"))
+                        else { dlg = null; runExport(pages.toList(), Stamp.limit(Stamp.numbers(st, ru), rng, par)) }
+                    })
+                },
                 dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null; finish() }) }
             ) {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val ov = remember(fmt, pos, size, startTxt, skip) { Stamp.numbers(st, ru) }
+                    val ov = remember(fmt, pos, size, startTxt, skip, rng, par) { Stamp.limit(Stamp.numbers(st, ru), rng, par) }
                     Box(Modifier.fillMaxWidth(0.55f).align(Alignment.CenterHorizontally)) { StampPreview(ov, pageIndex = if (skip) 1 else 0, pages = 12) }
                     InkText(tr("Style", "Вид"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -338,9 +368,11 @@ internal fun ToolActivity.ToolDialogs() {
                     Row {
                         ScChoice(tr("Skip the first page", "Пропустить первую страницу"), skip, height = 38, hpad = 14) { skip = !skip }
                     }
+                    PageSpecRows(rng, { rng = it }, par, { par = it })
                 }
             }
         }
+        is ToolDlg.Header -> HeaderDialog()
         is ToolDlg.Crop -> CropDialog()
         is ToolDlg.Layout -> LayoutDialog()
         is ToolDlg.Saved -> SavedPdfDialog(this, d.u) { dlg = null }

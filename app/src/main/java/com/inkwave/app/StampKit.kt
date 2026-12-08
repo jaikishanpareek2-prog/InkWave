@@ -23,6 +23,8 @@ class WmStyle(val color: Int = 0, val strength: Int = 1, val layout: Int = 0, va
 
 class NumStyle(val fmt: Int = 0, val pos: Int = 4, val size: Int = 1, val start: Int = 1, val skipFirst: Boolean = false)
 
+class HfStyle(val header: String, val footer: String, val hPos: Int = 1, val fPos: Int = 1, val size: Int = 1)
+
 class WmGeom(val size: Float, val rot: Float, val cx: Float, val cy: Float)
 
 // Watermark and page number drawing for the page tools. The maths is pure so it can be tested.
@@ -108,6 +110,59 @@ object Stamp {
             else -> 0.026f
         }
         return Math.max(10f, Math.min(w, h) * f)
+    }
+
+    /** Only the pages the range and the all, odd or even choice allow get the stamp. */
+    fun limit(ov: PageOverlay, range: String, parity: Int): PageOverlay =
+        { c, i, n, w, h -> if (PageRange.includes(range, parity, i, n)) ov(c, i, n, w, h) }
+
+    /** A picture (logo, stamp, signature scan) as a watermark. Strength 0 light, 1 medium, 2 strong; layout and size as for text. */
+    fun picture(bmp: android.graphics.Bitmap, strength: Int, layout: Int, sizeSel: Int, firstOnly: Boolean): PageOverlay {
+        val pnt = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        pnt.alpha = when (strength) { 0 -> 60; 2 -> 190; else -> 120 }
+        val frac = when (sizeSel) { 0 -> 0.30f; 2 -> 0.75f; else -> 0.50f }
+        return { c, i, _, w, h ->
+            if (!(firstOnly && i != 0) && bmp.width > 0 && bmp.height > 0) {
+                var dw = frac * w
+                var dh = dw * bmp.height / bmp.width
+                if (dh > 0.7f * h) { dw *= 0.7f * h / dh; dh = 0.7f * h }
+                val cy = if (layout == 2) h * 0.08f + dh / 2f else h / 2f
+                c.save()
+                c.translate(w / 2f, cy)
+                if (layout == 0) c.rotate(-40f)
+                c.drawBitmap(bmp, null, android.graphics.RectF(-dw / 2f, -dh / 2f, dw / 2f, dh / 2f), pnt)
+                c.restore()
+            }
+        }
+    }
+
+    /** Header and footer text. {page}, {total} and {date} in the text are replaced on every page. */
+    fun headerFooter(st: HfStyle, date: String): PageOverlay {
+        val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
+        pnt.color = rgb(60, 60, 70)
+        fun draw(c: Canvas, template: String, pos: Int, i: Int, n: Int, w: Float, h: Float) {
+            val text = PageRange.expand(template, i + 1, n, date).trim()
+            if (text.isEmpty()) return
+            var ts = numTextSize(st.size, w, h)
+            val a = numAnchor(pos, w, h, ts)
+            val room = w - 2f * Math.max(18f, Math.min(w, h) * 0.045f)
+            pnt.textSize = ts
+            while (pnt.measureText(text) > room && ts > 6f) {
+                ts *= 0.92f
+                pnt.textSize = ts
+            }
+            val y = if (pos < 3) numAnchor(pos, w, h, ts).second else a.second
+            pnt.textAlign = when (a.third) {
+                0 -> Paint.Align.LEFT
+                2 -> Paint.Align.RIGHT
+                else -> Paint.Align.CENTER
+            }
+            c.drawText(text, a.first, y, pnt)
+        }
+        return { c, i, n, w, h ->
+            draw(c, st.header, st.hPos.coerceIn(0, 2), i, n, w, h)
+            draw(c, st.footer, 3 + st.fPos.coerceIn(0, 2), i, n, w, h)
+        }
     }
 
     fun numbers(st: NumStyle, ru: Boolean): PageOverlay {
