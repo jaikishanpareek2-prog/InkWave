@@ -101,12 +101,17 @@ class CompareActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         val p = getSharedPreferences("compare_ai", Context.MODE_PRIVATE)
         aiUrl = p.getString("url", "") ?: ""
-        aiKey = p.getString("key", "") ?: ""
+        val locked = p.getString("key_enc", null)
+        val legacy = p.getString("key", "") ?: ""
+        aiKey = if (locked != null) (SecretBox.unlock(locked) ?: "") else legacy
+        if (locked == null && legacy.isNotEmpty()) {
+            // an older version kept the key as plain text: lock it now
+            val l = SecretBox.lock(legacy)
+            if (l != null) p.edit().putString("key_enc", l).remove("key").apply()
+        }
         aiModel = p.getString("model", "") ?: ""
         setContent {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {
@@ -161,7 +166,7 @@ class CompareActivity : ComponentActivity() {
                 val s2 = PageSource.open(this, b, "cmp_new")
                 pn = s2
                 val label = { which: String, whichRu: String -> { n: Int, t: Int, scan: Boolean ->
-                    runOnUiThread {
+                    onUi {
                         if (busy != null) busy = if (scan) tr("Reading scanned pages of $which… $n / $t", "Читаю сканы ($whichRu)… $n / $t")
                         else tr("Reading $which… $n / $t", "Читаю $whichRu… $n / $t")
                     }
@@ -182,17 +187,17 @@ class CompareActivity : ComponentActivity() {
             val g1 = d1
             val g2 = d2
             val fst = st
-            runOnUiThread {
+            onUi {
                 if (cancel.cancelled || fst == -1) {
                     fo?.close(); fn?.close()
-                    return@runOnUiThread
+                    return@onUi
                 }
                 busy = null
                 if (fst != 1 || fo == null || fn == null || g1 == null || g2 == null) {
                     fo?.close(); fn?.close()
                     problem = msg
                     state = 2
-                    return@runOnUiThread
+                    return@onUi
                 }
                 srcOld?.close(); srcNew?.close()
                 srcOld = fo; srcNew = fn
@@ -228,7 +233,7 @@ class CompareActivity : ComponentActivity() {
         shot = null
         Thread {
             val bm = src?.render(i, 1400)
-            runOnUiThread { if (view == v && (if (v == 1) pageOld else pageNew) == i) shot = bm }
+            onUi { if (view == v && (if (v == 1) pageOld else pageNew) == i) shot = bm }
         }.start()
     }
 
@@ -282,8 +287,8 @@ class CompareActivity : ComponentActivity() {
             } finally {
                 TempFiles.delete(f)
             }
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 busy = null
                 if (ok) savedUri = u else Toast.makeText(this, tr("Could not save the report", "Не удалось сохранить отчёт"), Toast.LENGTH_LONG).show()
             }
@@ -292,7 +297,10 @@ class CompareActivity : ComponentActivity() {
 
     private fun summarize() {
         if (busy != null || hunks.isEmpty()) return
-        getSharedPreferences("compare_ai", Context.MODE_PRIVATE).edit().putString("url", aiUrl).putString("key", aiKey).putString("model", aiModel).apply()
+        getSharedPreferences("compare_ai", Context.MODE_PRIVATE).edit().putString("url", aiUrl).also { ed ->
+            val l = if (aiKey.isEmpty()) null else SecretBox.lock(aiKey)
+            if (l != null) ed.putString("key_enc", l).remove("key") else ed.remove("key_enc").remove("key")
+        }.putString("model", aiModel).apply()
         val cancel = JobCancel()
         job = cancel
         busy = tr("Writing the summary…", "Пишу краткое описание…")
@@ -303,8 +311,8 @@ class CompareActivity : ComponentActivity() {
         val m = aiModel
         Thread {
             val r = try { CompareOnline.summarize(text, ru, u, k, m) } catch (e: Throwable) { Diag.handle(e); TranslateLogic.Reply(null, TranslateLogic.Reply.NETWORK) }
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 busy = null
                 val t = r.text
                 if (t != null) { summary = t; note = "" } else {

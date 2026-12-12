@@ -107,9 +107,7 @@ class QrActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         history = loadHistory()
         setContent {
             InkWaveTheme(ThemeStore.load(LocalContext.current)) {

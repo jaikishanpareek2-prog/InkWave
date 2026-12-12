@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Safety: big PDFs are checked against the phone's memory before heavy work, and Flatten, Page size, Extract and text reading now say so instead of crashing. The Compare chat key is now stored locked in the phone's secure storage (an older plain key is locked automatically). Late results never touch a screen you already closed. The web page tool now starts every address clean (no old cookies, history or cache) and uses Safe Browsing. New privacy policy in docs/PRIVACY.md.
 - New tool Web page to PDF: opens a web page in the phone's own browser engine (type an address in the full version; .html files from the phone in both versions) and saves it as PDF, or sends it to the print dialog for neater page breaks. No outside service, so no limits. Cookies are cleared when you leave.
 - New tool Page size: puts every page on A4, A3, A5, Letter, Legal or your own size, with margins, either the whole page (Fit) or the sheet filled (Fill). Text stays text. Works offline.
 - New tool Extract text and pictures: saves all the text of a PDF, scan or photo as a .txt file (scans are read on the phone), and saves the pictures inside a PDF as one zip in their own quality. Works offline, no limits.

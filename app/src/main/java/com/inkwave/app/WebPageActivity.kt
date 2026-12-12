@@ -76,9 +76,7 @@ class WebPageActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         // lets the page be drawn in full, not only the part on the screen; must be called before the first web view
         try { WebView.enableSlowWholeDocumentDraw() } catch (e: Exception) { Diag.handle(e) }
         val wv = WebView(this)
@@ -87,6 +85,8 @@ class WebPageActivity : ComponentActivity() {
         wv.settings.allowFileAccess = false
         wv.settings.allowContentAccess = true
         wv.settings.setSupportMultipleWindows(false)
+        wv.settings.safeBrowsingEnabled = true
+        try { CookieManager.getInstance().setAcceptThirdPartyCookies(wv, false) } catch (e: Exception) { Diag.handle(e) }
         wv.settings.builtInZoomControls = false
         wv.settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         wv.webViewClient = object : WebViewClient() {
@@ -144,6 +144,8 @@ class WebPageActivity : ComponentActivity() {
         note = ""
         hasPage = false
         title = ""
+        // every new address starts clean: no cookies or history from the page before
+        try { CookieManager.getInstance().removeAllCookies(null); web?.clearHistory(); web?.clearCache(true) } catch (e: Exception) { Diag.handle(e) }
         web?.loadUrl(u)
     }
 

@@ -56,9 +56,7 @@ class FlattenActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         PDFBoxResourceLoader.init(applicationContext)
         intent.data?.let { baseName = ExtractLogic.safeBase(DocText.displayName(this, it)) }
         setContent {
@@ -91,7 +89,7 @@ class FlattenActivity : ComponentActivity() {
             PDDocument().use { doc ->
                 for (i in 0 until n) {
                     cancel.check()
-                    runOnUiThread { if (busy != null) busy = "$label ${i + 1} / $n" }
+                    onUi { if (busy != null) busy = "$label ${i + 1} / $n" }
                     val pg = r.openPage(i)
                     try {
                         val w = pg.width
@@ -138,7 +136,8 @@ class FlattenActivity : ComponentActivity() {
             val out = TempFiles.fresh(cacheDir, "fl_out", ".pdf")
             try {
                 contentResolver.openInputStream(src)?.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } } ?: throw java.io.IOException("no input")
-                if (m == 2) {
+                if (m != 2 && !MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) { result = 4 }
+                else if (m == 2) {
                     val n = rasterize(f, out, cancel, tr("Flattening page", "Склеиваю страницу"))
                     if (n < 0) result = 3 else { en = "$n pages saved as pictures. Text can no longer be selected."; ru = "Страниц сохранено картинками: $n. Текст больше нельзя выделить." }
                 } else if (m == 1) {
@@ -202,6 +201,8 @@ class FlattenActivity : ComponentActivity() {
                 result = -1
             } catch (e: InvalidPasswordException) {
                 result = 2
+            } catch (e: OutOfMemoryError) {
+                result = 4
             } catch (e: Throwable) { Diag.handle(e);
                 result = 3
             } finally {
@@ -209,11 +210,12 @@ class FlattenActivity : ComponentActivity() {
                 TempFiles.delete(out)
             }
             val res = result
-            runOnUiThread {
-                if (cancel.cancelled || res == -1) { busy = null; return@runOnUiThread }
+            onUi {
+                if (cancel.cancelled || res == -1) { busy = null; return@onUi }
                 busy = null
                 when (res) {
                     0 -> { note = ""; report = tr(en, ru); savedUri = u }
+                    4 -> note = tr("This file is too big for the phone memory. Try splitting it into smaller parts first.", "Этот файл слишком большой для памяти телефона. Сначала разделите его на части.")
                     2 -> note = tr("This PDF has a password. Remove it with Unlock first.", "Этот PDF закрыт паролем. Сначала сними пароль через Разблокировать.")
                     else -> note = if (m == 0) tr("This file could not be repaired. It may be too badly damaged.", "Этот файл не удалось починить. Возможно, он слишком сильно повреждён.") else tr("The file could not be saved.", "Не удалось сохранить файл.")
                 }

@@ -144,9 +144,7 @@ class PhotosToPdfActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         if (items.isEmpty()) {
             val cd = intent.clipData
             if (cd != null) for (i in 0 until cd.itemCount) items.add(PhotoItem(cd.getItemAt(i).uri))

@@ -50,6 +50,7 @@ object DocText {
                 val f = TempFiles.fresh(c.cacheDir, "dt_src", ".pdf")
                 try {
                     c.contentResolver.openInputStream(u)?.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } } ?: throw java.io.IOException("no input")
+                    if (!MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                     PDFBoxResourceLoader.init(c.applicationContext)
                     val pages = ArrayList<String>()
                     PDDocument.load(f).use { doc ->
@@ -103,6 +104,8 @@ object DocText {
             return Result(-1, "", scanned, cut)
         } catch (e: InvalidPasswordException) {
             return Result(3, "", scanned, cut)
+        } catch (e: OutOfMemoryError) {
+            return Result(4, "", scanned, cut)
         } catch (e: Throwable) { Diag.handle(e);
             return Result(4, "", scanned, cut)
         }

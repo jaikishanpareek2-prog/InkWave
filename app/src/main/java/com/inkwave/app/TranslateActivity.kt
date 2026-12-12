@@ -84,9 +84,7 @@ class TranslateActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         val p = getSharedPreferences("translate", Context.MODE_PRIVATE)
         engine = if (p.getInt("engine", TranslateOnline.ENGINE_OFFLINE) == TranslateOnline.ENGINE_OWN) TranslateOnline.ENGINE_OWN else TranslateOnline.ENGINE_OFFLINE
         server = p.getString("server", "") ?: ""
@@ -167,7 +165,7 @@ class TranslateActivity : ComponentActivity() {
                             val ts = PDFTextStripper()
                             for (p in 1..n) {
                                 cancel.check()
-                                runOnUiThread { if (busy != null) busy = tr("Reading the text… $p / $n", "Читаю текст… $p / $n") }
+                                onUi { if (busy != null) busy = tr("Reading the text… $p / $n", "Читаю текст… $p / $n") }
                                 ts.startPage = p
                                 ts.endPage = p
                                 pages.add(ts.getText(doc).trim())
@@ -182,7 +180,7 @@ class TranslateActivity : ComponentActivity() {
                                 val sample = pages.filter { it.length >= 20 }.joinToString(" ")
                                 for ((k, idx) in need.withIndex()) {
                                     cancel.check()
-                                    runOnUiThread { if (busy != null) busy = tr("Reading scanned pages… ${k + 1} / ${need.size}", "Читаю сканы… ${k + 1} / ${need.size}") }
+                                    onUi { if (busy != null) busy = tr("Reading scanned pages… ${k + 1} / ${need.size}", "Читаю сканы… ${k + 1} / ${need.size}") }
                                     val pg = r.openPage(idx)
                                     try {
                                         val sz = PdfImport.pixelSize(pg.width, pg.height, 2000)
@@ -213,10 +211,10 @@ class TranslateActivity : ComponentActivity() {
             } catch (e: Throwable) { Diag.handle(e);
                 st = 4
             }
-            runOnUiThread {
+            onUi {
                 if (cancel.cancelled) {
                     if (state == 0) finish()
-                    return@runOnUiThread
+                    return@onUi
                 }
                 busy = null
                 src = text
@@ -273,7 +271,7 @@ class TranslateActivity : ComponentActivity() {
                         parts.add(txt.trim())
                         done++
                         val d = done
-                        runOnUiThread { if (busy != null) busy = tr("Translating… $d / $total", "Перевожу… $d / $total") }
+                        onUi { if (busy != null) busy = tr("Translating… $d / $total", "Перевожу… $d / $total") }
                     }
                     if (err != 0) break
                     if (sb.isNotEmpty()) sb.append("\n\n")
@@ -284,8 +282,8 @@ class TranslateActivity : ComponentActivity() {
             } catch (e: Throwable) { Diag.handle(e);
                 err = TranslateLogic.Reply.NETWORK
             }
-            runOnUiThread {
-                if (cancel.cancelled || err == -1) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled || err == -1) return@onUi
                 busy = null
                 if (err == 0) {
                     out = sb.toString()
@@ -322,8 +320,8 @@ class TranslateActivity : ComponentActivity() {
             } finally {
                 TempFiles.delete(f)
             }
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 busy = null
                 if (ok) savedUri = u else Toast.makeText(this, tr("Could not save the PDF", "Не удалось сохранить PDF"), Toast.LENGTH_LONG).show()
             }

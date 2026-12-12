@@ -96,9 +96,7 @@ class RedactActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         PDFBoxResourceLoader.init(applicationContext)
         val u = intent.data
         if (u == null) state = 4 else load(u)
@@ -165,7 +163,7 @@ class RedactActivity : ComponentActivity() {
                 st = 4
             }
             val first = if (st == 1) renderLong(0, 1400) else null
-            runOnUiThread {
+            onUi {
                 busy = null
                 shot = first
                 state = if (st == 5) 6 else st
@@ -198,7 +196,7 @@ class RedactActivity : ComponentActivity() {
         cur = i
         Thread {
             val bm = renderLong(i, 1400)
-            runOnUiThread { if (cur == i) shot = bm }
+            onUi { if (cur == i) shot = bm }
         }.start()
     }
 
@@ -237,15 +235,15 @@ class RedactActivity : ComponentActivity() {
                         bm.recycle()
                     }
                     val d = n + 1
-                    runOnUiThread { if (busy != null) busy = tr("Looking for private details… $d / ${pages.size}", "Ищу личные данные… $d / ${pages.size}") }
+                    onUi { if (busy != null) busy = tr("Looking for private details… $d / ${pages.size}", "Ищу личные данные… $d / ${pages.size}") }
                 }
             } catch (e: JobCancelled) {
                 count = -1
             } catch (e: Throwable) { Diag.handle(e);
                 count = -2
             }
-            runOnUiThread {
-                if (cancel.cancelled || count == -1) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled || count == -1) return@onUi
                 busy = null
                 if (count == -2) {
                     note = tr("Could not read the pages.", "Не удалось прочитать страницы.")
@@ -285,7 +283,7 @@ class RedactActivity : ComponentActivity() {
                             addRasterPage(doc, i, bx)
                         }
                         val d = i + 1
-                        runOnUiThread { if (busy != null) busy = tr("Saving… $d / $pageCount", "Сохраняю… $d / $pageCount") }
+                        onUi { if (busy != null) busy = tr("Saving… $d / $pageCount", "Сохраняю… $d / $pageCount") }
                     }
                     FileOutputStream(outFile).use { doc.save(it) }
                 } finally {
@@ -312,8 +310,8 @@ class RedactActivity : ComponentActivity() {
             } finally {
                 TempFiles.delete(outFile)
             }
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 busy = null
                 if (ok) {
                     savedUri = u

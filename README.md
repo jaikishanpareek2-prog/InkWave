@@ -21,6 +21,9 @@ Android 8.0 (API 26) and newer. Built for arm64-v8a (64 bit phones). targetSdk 3
 - Internet: only the full version has this permission, and only for the optional Google Drive backup. The free version has no internet permission and no Google parts at all. Scanning, OCR and PDF tools work offline.
 InkWave has no analytics or tracking. `android:allowBackup` is off; InkWave has its own backup (below).
 
+## Privacy
+See [docs/PRIVACY.md](docs/PRIVACY.md) for every online feature and what it sends.
+
 ## Backup and restore
 A backup is a ZIP file with a manifest and SHA-256 checks. It contains your scanned documents, the library list (folders, tags, favorites) and your saved signatures. You can lock it with a password (AES 256, key from the password with PBKDF2). On restore you choose what happens to documents you already have: keep yours, replace them, or keep both. It does not contain theme or app settings, notification settings, the App Lock PIN, or OCR language data. Restore checks the archive, stages it first, adds new documents and keeps existing ones. The optional Google Drive backup stores the same ZIP in InkWave's private Drive app folder.
 

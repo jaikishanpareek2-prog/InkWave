@@ -84,11 +84,9 @@ class ReadAloudActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         tts = TextToSpeech(applicationContext) { status ->
-            runOnUiThread {
+            onUi {
                 ttsReady = status == TextToSpeech.SUCCESS
                 if (!ttsReady) { note = tr("This phone has no text to speech voice. Install one in the phone's settings.", "На этом телефоне нет голоса для чтения вслух. Установите его в настройках телефона."); voiceMissing = true }
             }
@@ -98,13 +96,13 @@ class ReadAloudActivity : ComponentActivity() {
             override fun onDone(utteranceId: String?) {
                 val id = utteranceId ?: return
                 if (id.startsWith("a")) { audioLatch?.countDown(); return }
-                runOnUiThread { if (playing && id == "s$cur") { cur++; speakCurrent() } }
+                onUi { if (playing && id == "s$cur") { cur++; speakCurrent() } }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 val id = utteranceId ?: return
                 if (id.startsWith("a")) { audioFailed = true; audioLatch?.countDown(); return }
-                runOnUiThread { playing = false; note = tr("The voice could not read this sentence.", "Голос не смог прочитать это предложение.") }
+                onUi { playing = false; note = tr("The voice could not read this sentence.", "Голос не смог прочитать это предложение.") }
             }
         })
         val u = intent.data
@@ -138,10 +136,10 @@ class ReadAloudActivity : ComponentActivity() {
         busy = tr("Reading the text…", "Читаю текст…")
         Thread {
             baseName = DocText.displayName(this, u)
-            val r = DocText.read(this, u, cancel, { m -> runOnUiThread { if (busy != null) busy = m } })
+            val r = DocText.read(this, u, cancel, { m -> onUi { if (busy != null) busy = m } })
             val list = if (r.state == 1) ReadAloudLogic.sentences(r.text) else emptyList()
-            runOnUiThread {
-                if (cancel.cancelled || r.state == -1) { if (state == 0) finish(); return@runOnUiThread }
+            onUi {
+                if (cancel.cancelled || r.state == -1) { if (state == 0) finish(); return@onUi }
                 busy = null
                 sentences = list
                 cutNote = r.cut
@@ -241,7 +239,7 @@ class ReadAloudActivity : ComponentActivity() {
                 val totalChars = list.subList(from, list.size).sumOf { it.length.toLong() }
                 RandomAccessFile(temp, "rw").use { out ->
                     out.write(ByteArray(44))
-                    runOnUiThread { applied = null }
+                    onUi { applied = null }
                     var voiceOk = true
                     for (i in from until list.size) {
                         cancel.check()
@@ -271,7 +269,7 @@ class ReadAloudActivity : ComponentActivity() {
                             if (est * 1.15 > free) { result = 3; break }
                         }
                         val d = i - from + 1
-                        runOnUiThread { if (busy != null) busy = tr("Saving audio… $d / ${list.size - from}", "Сохраняю звук… $d / ${list.size - from}") }
+                        onUi { if (busy != null) busy = tr("Saving audio… $d / ${list.size - from}", "Сохраняю звук… $d / ${list.size - from}") }
                     }
                     if (!voiceOk) result = 2
                     val f = fmt
@@ -294,8 +292,8 @@ class ReadAloudActivity : ComponentActivity() {
                 TempFiles.delete(part)
             }
             val res = result
-            runOnUiThread {
-                if (cancel.cancelled || res == -1) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled || res == -1) return@onUi
                 busy = null
                 when (res) {
                     0 -> savedName = baseName

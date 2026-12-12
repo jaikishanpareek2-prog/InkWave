@@ -81,9 +81,7 @@ class BookmarksActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         PDFBoxResourceLoader.init(applicationContext)
         val u = intent.data
         if (u == null) state = 4 else load(u)
@@ -159,7 +157,7 @@ class BookmarksActivity : ComponentActivity() {
             val fs = ps
             val fl = list
             val fst = st
-            runOnUiThread {
+            onUi {
                 busy = null
                 if (fst != 1) fs?.close() else src = fs
                 entries = fl
@@ -198,7 +196,7 @@ class BookmarksActivity : ComponentActivity() {
         val t = ++previewToken
         Thread {
             val bm = src?.render(page.coerceIn(0, pageCount() - 1), 600)
-            runOnUiThread { if (t == previewToken) editBmp = bm }
+            onUi { if (t == previewToken) editBmp = bm }
         }.start()
     }
 
@@ -231,7 +229,7 @@ class BookmarksActivity : ComponentActivity() {
             var failed = false
             try {
                 PDDocument.load(s.file).use { doc ->
-                    val lines = HeadingScan.lines(doc, cancel) { p, n -> runOnUiThread { if (busy != null) busy = tr("Looking for headings… $p / $n", "Ищу заголовки… $p / $n") } }
+                    val lines = HeadingScan.lines(doc, cancel) { p, n -> onUi { if (busy != null) busy = tr("Looking for headings… $p / $n", "Ищу заголовки… $p / $n") } }
                     found = OutlineLogic.suggest(lines)
                 }
             } catch (e: JobCancelled) {
@@ -240,8 +238,8 @@ class BookmarksActivity : ComponentActivity() {
                 failed = true
             }
             val f = found
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 busy = null
                 if (failed) note = tr("Could not read the headings.", "Не удалось прочитать заголовки.")
                 else if (f.isEmpty()) note = tr("No headings found. Scans have no text to read, so add bookmarks by hand.", "Заголовков не найдено. В сканах нет текста, добавьте закладки вручную.")
@@ -304,8 +302,8 @@ class BookmarksActivity : ComponentActivity() {
             } finally {
                 TempFiles.delete(outFile)
             }
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 busy = null
                 if (ok) { savedUri = u; dirty = false } else Toast.makeText(this, tr("Could not save the PDF", "Не удалось сохранить PDF"), Toast.LENGTH_LONG).show()
             }

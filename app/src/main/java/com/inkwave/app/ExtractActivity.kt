@@ -57,9 +57,7 @@ class ExtractActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         PDFBoxResourceLoader.init(applicationContext)
         val u = intent.data
         if (u == null) state = 4 else {
@@ -98,7 +96,7 @@ class ExtractActivity : ComponentActivity() {
             var msgRu = ""
             var ok = false
             try {
-                val r = DocText.read(this, src, cancel, { m -> runOnUiThread { if (busy != null) busy = m } }, 2000, 5_000_000)
+                val r = DocText.read(this, src, cancel, { m -> onUi { if (busy != null) busy = m } }, 2000, 5_000_000)
                 when (r.state) {
                     1 -> {
                         contentResolver.openOutputStream(u)?.use { it.write(r.text.toByteArray(Charsets.UTF_8)) } ?: throw java.io.IOException("no output")
@@ -107,14 +105,14 @@ class ExtractActivity : ComponentActivity() {
                     }
                     2 -> { msgEn = "No text was found."; msgRu = "Текст не найден." }
                     3 -> { msgEn = "This PDF has a password. Remove it with Unlock first."; msgRu = "Этот PDF закрыт паролем. Сначала сними пароль через Разблокировать." }
-                    -1 -> { runOnUiThread { busy = null }; return@Thread }
+                    -1 -> { onUi { busy = null }; return@Thread }
                     else -> { msgEn = "This file could not be read."; msgRu = "Не удалось прочитать файл." }
                 }
             } catch (e: Throwable) { Diag.handle(e);
                 msgEn = "The text could not be saved."; msgRu = "Не удалось сохранить текст."
             }
-            runOnUiThread {
-                if (cancel.cancelled) return@runOnUiThread
+            onUi {
+                if (cancel.cancelled) return@onUi
                 finishWith(ok, if (msgEn.isEmpty()) tr("Text saved", "Текст сохранён") else tr(msgEn, msgRu), tr(msgEn, msgRu))
             }
         }.start()
@@ -168,6 +166,7 @@ class ExtractActivity : ComponentActivity() {
             val zipFile = TempFiles.fresh(cacheDir, "ex_out", ".zip")
             try {
                 contentResolver.openInputStream(src)?.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } } ?: throw java.io.IOException("no input")
+                if (!MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                 PDDocument.load(f).use { doc ->
                     ZipOutputStream(FileOutputStream(zipFile)).use { zip ->
                         val seen = HashSet<Any>()
@@ -177,7 +176,7 @@ class ExtractActivity : ComponentActivity() {
                             ct.page = p + 1
                             ct.onPage = 0
                             val d = p + 1
-                            runOnUiThread { if (busy != null) busy = tr("Looking for pictures… $d / $n · found ${ct.saved}", "Ищу картинки… $d / $n · найдено ${ct.saved}") }
+                            onUi { if (busy != null) busy = tr("Looking for pictures… $d / $n · found ${ct.saved}", "Ищу картинки… $d / $n · найдено ${ct.saved}") }
                             collect(doc.getPage(p).resources, 0, seen, zip, ct, cancel)
                         }
                         if (ct.saved == 0) zip.putNextEntry(ZipEntry("empty.txt")).also { zip.closeEntry() }
@@ -189,6 +188,8 @@ class ExtractActivity : ComponentActivity() {
                 result = -1
             } catch (e: InvalidPasswordException) {
                 result = 2
+            } catch (e: OutOfMemoryError) {
+                result = 4
             } catch (e: Throwable) { Diag.handle(e);
                 result = 3
             } finally {
@@ -196,13 +197,14 @@ class ExtractActivity : ComponentActivity() {
                 TempFiles.delete(zipFile)
             }
             val res = result
-            runOnUiThread {
-                if (cancel.cancelled || res == -1) { busy = null; return@runOnUiThread }
+            onUi {
+                if (cancel.cancelled || res == -1) { busy = null; return@onUi }
                 val skipNote = if (ct.skipped > 0) tr(" ${ct.skipped} could not be read.", " Не удалось прочитать: ${ct.skipped}.") else ""
                 when (res) {
                     0 -> finishWith(true, tr("Saved ${ct.saved} pictures.", "Сохранено картинок: ${ct.saved}.") + skipNote, "")
                     1 -> finishWith(false, "", tr("No pictures were found in this PDF.", "В этом PDF нет картинок.") + skipNote)
                     2 -> finishWith(false, "", tr("This PDF has a password. Remove it with Unlock first.", "Этот PDF закрыт паролем. Сначала сними пароль через Разблокировать."))
+                    4 -> finishWith(false, "", tr("This file is too big for the phone memory. Try splitting it into smaller parts first.", "Этот файл слишком большой для памяти телефона. Сначала разделите его на части."))
                     else -> finishWith(false, "", tr("The pictures could not be saved.", "Не удалось сохранить картинки."))
                 }
             }

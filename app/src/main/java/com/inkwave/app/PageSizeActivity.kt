@@ -64,9 +64,7 @@ class PageSizeActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        inkWindow()
         PDFBoxResourceLoader.init(applicationContext)
         intent.data?.let { baseName = ExtractLogic.safeBase(DocText.displayName(this, it)) }
         setContent {
@@ -111,6 +109,7 @@ class PageSizeActivity : ComponentActivity() {
             val out = TempFiles.fresh(cacheDir, "ps_out", ".pdf")
             try {
                 contentResolver.openInputStream(src)?.use { i -> FileOutputStream(f).use { os -> i.copyTo(os) } } ?: throw java.io.IOException("no input")
+                if (!MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                 PDDocument.load(f).use { sd ->
                     PDDocument().use { nd ->
                         val lu = LayerUtility(nd)
@@ -118,7 +117,7 @@ class PageSizeActivity : ComponentActivity() {
                         for (i in 0 until n) {
                             cancel.check()
                             val d = i + 1
-                            runOnUiThread { if (busy != null) busy = tr("Page $d / $n", "Страница $d / $n") }
+                            onUi { if (busy != null) busy = tr("Page $d / $n", "Страница $d / $n") }
                             val sp = sd.getPage(i)
                             val box = sp.cropBox ?: sp.mediaBox
                             val rot = ((sp.rotation % 360) + 360) % 360
@@ -153,6 +152,8 @@ class PageSizeActivity : ComponentActivity() {
                 result = -1
             } catch (e: InvalidPasswordException) {
                 result = 2
+            } catch (e: OutOfMemoryError) {
+                result = 4
             } catch (e: Throwable) { Diag.handle(e);
                 result = 3
             } finally {
@@ -160,11 +161,12 @@ class PageSizeActivity : ComponentActivity() {
                 TempFiles.delete(out)
             }
             val res = result
-            runOnUiThread {
+            onUi {
                 busy = null
-                if (cancel.cancelled || res == -1) return@runOnUiThread
+                if (cancel.cancelled || res == -1) return@onUi
                 when (res) {
                     0 -> { info = tr("$pages pages saved.", "Сохранено страниц: $pages."); savedUri = u }
+                    4 -> note = tr("This file is too big for the phone memory. Try splitting it into smaller parts first.", "Этот файл слишком большой для памяти телефона. Сначала разделите его на части.")
                     2 -> note = tr("This PDF has a password. Remove it with Unlock first.", "Этот PDF закрыт паролем. Сначала сними пароль через Разблокировать.")
                     else -> note = tr("The file could not be saved.", "Не удалось сохранить файл.")
                 }
