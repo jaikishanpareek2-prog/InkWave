@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool Clean up pages: finds blank pages and repeated pages in a PDF, shows each with a picture, you choose which to remove and save a new PDF (strict, normal or loose). Works offline.
+- New tool Attachments: lists the files hidden inside a PDF, saves one or all (zip), removes them, and adds files into a PDF. The files are never opened by the app. Works offline.
 - Safety: big PDFs are checked against the phone's memory before heavy work, and Flatten, Page size, Extract and text reading now say so instead of crashing. The Compare chat key is now stored locked in the phone's secure storage (an older plain key is locked automatically). Late results never touch a screen you already closed. The web page tool now starts every address clean (no old cookies, history or cache) and uses Safe Browsing. New privacy policy in docs/PRIVACY.md.
 - New tool Web page to PDF: opens a web page in the phone's own browser engine (type an address in the full version; .html files from the phone in both versions) and saves it as PDF, or sends it to the print dialog for neater page breaks. No outside service, so no limits. Cookies are cleared when you leave.
 - New tool Page size: puts every page on A4, A3, A5, Letter, Legal or your own size, with margins, either the whole page (Fit) or the sheet filled (Fill). Text stays text. Works offline.

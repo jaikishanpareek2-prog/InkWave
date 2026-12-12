@@ -141,15 +141,17 @@ val TOOLS = listOf(
     Tool(35, "Extract text and pictures", "Текст и картинки", "Save the words and pictures of a PDF", "Сохрани слова и картинки из PDF", SKY, ORCHID, true),
     Tool(36, "Flatten and fix", "Склеить и починить", "Lock forms in place, repair broken PDFs", "Зафиксируй формы, почини сломанный PDF", CORAL, AQUA, true),
     Tool(37, "Web page to PDF", "Веб страница в PDF", "Save a web page or .html file as PDF", "Сохрани веб страницу или .html как PDF", AQUA, ORCHID, true),
-    Tool(38, "Page size", "Размер страниц", "Make all pages A4, Letter or your size", "Все страницы в A4, Letter или свой размер", SKY, SAFFRON, true)
+    Tool(38, "Page size", "Размер страниц", "Make all pages A4, Letter or your size", "Все страницы в A4, Letter или свой размер", SKY, SAFFRON, true),
+    Tool(39, "Clean up pages", "Очистка страниц", "Find blank and repeated pages, remove them", "Найди пустые и повторные страницы и убери их", CORAL, SAFFRON, true),
+    Tool(40, "Attachments", "Вложения", "See, save and add files inside a PDF", "Смотри, сохраняй и добавляй файлы внутри PDF", ORCHID, AQUA, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
 val SECTIONS = listOf(
     Triple("Arrange your pages", "Наведите порядок в страницах", listOf(0, 1, 2, 3, 15, 17, 18)),
     Triple("Change the file type", "Смените формат файла", listOf(4, 5, 14, 37)),
-    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 32, 33, 36, 38, 12, 19, 20, 23, 26, 31)),
-    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 29, 27)),
+    Triple("Change and mark up", "Правка и пометки", listOf(16, 6, 7, 8, 32, 33, 36, 38, 39, 12, 19, 20, 23, 26, 31)),
+    Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 29, 40, 27)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
     Triple("Read and fill in", "Читай и заполняй", listOf(21, 22, 25, 30, 34, 35) + (if (CloudDav.available) listOf(24) else emptyList()) + (if (PackFetch.available) listOf(28) else emptyList()))
 )
@@ -324,6 +326,12 @@ class MainActivity : ComponentActivity() {
         } else if (req == 16) {
             val u = data.data
             if (u != null) PageSizeActivity.open(this, u)
+        } else if (req == 17) {
+            val u = data.data
+            if (u != null) CleanActivity.open(this, u)
+        } else if (req == 18) {
+            val u = data.data
+            if (u != null) AttachmentsActivity.open(this, u)
         } else if (req == 13) {
             val u = data.data
             if (u != null) ReadAloudActivity.open(this, u)
