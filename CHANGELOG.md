@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool Web page to PDF: opens a web page in the phone's own browser engine (type an address in the full version; .html files from the phone in both versions) and saves it as PDF, or sends it to the print dialog for neater page breaks. No outside service, so no limits. Cookies are cleared when you leave.
+- New tool Page size: puts every page on A4, A3, A5, Letter, Legal or your own size, with margins, either the whole page (Fit) or the sheet filled (Fill). Text stays text. Works offline.
 - New tool Extract text and pictures: saves all the text of a PDF, scan or photo as a .txt file (scans are read on the phone), and saves the pictures inside a PDF as one zip in their own quality. Works offline, no limits.
 - New tool Flatten and fix: flatten form fields into the page, turn every page into a picture so nothing can be edited, or rebuild a damaged PDF that will not open (it checks that all pages are there). The original is never changed. Works offline.
 - New tool Bookmarks: builds a clickable table of contents for a PDF. It suggests headings from big or bold lines, you rename, move, indent, add or remove entries, and the file is saved with bookmarks. Works offline, text PDFs only.

@@ -14,5 +14,6 @@ class FullContractTest {
         assertTrue(PackFetch.available)
         assertTrue(TranslateOnline.available)
         assertTrue(CompareOnline.available)
+        assertTrue(WebOnline.available)
     }
 }
