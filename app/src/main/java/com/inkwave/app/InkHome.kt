@@ -22,6 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -980,7 +982,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
         androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= toolsIndex - 3 }
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) > 0
+    val keyboardUp = WindowInsets.ime.getBottom(density) > 0
     Box(Modifier.fillMaxSize().background(c.bg)) {
         LazyColumn(
             Modifier.fillMaxSize().systemBarsPadding(),
