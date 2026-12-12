@@ -138,7 +138,7 @@ class ReadAloudActivity : ComponentActivity() {
         busy = tr("Reading the text…", "Читаю текст…")
         Thread {
             baseName = DocText.displayName(this, u)
-            val r = DocText.read(this, u, cancel) { m -> runOnUiThread { if (busy != null) busy = m } }
+            val r = DocText.read(this, u, cancel, { m -> runOnUiThread { if (busy != null) busy = m } })
             val list = if (r.state == 1) ReadAloudLogic.sentences(r.text) else emptyList()
             runOnUiThread {
                 if (cancel.cancelled || r.state == -1) { if (state == 0) finish(); return@runOnUiThread }
