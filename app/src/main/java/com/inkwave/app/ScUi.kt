@@ -65,7 +65,6 @@ import androidx.compose.ui.window.DialogProperties
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, role: Role? = Role.Button, onClick: () -> Unit): Modifier = composed {
     val ctx = LocalContext.current
-    remember { A11y.load(ctx) }
     val explore = remember {
         try {
             (ctx.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled
