@@ -31,6 +31,10 @@ fun savedFileName(c: Context, u: Uri): String {
 fun SavedPdfDialog(act: Activity, uri: Uri, onClose: () -> Unit) {
     val c = Ink.colors
     val name = savedFileName(act, uri)
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.LaunchedEffect(uri) {
+        if (A11y.speakResults) view.announceForAccessibility(tr("Your PDF is saved", "PDF сохранён") + ". " + name)
+    }
     ScDialog(
         title = tr("Your PDF is saved", "PDF сохранён"),
         onDismiss = onClose,

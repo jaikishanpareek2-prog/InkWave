@@ -219,6 +219,21 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
 }
 @Composable private fun AccessibilityPage(cfg: ThemeConfig, onCfg: (ThemeConfig) -> Unit) {
     val c = Ink.colors
+    val actx = LocalContext.current
+    A11y.load(actx)
+    InkText(tr("Screen reader (TalkBack)", "Экранный диктор (TalkBack)"), size = 18, weight = FontWeight.Bold)
+    InkText(
+        if (A11y.screenReaderOn(actx)) tr("TalkBack is on. InkWave works with it.", "TalkBack включён. InkWave работает с ним.")
+        else tr("TalkBack is off. You can turn it on in Android settings.", "TalkBack выключен. Его можно включить в настройках Android."),
+        size = 14, color = c.subtle
+    )
+    InkGroup {
+        InkToggleRow(RowPos.FIRST, tr("Speak progress and results", "Озвучивать ход и результат"), tr("Says when a job is saved or fails", "Сообщает, когда работа сохранена или не удалась"), A11y.speakResults, { A11y.setSpeak(actx, it) }) { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }
+        InkToggleRow(RowPos.LAST, tr("Larger buttons", "Крупные кнопки"), tr("Every button is at least 56 dp, easier to hit", "Каждая кнопка не меньше 56 dp, в неё легче попасть"), A11y.largeButtons, { A11y.setLarge(actx, it) }) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
+    }
+    Row(Modifier.padding(top = 6.dp)) { ScChip(tr("Open Android accessibility settings", "Открыть настройки доступности Android")) { A11y.openSystemSettings(actx) } }
+    InkText(tr("With TalkBack: swipe right or left to move, double tap to open. Every screen has a heading, buttons say what they do, and progress and errors are read out. Tools that draw boxes also let you type the numbers instead.", "С TalkBack: проведите вправо или влево, чтобы перейти, дважды коснитесь, чтобы открыть. У каждого экрана есть заголовок, кнопки говорят, что делают, ход работы и ошибки зачитываются. В инструментах с рамками можно вводить числа вместо рисования."), size = 13, color = c.subtle)
+    Spacer(Modifier.height(10.dp))
     InkText(tr("Text size", "Размер текста"), size = 18, weight = FontWeight.Bold)
     InkGroup {
         ChoiceRow(RowPos.FIRST, IconKind.TEXT, tr("Normal", "Обычный"), "", cfg.textScale < 1.05f) { onCfg(cfg.copy(textScale = 1f)) }

@@ -82,6 +82,12 @@ class RedactActivity : ComponentActivity() {
     private var keepText by mutableStateOf(true)
     private var note by mutableStateOf("")
     private var leaveDlg by mutableStateOf(false)
+    private var numDlg by mutableStateOf(false)
+    private var numTop by mutableStateOf("0")
+    private var numBottom by mutableStateOf("10")
+    private var numLeft by mutableStateOf("0")
+    private var numRight by mutableStateOf("100")
+    private var numErr by mutableStateOf(false)
     private var savedUri by mutableStateOf<Uri?>(null)
     private var job: JobCancel? = null
     private var srcFile: File? = null
@@ -107,6 +113,27 @@ class RedactActivity : ComponentActivity() {
                 PageFrame { Screen() }
                 val m = busy
                 if (m != null) BusyDialog(m) { job?.cancel(); busy = null }
+                if (numDlg) {
+                    ScDialog(
+                        title = tr("Add a box by numbers", "Добавить рамку числами"),
+                        onDismiss = { numDlg = false },
+                        confirm = { ScTextBtn(tr("Add", "Добавить"), { addNumberBox() }) },
+                        dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { numDlg = false }) }
+                    ) {
+                        Column {
+                            InkText(tr("Give each side as a percent of the page, from 0 to 100. Top 0 is the top edge, left 0 is the left edge.", "Укажите каждую сторону в процентах страницы от 0 до 100. Верх 0 это верхний край, лево 0 это левый край."), size = 13, color = Ink.colors.subtle)
+                            Spacer(Modifier.height(8.dp))
+                            ScField(numTop, { numTop = it; numErr = false }, tr("Top, %", "Верх, %"), Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(6.dp))
+                            ScField(numBottom, { numBottom = it; numErr = false }, tr("Bottom, %", "Низ, %"), Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(6.dp))
+                            ScField(numLeft, { numLeft = it; numErr = false }, tr("Left, %", "Лево, %"), Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(6.dp))
+                            ScField(numRight, { numRight = it; numErr = false }, tr("Right, %", "Право, %"), Modifier.fillMaxWidth())
+                            if (numErr) InkText(tr("Use numbers from 0 to 100, and a box that is not too thin.", "Используйте числа от 0 до 100 и не слишком тонкую рамку."), size = 13, color = Ink.colors.error, modifier = Modifier.padding(top = 6.dp))
+                        }
+                    }
+                }
                 if (leaveDlg) {
                     ScDialog(
                         title = tr("Leave without saving?", "Выйти без сохранения?"),
@@ -198,6 +225,18 @@ class RedactActivity : ComponentActivity() {
             val bm = renderLong(i, 1400)
             onUi { if (cur == i) shot = bm }
         }.start()
+    }
+
+    private fun addNumberBox() {
+        fun pct(s: String): Float? = s.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 0f..100f }?.div(100f)
+        val t = pct(numTop)
+        val b = pct(numBottom)
+        val l = pct(numLeft)
+        val r = pct(numRight)
+        val bx = if (t != null && b != null && l != null && r != null) RedactLogic.box(l, t, r, b) else null
+        if (bx == null) { numErr = true; return }
+        setPage(cur, boxes[cur].orEmpty() + bx)
+        numDlg = false
     }
 
     private fun setPage(i: Int, list: List<RedactLogic.Box>) {
@@ -451,6 +490,18 @@ class RedactActivity : ComponentActivity() {
                 ScChip(tr("Clear page", "Очистить")) { setPage(cur, emptyList()) }
             }
             InkText(tr("Drag on the page to draw a box. Tap a box to remove it.", "Проведи по странице, чтобы нарисовать рамку. Нажми на рамку, чтобы убрать."), size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScChip(tr("Add box by numbers", "Рамка числами")) { numErr = false; numDlg = true }
+            }
+            for ((k, x) in pageBoxes.withIndex()) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InkText(
+                        tr("Box ${k + 1}: top ${Math.round(x.t * 100)}%, bottom ${Math.round(x.b * 100)}%, left ${Math.round(x.l * 100)}%, right ${Math.round(x.r * 100)}%", "Рамка ${k + 1}: верх ${Math.round(x.t * 100)}%, низ ${Math.round(x.b * 100)}%, лево ${Math.round(x.l * 100)}%, право ${Math.round(x.r * 100)}%"),
+                        size = 13, color = c.subtle, modifier = Modifier.weight(1f)
+                    )
+                    ScChip(tr("Remove", "Убрать")) { setPage(cur, pageBoxes.filterIndexed { n, _ -> n != k }) }
+                }
+            }
             InkText(tr("Find private details", "Найти личные данные"), size = 13, weight = FontWeight.Bold, color = c.subtle, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 kindChip(RedactLogic.Kind.EMAIL, tr("Emails", "Почта"))

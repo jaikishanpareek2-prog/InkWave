@@ -343,7 +343,7 @@ fun inkShapes(s: ShapeStyle): InkShapes = when (s) {
 
 @Immutable
 class InkMotion(val mode: MotionMode, val haptics: Boolean, val bgFx: Boolean) {
-    val animated: Boolean get() = mode != MotionMode.OFF
+    val animated: Boolean get() = mode != MotionMode.OFF && !A11y.systemAnimationsOff
 
     // Material 3 Expressive springs.
     // spatial = movement and shape (a little life), fastSpatial = small playful changes, effects = colour and fade (no bounce).
@@ -582,6 +582,7 @@ private fun m3Shapes(s: ShapeStyle): Shapes = when (s) {
 @Composable
 fun InkWaveTheme(cfg: ThemeConfig, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
+    A11y.load(ctx)
     val sysDark = isSystemInDarkTheme()
     val dark = when (cfg.mode) {
         ThemeMode.SYSTEM -> sysDark

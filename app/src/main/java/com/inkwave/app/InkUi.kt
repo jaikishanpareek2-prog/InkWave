@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -145,9 +146,10 @@ fun InkText(
     align: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE
 ) {
+    val isError = color == Ink.colors.error
     Text(
         text = text,
-        modifier = modifier,
+        modifier = if (isError && A11y.speakResults) modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Assertive } else modifier,
         color = color,
         fontSize = size.sp,
         lineHeight = (size * 1.3f).sp,

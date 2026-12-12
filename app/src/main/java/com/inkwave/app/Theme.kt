@@ -381,6 +381,85 @@ class GlyphPainter {
                 c.drawLine(x + 0.34f * s, y + 0.46f * s, x + 0.66f * s, y + 0.46f * s, g)
                 c.drawLine(x + 0.34f * s, y + 0.57f * s, x + 0.58f * s, y + 0.57f * s, g)
             }
+            33 -> {
+                // bookmark ribbon with a line
+                path.reset()
+                path.moveTo(x + 0.34f * s, y + 0.16f * s)
+                path.lineTo(x + 0.66f * s, y + 0.16f * s)
+                path.lineTo(x + 0.66f * s, y + 0.84f * s)
+                path.lineTo(x + 0.50f * s, y + 0.68f * s)
+                path.lineTo(x + 0.34f * s, y + 0.84f * s)
+                path.close()
+                c.drawPath(path, g)
+                c.drawLine(x + 0.42f * s, y + 0.32f * s, x + 0.58f * s, y + 0.32f * s, g)
+            }
+            34 -> {
+                // loudspeaker with sound waves
+                path.reset()
+                path.moveTo(x + 0.16f * s, y + 0.40f * s)
+                path.lineTo(x + 0.30f * s, y + 0.40f * s)
+                path.lineTo(x + 0.46f * s, y + 0.26f * s)
+                path.lineTo(x + 0.46f * s, y + 0.74f * s)
+                path.lineTo(x + 0.30f * s, y + 0.60f * s)
+                path.lineTo(x + 0.16f * s, y + 0.60f * s)
+                path.close()
+                c.drawPath(path, g)
+                c.drawArc(RectF(x + 0.40f * s, y + 0.34f * s, x + 0.64f * s, y + 0.66f * s), -50f, 100f, false, g)
+                c.drawArc(RectF(x + 0.40f * s, y + 0.22f * s, x + 0.80f * s, y + 0.78f * s), -50f, 100f, false, g)
+            }
+            35 -> {
+                // page with text lines and an arrow leaving it
+                c.drawRoundRect(x + 0.14f * s, y + 0.18f * s, x + 0.50f * s, y + 0.82f * s, rr, rr, g)
+                c.drawLine(x + 0.22f * s, y + 0.34f * s, x + 0.42f * s, y + 0.34f * s, g)
+                c.drawLine(x + 0.22f * s, y + 0.50f * s, x + 0.42f * s, y + 0.50f * s, g)
+                c.drawLine(x + 0.22f * s, y + 0.66f * s, x + 0.34f * s, y + 0.66f * s, g)
+                c.drawLine(x + 0.56f * s, y + 0.50f * s, x + 0.86f * s, y + 0.50f * s, g)
+                c.drawLine(x + 0.74f * s, y + 0.38f * s, x + 0.86f * s, y + 0.50f * s, g)
+                c.drawLine(x + 0.74f * s, y + 0.62f * s, x + 0.86f * s, y + 0.50f * s, g)
+            }
+            36 -> {
+                // layers pressed flat: arrows from top and bottom meet a thick line
+                c.drawLine(x + 0.22f * s, y + 0.50f * s, x + 0.78f * s, y + 0.50f * s, g)
+                c.drawLine(x + 0.50f * s, y + 0.14f * s, x + 0.50f * s, y + 0.40f * s, g)
+                c.drawLine(x + 0.40f * s, y + 0.30f * s, x + 0.50f * s, y + 0.40f * s, g)
+                c.drawLine(x + 0.60f * s, y + 0.30f * s, x + 0.50f * s, y + 0.40f * s, g)
+                c.drawLine(x + 0.50f * s, y + 0.86f * s, x + 0.50f * s, y + 0.60f * s, g)
+                c.drawLine(x + 0.40f * s, y + 0.70f * s, x + 0.50f * s, y + 0.60f * s, g)
+                c.drawLine(x + 0.60f * s, y + 0.70f * s, x + 0.50f * s, y + 0.60f * s, g)
+            }
+            37 -> {
+                // globe
+                c.drawCircle(x + 0.50f * s, y + 0.50f * s, 0.30f * s, g)
+                c.drawOval(RectF(x + 0.38f * s, y + 0.20f * s, x + 0.62f * s, y + 0.80f * s), g)
+                c.drawLine(x + 0.20f * s, y + 0.50f * s, x + 0.80f * s, y + 0.50f * s, g)
+            }
+            38 -> {
+                // a page inside a larger frame with corner arrows
+                c.drawRoundRect(x + 0.34f * s, y + 0.30f * s, x + 0.66f * s, y + 0.70f * s, rr, rr, g)
+                c.drawLine(x + 0.16f * s, y + 0.16f * s, x + 0.28f * s, y + 0.28f * s, g)
+                c.drawLine(x + 0.16f * s, y + 0.16f * s, x + 0.16f * s, y + 0.30f * s, g)
+                c.drawLine(x + 0.16f * s, y + 0.16f * s, x + 0.30f * s, y + 0.16f * s, g)
+                c.drawLine(x + 0.84f * s, y + 0.84f * s, x + 0.72f * s, y + 0.72f * s, g)
+                c.drawLine(x + 0.84f * s, y + 0.84f * s, x + 0.84f * s, y + 0.70f * s, g)
+                c.drawLine(x + 0.84f * s, y + 0.84f * s, x + 0.70f * s, y + 0.84f * s, g)
+            }
+            39 -> {
+                // two pages, the back one crossed out
+                c.drawRoundRect(x + 0.16f * s, y + 0.18f * s, x + 0.54f * s, y + 0.70f * s, rr, rr, g)
+                c.drawLine(x + 0.24f * s, y + 0.30f * s, x + 0.46f * s, y + 0.58f * s, g)
+                c.drawLine(x + 0.46f * s, y + 0.30f * s, x + 0.24f * s, y + 0.58f * s, g)
+                c.drawRoundRect(x + 0.46f * s, y + 0.30f * s, x + 0.84f * s, y + 0.82f * s, rr, rr, g)
+                c.drawLine(x + 0.54f * s, y + 0.46f * s, x + 0.76f * s, y + 0.46f * s, g)
+                c.drawLine(x + 0.54f * s, y + 0.62f * s, x + 0.70f * s, y + 0.62f * s, g)
+            }
+            40 -> {
+                // paper clip
+                c.drawLine(x + 0.36f * s, y + 0.30f * s, x + 0.36f * s, y + 0.70f * s, g)
+                c.drawArc(RectF(x + 0.36f * s, y + 0.56f * s, x + 0.64f * s, y + 0.84f * s), 180f, -180f, false, g)
+                c.drawLine(x + 0.64f * s, y + 0.70f * s, x + 0.64f * s, y + 0.30f * s, g)
+                c.drawArc(RectF(x + 0.50f * s, y + 0.16f * s, x + 0.64f * s, y + 0.44f * s), 180f, 180f, false, g)
+                c.drawLine(x + 0.50f * s, y + 0.30f * s, x + 0.50f * s, y + 0.62f * s, g)
+            }
             else -> {
                 path.reset()
                 path.moveTo(x + 0.2f * s, y + 0.66f * s)

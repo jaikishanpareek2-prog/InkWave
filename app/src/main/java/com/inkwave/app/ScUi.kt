@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -64,6 +65,7 @@ import androidx.compose.ui.window.DialogProperties
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, role: Role? = Role.Button, onClick: () -> Unit): Modifier = composed {
     val ctx = LocalContext.current
+    remember { A11y.load(ctx) }
     val explore = remember {
         try {
             (ctx.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled
@@ -75,7 +77,7 @@ fun Modifier.scTap(enabled: Boolean = true, onLong: (() -> Unit)? = null, role: 
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed && Ink.motion.animated) 0.94f else 1f, Ink.motion.fastSpatial<Float>(), label = "scTap")
     Modifier
-        .then(if (explore) Modifier.minimumInteractiveComponentSize() else Modifier)
+        .then(if (A11y.largeButtons) Modifier.defaultMinSize(minWidth = 56.dp, minHeight = 56.dp) else if (explore) Modifier.minimumInteractiveComponentSize() else Modifier)
         .graphicsLayer {
             scaleX = sc
             scaleY = sc

@@ -3,6 +3,8 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Accessibility: a TalkBack section in Settings (status, spoken progress and results, larger 56 dp buttons, link to Android accessibility settings). Errors and saved files are announced to screen readers. Animations turn off when Android's remove animations is on. Compare marks use a dashed frame for old words and a solid frame for new words, not only colour. Safe redaction lets you add boxes by typing percentages and lists each box with a Remove button.
+- Icons: the eight newest tools (Bookmarks, Read aloud, Extract, Flatten and fix, Web page to PDF, Page size, Clean up pages, Attachments) now each have their own icon on the new home screen instead of a shared one.
 - New tool Clean up pages: finds blank pages and repeated pages in a PDF, shows each with a picture, you choose which to remove and save a new PDF (strict, normal or loose). Works offline.
 - New tool Attachments: lists the files hidden inside a PDF, saves one or all (zip), removes them, and adds files into a PDF. The files are never opened by the app. Works offline.
 - Safety: big PDFs are checked against the phone's memory before heavy work, and Flatten, Page size, Extract and text reading now say so instead of crashing. The Compare chat key is now stored locked in the phone's secure storage (an older plain key is locked automatically). Late results never touch a screen you already closed. The web page tool now starts every address clean (no old cookies, history or cache) and uses Safe Browsing. New privacy policy in docs/PRIVACY.md.

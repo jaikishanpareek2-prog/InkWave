@@ -489,7 +489,15 @@ class CompareActivity : ComponentActivity() {
                         contentScale = ContentScale.FillBounds
                     )
                     Canvas(Modifier.fillMaxSize()) {
-                        for (x in marks) drawRect(tone, Offset(x.l * size.width, x.t * size.height), Size((x.r - x.l) * size.width, (x.b - x.t) * size.height))
+                        // colour is not the only sign: old words get a dashed frame, new words a solid frame
+                        val edge = tone.copy(alpha = 1f)
+                        val dash = if (old) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null
+                        for (x in marks) {
+                            val tl = Offset(x.l * size.width, x.t * size.height)
+                            val sz = Size((x.r - x.l) * size.width, (x.b - x.t) * size.height)
+                            drawRect(tone, tl, sz)
+                            drawRect(edge, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f, pathEffect = dash))
+                        }
                     }
                 }
             }
@@ -505,8 +513,8 @@ class CompareActivity : ComponentActivity() {
                 ScChip(tr("Next change", "Следующее изменение")) { nextChange(1) }
             }
             InkText(
-                if (old) tr("Red marks words that are gone in the new file.", "Красным отмечены слова, которых нет в новом файле.")
-                else tr("Green marks words that are new.", "Зелёным отмечены новые слова."),
+                if (old) tr("Red marks with a dashed frame are words that are gone in the new file.", "Красные отметки с пунктирной рамкой: слова, которых нет в новом файле.")
+                else tr("Green marks with a solid frame are words that are new.", "Зелёные отметки со сплошной рамкой: новые слова."),
                 size = 12, color = c.subtle, modifier = Modifier.padding(top = 6.dp)
             )
             if (marks.isEmpty() && ((if (old) docOld else docNew)?.scannedPages ?: 0) > 0) InkText(tr("Scanned pages are marked from the reading on your phone.", "Сканы отмечаются по результату чтения на телефоне."), size = 12, color = c.subtle)
