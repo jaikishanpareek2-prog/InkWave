@@ -18,7 +18,7 @@ Android 8.0 (API 26) and newer. Built for arm64-v8a (64 bit phones). targetSdk 3
 ## Permissions
 - Camera: scanning.
 - Notifications (Android 13 and newer): optional job notifications, with per category switches in the app.
-- Internet: only the full version has this permission, and only for the optional Google Drive backup. The free version has no internet permission and no Google parts at all. Scanning, OCR and PDF tools work offline.
+- Internet: only the full version has this permission. It is used only by optional features: Google Drive and WebDAV backup, translation, currency rates, book and food lookups, name checks, the AI compare summary, language pack downloads and the web page tool. Every one is listed in docs/PRIVACY.md. The free version has no internet permission and no Google parts at all. Scanning, OCR and PDF tools work offline.
 InkWave has no analytics or tracking. `android:allowBackup` is off; InkWave has its own backup (below).
 
 ## Privacy
@@ -91,6 +91,6 @@ InkWave это свободное программное обеспечение 
 
 Copyright (C) 2026 Jaikishan Pareek
 
-## Backups: integrity, not encryption
+## Backups: integrity and optional encryption
 
-An InkWave backup is a plain ZIP file. Each file in it has a SHA-256 fingerprint in the manifest. This is an integrity check, not encryption: it finds damaged or changed files before a restore, but anyone who has the ZIP can read the documents inside. Keep backups in a private place. Restore checks the whole archive first and imports nothing if a single file is wrong.
+An InkWave backup without a password is a plain ZIP file. Each file in it has a SHA-256 fingerprint in the manifest. This is an integrity check, not encryption: it finds damaged or changed files before a restore, but anyone who has the ZIP can read the documents inside. A backup locked with a password is encrypted (AES 256 GCM, key from the password with PBKDF2) and cannot be read without it. Keep backups in a private place. Restore checks the whole archive first and imports nothing if a single file is wrong.

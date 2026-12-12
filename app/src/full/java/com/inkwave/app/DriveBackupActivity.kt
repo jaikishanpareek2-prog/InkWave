@@ -43,6 +43,8 @@ internal fun friendlyDriveError(e: Throwable, authorization: Boolean): String = 
 }
 
 class DriveBackupActivity : ComponentActivity() {
+    private var autoOn by mutableStateOf(false)
+
     private enum class Action { BACKUP, RESTORE, ENABLE_AUTO }
     private var pendingAction: Action? = null
     private var statusText by mutableStateOf("")
@@ -69,9 +71,10 @@ class DriveBackupActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         statusText = buildStatus()
+        autoOn = DriveAutoBackupWorker.isEnabled(this)
         setContent {
             val ctx = LocalContext.current
-            val auto = remember { DriveAutoBackupWorker.isEnabled(ctx) }
+            val auto = autoOn
             var confirm by remember { mutableStateOf<Action?>(null) }
             InkWaveTheme(ThemeStore.load(ctx)) {
                 InkSystemBars()
@@ -110,7 +113,7 @@ class DriveBackupActivity : ComponentActivity() {
                                         if (auto) {
                                             DriveAutoBackupWorker.disable(this@DriveBackupActivity)
                                             showStatus(tr("Automatic backups disabled.", "Автоматическое копирование отключено."))
-                                            recreate()
+                                            autoOn = false
                                         } else {
                                             confirm = Action.ENABLE_AUTO
                                         }
@@ -204,7 +207,7 @@ class DriveBackupActivity : ComponentActivity() {
         if (action == Action.ENABLE_AUTO) {
             DriveAutoBackupWorker.enable(this)
             showStatus(tr("Daily automatic backup enabled for unmetered networks.", "Ежедневное резервное копирование включено для сетей без тарификации."))
-            recreate()
+            autoOn = true
             return
         }
         showStatus(tr("Working with Google Drive…", "Работа с Google Диском…"))

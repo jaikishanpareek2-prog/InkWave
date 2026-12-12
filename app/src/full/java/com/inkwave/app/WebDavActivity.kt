@@ -306,7 +306,7 @@ class WebDavActivity : ComponentActivity() {
         download(e, tmp) {
             Thread {
                 var ok = true
-                try { contentResolver.openOutputStream(u)?.use { o -> tmp.inputStream().use { it.copyTo(o) } } ?: run { ok = false } } catch (x: Exception) { ok = false }
+                try { contentResolver.openOutputStream(u)?.use { o -> tmp.inputStream().use { it.copyTo(o) } } ?: run { ok = false } } catch (x: Exception) { Diag.handle(x); ok = false }
                 tmp.delete()
                 runOnUiThread { Toast.makeText(this, if (ok) tr("Saved", "Сохранено") else tr("Could not save the file", "Не удалось сохранить файл"), Toast.LENGTH_LONG).show() }
             }.start()

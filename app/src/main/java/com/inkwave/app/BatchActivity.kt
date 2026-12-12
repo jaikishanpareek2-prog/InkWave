@@ -90,6 +90,7 @@ class BatchActivity : ComponentActivity() {
             Toast.makeText(this, tr("Choose a password of at least 4 characters", "Выберите пароль не короче 4 символов"), Toast.LENGTH_LONG).show()
             return
         }
+        used.clear()
         val j = JobCancel()
         job = j
         running = true

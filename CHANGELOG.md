@@ -3,6 +3,12 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+
+### UI refinement, phase 1
+- Shared layout numbers (`InkSpec`) and one shared empty, loading, error and done panel (`InkStatePanel`).
+- Batch queue no longer reports false name clashes on a second run.
+- Drive backup: toggling the daily backup no longer restarts the screen. WebDAV save errors are logged.
+- README: the internet list and the backup encryption text now match the app.
 - Accessibility: a TalkBack section in Settings (status, spoken progress and results, larger 56 dp buttons, link to Android accessibility settings). Errors and saved files are announced to screen readers. Animations turn off when Android's remove animations is on. Compare marks use a dashed frame for old words and a solid frame for new words, not only colour. Safe redaction lets you add boxes by typing percentages and lists each box with a Remove button.
 - Icons: the eight newest tools (Bookmarks, Read aloud, Extract, Flatten and fix, Web page to PDF, Page size, Clean up pages, Attachments) now each have their own icon on the new home screen instead of a shared one.
 - New tool Clean up pages: finds blank pages and repeated pages in a PDF, shows each with a picture, you choose which to remove and save a new PDF (strict, normal or loose). Works offline.
