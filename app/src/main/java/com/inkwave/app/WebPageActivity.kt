@@ -50,9 +50,9 @@ class WebPageActivity : ComponentActivity() {
     private var address by mutableStateOf("")
     private var title by mutableStateOf("")
     private var loadedUrl by mutableStateOf<String?>(null)
-    private var progress by mutableStateOf(0)
+    private var loadPct by mutableStateOf(0)
     private var hasPage by mutableStateOf(false)
-    private var desktop by mutableStateOf(false)
+    private var deskMode by mutableStateOf(false)
     private var busy by mutableStateOf<String?>(null)
     private var note by mutableStateOf("")
     private var savedUri by mutableStateOf<Uri?>(null)
@@ -107,7 +107,7 @@ class WebPageActivity : ComponentActivity() {
             }
         }
         wv.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(v: WebView, p: Int) { progress = p }
+            override fun onProgressChanged(v: WebView, p: Int) { loadPct = p }
         }
         web = wv
         setContent {
@@ -147,8 +147,8 @@ class WebPageActivity : ComponentActivity() {
         web?.loadUrl(u)
     }
 
-    private fun setDesktop(on: Boolean) {
-        desktop = on
+    private fun switchDesktop(on: Boolean) {
+        deskMode = on
         val s = web?.settings ?: return
         if (on) {
             s.userAgentString = defaultAgent.replace(Regex("\\(Linux; Android[^)]*\\)"), "(X11; Linux x86_64)").replace(" Mobile", "")
@@ -170,7 +170,7 @@ class WebPageActivity : ComponentActivity() {
         job = cancel
         busy = tr("Saving the page…", "Сохраняю страницу…")
         // The page is laid out at a fixed width and drawn in slices, one slice per sheet.
-        val widthPx = if (desktop) 1280 else maxOf(w.width, 360)
+        val widthPx = if (deskMode) 1280 else maxOf(w.width, 360)
         val pdf = PdfDocument()
         var ok = false
         var sheets = 0
@@ -243,10 +243,10 @@ class WebPageActivity : ComponentActivity() {
                 }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ScChip(tr("Open .html file", "Открыть .html файл")) { htmlPicker.launch(arrayOf("text/html", "application/xhtml+xml")) }
-                    if (WebOnline.available) ScChip(tr("Desktop layout", "Версия для ПК"), selected = desktop) { setDesktop(!desktop) }
+                    if (WebOnline.available) ScChip(tr("Desktop layout", "Версия для ПК"), selected = deskMode) { switchDesktop(!deskMode) }
                 }
                 if (note.isNotEmpty()) InkText(note, size = 13, color = c.error, modifier = Modifier.padding(top = 6.dp))
-                if (progress in 1..99 && !hasPage) InkText(tr("Loading… $progress%", "Загрузка… $progress%"), size = 12, color = c.subtle, modifier = Modifier.padding(top = 4.dp))
+                if (loadPct in 1..99 && !hasPage) InkText(tr("Loading… $loadPct%", "Загрузка… $loadPct%"), size = 12, color = c.subtle, modifier = Modifier.padding(top = 4.dp))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val w = web
