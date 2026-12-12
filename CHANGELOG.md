@@ -4,6 +4,10 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### UI refinement, phase 2
+- Home has a bottom bar: Home, Documents, a centre Scan button, Tools and Settings. It hides while the keyboard is open.
+- The header no longer repeats Settings and My scans, and the quick actions no longer repeat Scan and My scans.
+
 ### UI refinement, phase 1
 - Shared layout numbers (`InkSpec`) and one shared empty, loading, error and done panel (`InkStatePanel`).
 - Batch queue no longer reports false name clashes on a second run.

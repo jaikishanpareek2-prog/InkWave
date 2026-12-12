@@ -99,6 +99,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // The new InkWave Home (Compose). It reuses the old screens and tools through HomeActions.
@@ -542,38 +543,7 @@ private fun greeting(): String {
     }
 }
 
-@Composable
-private fun RoundAction(kind: IconKind, desc: String, bg: Color, fg: Color, reverse: Boolean = false, onClick: () -> Unit) {
-    // The shape behind the icon turns slowly, the icon itself stays still.
-    val spin: State<Float>? = if (Ink.motion.mode == MotionMode.FULL) {
-        rememberInfiniteTransition(label = "spin").animateFloat(
-            initialValue = 0f,
-            targetValue = if (reverse) -360f else 360f,
-            animationSpec = infiniteRepeatable(tween(if (reverse) 18000 else 14000, easing = LinearEasing), RepeatMode.Restart),
-            label = "spinZ"
-        )
-    } else null
-    Box(
-        Modifier
-            .size(56.dp)
-            .inkClick(onClick = onClick)
-            .semantics { contentDescription = desc },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin?.value ?: 0f }.background(bg, PolarShape(Ink.cfg.iconShape)))
-        InkIcon(kind, fg, Modifier.size(24.dp))
-    }
-}
 
-@Composable
-private fun LabeledAction(kind: IconKind, label: String, bg: Color, fg: Color, reverse: Boolean = false, onClick: () -> Unit) {
-    val c = Ink.colors
-    Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        RoundAction(kind, label, bg, fg, reverse, onClick)
-        Spacer(Modifier.height(4.dp))
-        InkText(label, size = 12, weight = FontWeight.Medium, color = c.subtle, maxLines = 1, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    }
-}
 
 @Composable
 private fun HomeHeader(a: HomeActions) {
@@ -588,9 +558,6 @@ private fun HomeHeader(a: HomeActions) {
             InkText(greeting(), Modifier.padding(start = 2.dp), size = 16, weight = FontWeight.Medium, color = c.text, maxLines = 1)
             InkText(dateLine(), Modifier.padding(start = 2.dp), size = 13, color = c.subtle, maxLines = 1)
         }
-        LabeledAction(IconKind.GEAR, tr("Settings", "Настройки"), c.secondaryContainer, c.text, onClick = a.settings)
-        Spacer(Modifier.width(8.dp))
-        LabeledAction(IconKind.LIBRARY, tr("My scans", "Мои сканы"), c.primaryContainer, c.onPrimaryContainer, true, a.library)
     }
 }
 
@@ -969,6 +936,8 @@ fun InkHome(a: HomeActions, refresh: Int) {
     val ctx = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var sec by rememberSaveable { mutableStateOf(-1) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // The old recent list stays while the new one loads, so the page does not jump back to the top.
     var dataState by remember { mutableStateOf(RecentData(emptyList(), 0)) }
     androidx.compose.runtime.LaunchedEffect(refresh) {
@@ -998,18 +967,25 @@ fun InkHome(a: HomeActions, refresh: Int) {
         }
     }
     val quick = listOf(
-        QuickItem(tr("Scan", "Скан"), 0, true) { a.scan() },
         QuickItem(tr("Photos to PDF", "Фото в PDF"), 4, false) { a.tool(4) },
-        QuickItem(tr("My scans", "Мои сканы"), 1, false) { a.library() },
         QuickItem(tr("Compress", "Сжать"), 6, false) { a.tool(6) },
         QuickItem(tr("Protect", "Защитить"), 9, false) { a.tool(9) },
         QuickItem(tr("Merge", "Объединить"), 0, false) { a.tool(0) },
         QuickItem(tr("Sign", "Подписать"), 11, false) { a.tool(11) }
     )
+    // Position of the "All tools" title in the list below: 2 fixed rows, the optional reading row, then 12 rows.
+    val toolsIndex = 14 + (if (reading != null) 1 else 0)
+    val searching = query.trim().isNotEmpty()
+    val onTools by androidx.compose.runtime.remember {
+        androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= toolsIndex - 3 }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) > 0
     Box(Modifier.fillMaxSize().background(c.bg)) {
         LazyColumn(
             Modifier.fillMaxSize().systemBarsPadding(),
-            contentPadding = PaddingValues(bottom = 40.dp)
+            state = listState,
+            contentPadding = PaddingValues(bottom = 110.dp)
         ) {
             item { Entrance(0) { HomeHeader(a) } }
             item { Entrance(1) { SearchPill(query) { query = it } } }
@@ -1099,6 +1075,17 @@ fun InkHome(a: HomeActions, refresh: Int) {
                     toolRows(s.third.map { TOOLS[it] }) { a.tool(it) }
                 }
             }
+        }
+        if (!keyboardUp) {
+            InkBottomBar(
+                selected = if (!searching && onTools) HomeTab.TOOLS else HomeTab.HOME,
+                onHome = { query = ""; scope.launch { listState.animateScrollToItem(0) } },
+                onDocs = { a.library() },
+                onScan = { a.scan() },
+                onTools = { query = ""; sec = -1; scope.launch { listState.animateScrollToItem(toolsIndex) } },
+                onSettings = { a.settings() },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 }
