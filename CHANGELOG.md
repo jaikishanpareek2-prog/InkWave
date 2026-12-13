@@ -4,6 +4,10 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Material 3 Expressive, stage 1
+- Home uses the official ShortNavigationBar (Home, Documents, Tools, Settings) with an extended Scan button above it.
+- Loading uses the official LoadingIndicator and wavy progress line.
+
 ### UI refinement, phase 7
 - My scans: the document menu button is 48 dp and has a spoken label.
 

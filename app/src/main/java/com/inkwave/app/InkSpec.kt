@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ enum class StateKind { EMPTY, LOADING, ERROR, DONE }
  * The one shared look for empty, loading, error and success messages.
  * Screen readers announce it when it appears. Pass an action to offer a clear next step.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InkStatePanel(
     kind: StateKind,
@@ -76,11 +78,7 @@ fun InkStatePanel(
         verticalArrangement = Arrangement.spacedBy(InkSpec.gapS)
     ) {
         if (kind == StateKind.LOADING) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(InkSpec.iconXL),
-                color = c.primary,
-                strokeWidth = 4.dp
-            )
+            LoadingIndicator(modifier = Modifier.size(InkSpec.iconXL), color = c.primary)
         } else if (icon != null) {
             InkIcon(
                 icon,

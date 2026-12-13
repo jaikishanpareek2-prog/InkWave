@@ -60,25 +60,11 @@ import kotlinx.coroutines.delay
 // Material 3 Expressive pieces in the InkWave style, shared by the new screens.
 
 // A wavy progress line (replaces the plain round spinner).
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExWaveBar(modifier: Modifier = Modifier) {
     val c = Ink.colors
-    val t = rememberInfiniteTransition(label = "exwave")
-    val ph by t.animateFloat(0f, (2.0 * PI).toFloat(), infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "exph")
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val amp = h * 0.28f
-        val mid = h / 2f
-        val p = Path()
-        p.moveTo(0f, mid + amp * sin(ph))
-        var x = 0f
-        while (x <= w) {
-            p.lineTo(x, mid + amp * sin(x / w * 4f * PI.toFloat() + ph))
-            x += 3f
-        }
-        drawPath(p, c.primary, style = Stroke(width = h * 0.22f, cap = StrokeCap.Round))
-    }
+    androidx.compose.material3.LinearWavyProgressIndicator(modifier = modifier, color = c.primary, trackColor = c.surface3)
 }
 
 // Big bold screen title with a round back button and a count pill.
@@ -294,29 +280,8 @@ fun Modifier.expEnter(index: Int = -1): Modifier = composed {
 }
 
 // A wavy round progress ring (replaces the plain round spinner).
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExWaveSpinner(modifier: Modifier = Modifier) {
-    val c = Ink.colors
-    val t = rememberInfiniteTransition(label = "exspin")
-    val ph by t.animateFloat(0f, (2.0 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "exspinph")
-    Canvas(modifier) {
-        val stroke = size.minDimension * 0.12f
-        val r = size.minDimension / 2f - stroke * 1.6f
-        val amp = stroke * 0.7f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val p = Path()
-        var a = 0f
-        val full = (2.0 * PI).toFloat()
-        var first = true
-        while (a <= full + 0.05f) {
-            val rr = r + amp * sin(a * 6f + ph * 2f)
-            val ang = a + ph
-            val x = cx + rr * kotlin.math.cos(ang)
-            val y = cy + rr * sin(ang)
-            if (first) { p.moveTo(x, y); first = false } else p.lineTo(x, y)
-            a += 0.06f
-        }
-        drawPath(p, c.primary, style = Stroke(width = stroke, cap = StrokeCap.Round))
-    }
+    androidx.compose.material3.LoadingIndicator(modifier = modifier, color = Ink.colors.primary)
 }
