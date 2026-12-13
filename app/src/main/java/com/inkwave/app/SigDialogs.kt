@@ -116,7 +116,7 @@ object SigDialogs {
                             Box(
                                 Modifier.size(48.dp).scTap(onClick = { del = f }).semantics { contentDescription = tr("Delete signature", "Удалить подпись") },
                                 contentAlignment = Alignment.Center
-                            ) { InkText("✕", size = 20, color = Ink.colors.text) }
+                            ) { InkIcon(IconKind.CLOSE, Ink.colors.text, Modifier.size(20.dp)) }
                         }
                     }
                 }

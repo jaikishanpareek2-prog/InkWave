@@ -394,7 +394,7 @@ private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Un
                         val e0 = err
                         if (e0 != null) {
                             Spacer(Modifier.height(8.dp))
-                            InkText(e0, size = 14, color = androidx.compose.ui.graphics.Color(0xFFE5484D))
+                            InkText(e0, size = 14, color = c.error)
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -404,15 +404,11 @@ private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Un
                 }
             }
             is PvState.Fail -> Column(
-                Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
+                Modifier.fillMaxSize().systemBarsPadding(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                InkCard(shape = Ink.shapes.hero, color = c.secondaryContainer) {
-                    InkText(st.msg, size = 16, align = TextAlign.Center)
-                }
-                Spacer(Modifier.height(20.dp))
-                InkButton(tr("Back", "Назад"), onBack, filled = true)
+                InkStatePanel(StateKind.ERROR, tr("This PDF could not be opened", "Не удалось открыть этот PDF"), st.msg, IconKind.INFO, tr("Back", "Назад"), onBack)
             }
             else -> Column(
                 Modifier.fillMaxSize(),
@@ -584,7 +580,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 }
                 Spacer(Modifier.width(6.dp))
                 ScRound(Modifier.semantics { contentDescription = tr("More", "Ещё") }, onClick = { menu = true }) {
-                    InkText("⋮", size = 22, color = c.text)
+                    InkIcon(IconKind.MORE, c.text, Modifier.size(24.dp))
                 }
             }
             Row(
@@ -602,6 +598,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 ) {
                     InkText(PdfViewMath.pageLabel(current, count), size = 16, weight = FontWeight.Bold)
                 }
+                ZoomBtn("−", tr("Zoom out", "Уменьшить")) { zoom = PdfViewMath.clampZoom(zoom - 0.25f) }
                 val marked = BookmarkLogic.has(marks, current)
                 Box(
                     Modifier
@@ -617,6 +614,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 ) {
                     BookmarkGlyph(marked, if (marked) c.onPrimary else c.text, Modifier.size(22.dp))
                 }
+                ZoomBtn("+", tr("Zoom in", "Увеличить")) { zoom = PdfViewMath.clampZoom(zoom + 0.25f) }
             }
         }
     }
@@ -952,5 +950,22 @@ fun BookmarkGlyph(filled: Boolean, color: androidx.compose.ui.graphics.Color, mo
         p.lineTo(w * 0.22f, h * 0.92f)
         p.close()
         if (filled) drawPath(p, color) else drawPath(p, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.1f))
+    }
+}
+
+// Round zoom button for people who cannot pinch. Pinch and double tap still work.
+@Composable
+private fun ZoomBtn(sign: String, label: String, onClick: () -> Unit) {
+    val c = Ink.colors
+    Box(
+        Modifier
+            .size(46.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(c.surface2)
+            .scTap(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        InkText(sign, size = 22, weight = FontWeight.Bold, color = c.text)
     }
 }
