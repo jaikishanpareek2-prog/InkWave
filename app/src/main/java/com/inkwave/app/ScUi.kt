@@ -132,6 +132,23 @@ fun ScChip(
     onLong: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    if (onLong == null && tone == null && leading == null) {
+        androidx.compose.material3.FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = { InkText(text, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = Ink.colors.text, maxLines = 1) },
+            modifier = modifier.height(height.dp),
+            shape = Ink.shapes.chip,
+            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                containerColor = Ink.colors.surface3,
+                labelColor = Ink.colors.text,
+                selectedContainerColor = Ink.colors.secondaryContainer,
+                selectedLabelColor = Ink.colors.text
+            ),
+            border = null
+        )
+        return
+    }
     val bg by animateColorAsState(
         if (selected) Ink.colors.secondaryContainer else (tone ?: Ink.colors.surface3),
         Ink.motion.effects<Color>(), label = "scChip"
@@ -227,13 +244,11 @@ fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: M
 
 @Composable
 fun ScTextBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .height(48.dp)
-            .scTap(onClick = onClick)
-            .clip(Ink.shapes.chip)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
+    androidx.compose.material3.TextButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = Ink.shapes.chip,
+        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Ink.colors.primary)
     ) { InkText(text, size = 16, weight = FontWeight.Bold, color = Ink.colors.primary, maxLines = 1) }
 }
 

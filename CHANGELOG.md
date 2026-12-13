@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Material 3 Expressive, stage 2
+- Buttons use the official Material 3 Expressive Button with press shape change, text buttons use TextButton, plain filter chips use FilterChip and toggles use ToggleButton. Chips with long press or icons keep the InkWave version.
+
 ### Material 3 Expressive, stage 1
 - Home uses the official ShortNavigationBar (Home, Documents, Tools, Settings) with an extended Scan button above it.
 - Loading uses the official LoadingIndicator and wavy progress line.

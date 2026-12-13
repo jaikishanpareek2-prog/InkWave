@@ -22,6 +22,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -255,6 +256,7 @@ fun InkCard(
     Column(modifier = base.clip(shape).background(color).padding(16.dp), content = content)
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InkButton(
     text: String,
@@ -265,21 +267,24 @@ fun InkButton(
 ) {
     val c = Ink.colors
     val m = Ink.motion
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val shape = inkPressShape(pressed, Ink.shapes.button)
-    val bg by animateColorAsState(if (filled) c.primary else c.secondaryContainer, m.effects<Color>(), label = "btnBg")
-    val fg = if (filled) c.onPrimary else c.text
-    Box(
-        modifier = modifier
-            .inkClick(hap = hap, source = src, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .clip(shape)
-            .background(bg)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center
+    val view = LocalView.current
+    androidx.compose.material3.Button(
+        onClick = {
+            InkHaptics.fire(view, m.haptics, hap)
+            onClick()
+        },
+        modifier = modifier.heightIn(min = 56.dp),
+        shapes = androidx.compose.material3.ButtonDefaults.shapes(
+            shape = Ink.shapes.button,
+            pressedShape = RoundedCornerShape(16.dp)
+        ),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = if (filled) c.primary else c.secondaryContainer,
+            contentColor = if (filled) c.onPrimary else c.text
+        ),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
     ) {
-        InkText(text, size = 16, weight = FontWeight.Bold, color = fg, align = TextAlign.Center)
+        InkText(text, size = 16, weight = FontWeight.Bold, color = if (filled) c.onPrimary else c.text, align = TextAlign.Center)
     }
 }
 

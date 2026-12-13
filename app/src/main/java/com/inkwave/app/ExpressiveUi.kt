@@ -92,8 +92,41 @@ fun ExTitle(title: String, count: String?, onBack: () -> Unit) {
 }
 
 // Toggle button: the chosen one is a full pill, the others are soft rectangles.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExToggle(label: String, selected: Boolean, leading: IconKind? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    if (onLong == null) {
+        val c = Ink.colors
+        val view = androidx.compose.ui.platform.LocalView.current
+        val m = Ink.motion
+        androidx.compose.material3.ToggleButton(
+            checked = selected,
+            onCheckedChange = {
+                InkHaptics.fire(view, m.haptics, Hap.TICK)
+                onClick()
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+            colors = androidx.compose.material3.ToggleButtonDefaults.toggleButtonColors(
+                containerColor = c.surface3,
+                contentColor = c.text,
+                checkedContainerColor = c.primary,
+                checkedContentColor = c.onPrimary
+            )
+        ) {
+            val fg = if (selected) c.onPrimary else c.text
+            if (leading != null) {
+                InkIcon(leading, fg, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            InkText(label, size = 15, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
+        }
+        return
+    }
+    ExToggleLegacy(label, selected, leading, onLong, onClick)
+}
+
+@Composable
+private fun ExToggleLegacy(label: String, selected: Boolean, leading: IconKind?, onLong: (() -> Unit)?, onClick: () -> Unit) {
     val c = Ink.colors
     val m = Ink.motion
     val bg by animateColorAsState(if (selected) c.primary else c.surface3, m.effects<Color>(), label = "exTogBg")
