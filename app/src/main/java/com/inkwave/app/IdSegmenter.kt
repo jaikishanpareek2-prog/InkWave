@@ -2,8 +2,8 @@ package com.inkwave.app
 
 import android.content.Context
 import android.graphics.Bitmap
-import org.tensorflow.lite.DataType
-import org.tensorflow.lite.Interpreter
+import com.google.ai.edge.litert.DataType
+import com.google.ai.edge.litert.Interpreter
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 

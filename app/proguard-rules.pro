@@ -42,8 +42,8 @@
 -dontwarn com.google.api.**
 
 # On device person segmentation (TensorFlow Lite, native code)
--keep class org.tensorflow.lite.** { *; }
--dontwarn org.tensorflow.lite.**
+-keep class com.google.ai.edge.litert.** { *; }
+-dontwarn com.google.ai.edge.litert.**
 
 # Page finding (native code)
 -keep class org.opencv.** { *; }
