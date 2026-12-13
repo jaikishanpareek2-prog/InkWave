@@ -288,35 +288,6 @@ fun InkButton(
     }
 }
 
-// The big extended action button (Material 3 Expressive extended FAB): icon and label, springs and morphs when pressed.
-@Composable
-fun InkExtendedFab(
-    text: String,
-    icon: IconKind,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    hap: Hap = Hap.STRONG
-) {
-    val c = Ink.colors
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val shape = inkPressShape(pressed, Ink.shapes.button)
-    Row(
-        modifier = modifier
-            .inkClick(hap = hap, source = src, onClick = onClick)
-            .heightIn(min = 64.dp)
-            .clip(shape)
-            .background(c.primary)
-            .padding(horizontal = 28.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        InkIcon(icon, c.onPrimary, Modifier.size(26.dp))
-        Spacer(Modifier.width(12.dp))
-        InkText(text, size = 18, weight = FontWeight.Bold, color = c.onPrimary)
-    }
-}
-
 @Composable
 fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Ink.colors
@@ -516,50 +487,6 @@ fun InkSlider(
                     .background(Color(0xFF202020), CircleShape)
             )
         }
-    }
-}
-
-// Slow flowing ink waves. Cheap to draw and switched off automatically in performance mode.
-@Composable
-fun InkWaveBackdrop(modifier: Modifier = Modifier, single: Boolean = false) {
-    val c = Ink.colors
-    val m = Ink.motion
-    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    var visible by remember { mutableStateOf(true) }
-    DisposableEffect(owner) {
-        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) visible = true
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) visible = false
-        }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
-    }
-    if (m.bgFx && visible) {
-        // smart: weaker phones draw the slow waves a bit lighter, strong phones stay full
-        val lite = InkDevice.weak(androidx.compose.ui.platform.LocalContext.current) && Ink.cfg.perf != PerfMode.QUALITY
-        if (lite) {
-            val ph = remember { mutableStateOf(0f) }
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                val t0 = System.nanoTime()
-                while (true) {
-                    val el = (System.nanoTime() - t0) / 14_000_000_000.0
-                    ph.value = ((el - Math.floor(el)) * 2.0 * PI).toFloat()
-                    kotlinx.coroutines.delay(45)
-                }
-            }
-            WavesCanvas(modifier, c.primary, c.tertiary, single) { ph.value }
-        } else {
-            val t = rememberInfiniteTransition(label = "waves")
-            val ph by t.animateFloat(
-                initialValue = 0f,
-                targetValue = (2.0 * PI).toFloat(),
-                animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
-                label = "ph"
-            )
-            WavesCanvas(modifier, c.primary, c.tertiary, single) { ph }
-        }
-    } else {
-        WavesCanvas(modifier, c.primary, c.tertiary, single) { 0f }
     }
 }
 

@@ -2,26 +2,21 @@ package com.inkwave.app
 
 import android.content.Context
 
-/** Remembers the last few tools the user opened, newest first, so Home can offer them again. */
+/** Remembers how often each tool is opened, so Home can show the most used ones first. */
 object RecentTools {
     private const val FILE = "inkwave_home"
-    private const val KEY = "recent_tools"
-    private const val MAX = 6
+    private const val KEY = "tool_counts"
+    private val DEFAULTS = listOf(4, 6, 9, 0, 11, 1)
 
-    fun load(c: Context): List<Int> = try {
+    fun top(c: Context, n: Int): List<Int> = try {
         val raw = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, "") ?: ""
-        parse(raw).filter { it in TOOLS.indices && (it != 24 || CloudDav.available) && (it != 28 || PackFetch.available) }
-    } catch (e: Exception) { emptyList() }
+        ToolUsageLogic.top(raw, n, DEFAULTS) { it in TOOLS.indices && (it != 24 || CloudDav.available) && (it != 28 || PackFetch.available) }
+    } catch (e: Exception) { DEFAULTS.take(n) }
 
     fun record(c: Context, id: Int) {
         try {
             val p = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            val next = push(parse(p.getString(KEY, "") ?: ""), id, MAX)
-            p.edit().putString(KEY, next.joinToString(",")).apply()
+            p.edit().putString(KEY, ToolUsageLogic.record(p.getString(KEY, "") ?: "", id)).apply()
         } catch (e: Exception) {}
     }
-
-    internal fun parse(raw: String): List<Int> = raw.split(",").mapNotNull { it.trim().toIntOrNull() }
-
-    internal fun push(old: List<Int>, id: Int, max: Int): List<Int> = (listOf(id) + old.filter { it != id }).take(max)
 }

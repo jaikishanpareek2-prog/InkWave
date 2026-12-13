@@ -554,11 +554,11 @@ private fun HomeHeader(a: HomeActions) {
         Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
-            InkWordmark(34)
-            Spacer(Modifier.height(6.dp))
-            InkText(greeting(), Modifier.padding(start = 2.dp), size = 16, weight = FontWeight.Medium, color = c.text, maxLines = 1)
-            InkText(dateLine(), Modifier.padding(start = 2.dp), size = 13, color = c.subtle, maxLines = 1)
+        InkWordmark(34)
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.weight(1.4f, fill = false), horizontalAlignment = Alignment.End) {
+            InkText(greeting(), size = 16, weight = FontWeight.Medium, color = c.text, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End)
+            InkText(dateLine(), size = 13, color = c.subtle, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End)
         }
     }
 }
@@ -602,58 +602,6 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
             ) {
                 InkIcon(IconKind.CLOSE, c.subtle, Modifier.size(20.dp))
             }
-        }
-    }
-}
-
-@Composable
-private fun Hero(onScan: () -> Unit) {
-    val c = Ink.colors
-    val sh = Ink.shapes
-    val m = Ink.motion
-    val bob: State<Float>? = if (m.mode == MotionMode.FULL) {
-        rememberInfiniteTransition(label = "bob").animateFloat(
-            initialValue = 0f,
-            targetValue = -6f,
-            animationSpec = infiniteRepeatable(tween(2300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "bobY"
-        )
-    } else null
-    Box(
-        Modifier
-            .padding(horizontal = 18.dp)
-            .fillMaxWidth()
-            .heightIn(min = 170.dp)
-            .clip(sh.hero)
-            .background(c.primaryContainer)
-    ) {
-        InkWaveBackdrop(Modifier.matchParentSize(), single = true)
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 28, weight = FontWeight.Bold, color = c.onPrimaryContainer)
-                    Spacer(Modifier.height(4.dp))
-                    InkText(tr("Point, hold steady, done.", "Наведите, держите ровно, готово."), size = 14, color = c.onPrimaryContainer.copy(alpha = 0.85f))
-                }
-                Spacer(Modifier.width(12.dp))
-                val heroSpin: State<Float>? = if (m.mode == MotionMode.FULL) {
-                    rememberInfiniteTransition(label = "heroSpin").animateFloat(
-                        initialValue = 0f, targetValue = 360f,
-                        animationSpec = infiniteRepeatable(tween(20000, easing = LinearEasing), RepeatMode.Restart), label = "heroSpinZ"
-                    )
-                } else null
-                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.matchParentSize().graphicsLayer { rotationZ = heroSpin?.value ?: 0f }.background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)))
-                    InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(40.dp))
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            InkExtendedFab(
-                text = tr("Scan document", "Сканировать"),
-                icon = IconKind.SCAN,
-                onClick = onScan,
-                modifier = Modifier.graphicsLayer { translationY = (bob?.value ?: 0f) * density }
-            )
         }
     }
 }
@@ -968,17 +916,15 @@ fun InkHome(a: HomeActions, refresh: Int) {
             value = withContext(Dispatchers.IO) { ScanSearch.search(ScanImg.scansDir(ctx), qq) }
         }
     }
-    var recentIds by remember(refresh) { mutableStateOf(RecentTools.load(ctx)) }
     val openTool: (Int) -> Unit = { id -> RecentTools.record(ctx, id); a.tool(id) }
-    val quick = listOf(
-        QuickItem(tr("Photos to PDF", "Фото в PDF"), 4, false) { openTool(4) },
-        QuickItem(tr("Compress", "Сжать"), 6, false) { openTool(6) },
-        QuickItem(tr("Protect", "Защитить"), 9, false) { openTool(9) },
-        QuickItem(tr("Merge", "Объединить"), 0, false) { openTool(0) },
-        QuickItem(tr("Sign", "Подписать"), 11, false) { openTool(11) }
-    )
-    // Position of the "All tools" title in the list below: 2 fixed rows, the optional reading row, then 12 rows.
-    val toolsIndex = 14 + (if (reading != null) 1 else 0) + (if (recentIds.isNotEmpty()) 1 else 0)
+    // The most used tools; new users see sensible defaults until they have used a few.
+    val quickIds = remember(refresh) { RecentTools.top(ctx, 6) }
+    val quick = quickIds.map { id ->
+        val t = TOOLS[id]
+        QuickItem(tr(t.en, t.ru), id, false) { openTool(id) }
+    }
+    // Position of the "All tools" title in the list below: 11 fixed rows, plus the optional reading row.
+    val toolsIndex = 11 + (if (reading != null) 1 else 0)
     val searching = query.trim().isNotEmpty()
     val onTools by androidx.compose.runtime.remember {
         androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= toolsIndex - 3 }
@@ -1027,8 +973,6 @@ fun InkHome(a: HomeActions, refresh: Int) {
                 }
             } else {
                 item { Spacer(Modifier.height(18.dp)) }
-                item { Entrance(2) { Hero { a.scan() } } }
-                item { Spacer(Modifier.height(22.dp)) }
                 item { Entrance(3) { SectionTitle(tr("Quick actions", "Быстрые действия")) } }
                 item { Spacer(Modifier.height(10.dp)) }
                 item {
@@ -1040,24 +984,6 @@ fun InkHome(a: HomeActions, refresh: Int) {
                     }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
-                if (recentIds.isNotEmpty()) {
-                    item {
-                        Column {
-                            SectionTitle(tr("Recently used tools", "Недавние инструменты"))
-                            Spacer(Modifier.height(10.dp))
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 18.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(recentIds) { id ->
-                                    val t = TOOLS[id]
-                                    HomeChip(tr(t.en, t.ru), false, { openTool(id) })
-                                }
-                            }
-                            Spacer(Modifier.height(24.dp))
-                        }
-                    }
-                }
                 item {
                     SectionTitle(
                         if (data.total > 0) tr("Recent documents", "Недавние документы") + "  " + data.total

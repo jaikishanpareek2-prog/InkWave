@@ -228,6 +228,12 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
         size = 14, color = c.subtle
     )
     InkGroup {
+        InkRow(RowPos.ONLY, tr("Motion and feel", "Анимации и отклик"), tr("Animations, vibration and compact rows", "Анимации, вибро отклик и компактные списки"), Modifier.inkClick {
+            actx.startActivity(Intent(actx, ThemeStudioActivity::class.java).putExtra("tab", "MOTION"))
+        }, icon = { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
+    }
+    Spacer(Modifier.height(12.dp))
+    InkGroup {
         InkToggleRow(RowPos.FIRST, tr("Speak progress and results", "Озвучивать ход и результат"), tr("Says when a job is saved or fails", "Сообщает, когда работа сохранена или не удалась"), A11y.speakResults, { A11y.setSpeak(actx, it) }) { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }
         InkToggleRow(RowPos.LAST, tr("Larger buttons", "Крупные кнопки"), tr("Every button is at least 56 dp, easier to hit", "Каждая кнопка не меньше 56 dp, в неё легче попасть"), A11y.largeButtons, { A11y.setLarge(actx, it) }) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }
@@ -372,7 +378,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                         7 -> AccessibilityPage(cfg, onCfg)
                         8 -> SignaturesPage()
                         else -> ShapeClockHost {
-                            Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Themes, colors, shapes, motion", "Темы, цвета, формы, анимации"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
+                            Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Mode, colours and font", "Режим, цвета и шрифт"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
                             Entrance(1) {
                                 HubRow {
                                     HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 1 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -122,6 +123,7 @@ class ThemeStudioActivity : ComponentActivity() {
                         ThemeStore.save(this@ThemeStudioActivity, draft)
                         finish()
                     },
+                    startTab = intent.getStringExtra("tab"),
                     onCancel = { finish() },
                     onBackHook = { closeSheet = it }
                 )
@@ -239,9 +241,9 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
     val t by animateFloatAsState(if (selected) 1f else 0f, m.bouncy<Float>(), label = "dot")
     val shape: Shape = MorphShape(IconShape.CIRCLE, IconShape.COOKIE, t)
     val acc = InkAccents.find(item.id)
-    val pa = if (acc != null) hsl(acc.hue, (acc.sat * 0.8f).coerceIn(0f, 0.8f), 0.74f) else cols.primary
-    val pb = if (acc != null) hsl(acc.hue2, (acc.sat * 0.6f).coerceIn(0f, 0.7f), 0.80f) else cols.secondary
-    val pc = if (acc != null) hsl(acc.hue3, (acc.sat * 0.6f).coerceIn(0f, 0.7f), 0.86f) else cols.tertiary
+    val pa = if (acc != null) hsl(acc.hue, (acc.sat * 0.9f).coerceIn(0f, 0.9f), 0.60f) else cols.primary
+    val pb = if (acc != null) hsl(acc.hue2, (acc.sat * 0.8f).coerceIn(0f, 0.8f), 0.66f) else cols.secondary
+    val pc = if (acc != null) hsl(acc.hue3, (acc.sat * 0.8f).coerceIn(0f, 0.8f), 0.74f) else cols.tertiary
     val pm = if (acc != null) hsl(acc.bgHue, 0.30f, 0.95f) else cols.primaryContainer
     Column(
         modifier
@@ -252,20 +254,22 @@ private fun PaletteDot(item: PaletteItem, selected: Boolean, modifier: Modifier,
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(58.dp).clip(shape).border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outline, shape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(58.dp).clip(CircleShape).border(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) {
             val b = item.brush
             if (b != null) {
                 Box(Modifier.fillMaxSize().background(b))
             } else {
-                Box(
-                    Modifier.fillMaxSize().drawBehind {
-                        drawRect(pm)
-                        drawArc(pa, -90f, 120f, true)
-                        drawArc(pb, 30f, 120f, true)
-                        drawArc(pc, 150f, 120f, true)
-                        drawCircle(pm, radius = size.minDimension * 0.17f)
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(pa, pb, pc))))
+            }
+            if (selected) {
+                Canvas(Modifier.size(26.dp)) {
+                    val w = size.width
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(w * 0.18f, w * 0.52f); lineTo(w * 0.42f, w * 0.76f); lineTo(w * 0.84f, w * 0.26f)
                     }
-                )
+                    drawPath(path, Color.Black.copy(alpha = 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.20f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.12f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -554,13 +558,14 @@ fun StudioScreen(
     onReset: () -> Unit,
     onApply: () -> Unit,
     onCancel: () -> Unit,
-    onBackHook: (() -> Boolean) -> Unit = {}
+    onBackHook: (() -> Boolean) -> Unit = {},
+    startTab: String? = null
 ) {
     val c = Ink.colors
     val m = Ink.motion
     val ctx = LocalContext.current
     val dynamicOk = Build.VERSION.SDK_INT >= 31
-    var sheet by remember { mutableStateOf<StudioTab?>(null) }
+    var sheet by remember { mutableStateOf<StudioTab?>(startTab?.let { n -> StudioTab.values().firstOrNull { it.name == n } }) }
     var last by remember { mutableStateOf(StudioTab.MODE) }
     fun openTab(t: StudioTab) { last = t; sheet = t }
     SideEffect { onBackHook { if (sheet != null) { sheet = null; true } else false } }
@@ -652,58 +657,26 @@ fun StudioScreen(
                     Column {
                         InkText(tr("Make it yours", "Сделайте своим"), size = 24, weight = FontWeight.Medium, color = c.onPrimaryContainer)
                         InkText(
-                            tr("Theme, shapes, motion and density", "Тема, формы, анимации и плотность"),
+                            tr("Mode, colours and font", "Режим, цвета и шрифт"),
                             size = 13, color = c.onPrimaryContainer.copy(alpha = 0.8f)
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Rise(0) { ScaledBox(0.74f, Modifier.fillMaxWidth()) { MiniHome() } }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
                 val tileValue = mapOf(
                     StudioTab.MODE to modeLabel(cfg.mode),
                     StudioTab.COLORS to paletteName(cfg.accent),
-                    StudioTab.FONT to fontValue,
-                    StudioTab.SHAPES to styleNames.getOrElse(cfg.shape.ordinal) { "" },
-                    StudioTab.MOTION to motionNames.getOrElse(cfg.motion.ordinal) { "" }
+                    StudioTab.FONT to fontValue
                 )
-                ShapeClockHost {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Rise(1) {
-                            StudioTile(shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), IconKind.CONTRAST, "", 270f, 0, Modifier.fillMaxWidth(), 98.dp, live = { _ -> ModeLive(cfg) }) { openTab(StudioTab.MODE) }
-                        }
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Rise(2, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), IconKind.DROP, "", 335f, 1, Modifier.fillMaxSize(), 132.dp, live = { _ -> ColorsLive() }) { openTab(StudioTab.COLORS) }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Rise(3) {
-                                    StudioTile(
-                                        shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), IconKind.SPARK, "", 195f, 2, Modifier.fillMaxWidth(), 96.dp,
-                                        live = { fg -> Text("Aa", fontFamily = InkFonts.family(cfg.font), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1) }
-                                    ) { openTab(StudioTab.FONT) }
-                                }
-                                Rise(4) {
-                                    StudioTile(
-                                        shortNames.getValue(StudioTab.SHAPES), tileValue.getValue(StudioTab.SHAPES), IconKind.SHAPES, "", 125f, 4, Modifier.fillMaxWidth(), 96.dp,
-                                        live = { fg -> Box(Modifier.size(40.dp).background(fg.copy(alpha = 0.85f), PolarShape(cfg.iconShape))) }
-                                    ) { openTab(StudioTab.SHAPES) }
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Rise(5, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(shortNames.getValue(StudioTab.MOTION), tileValue.getValue(StudioTab.MOTION), IconKind.WAVE, "", 40f, 5, Modifier.fillMaxSize(), 98.dp) { openTab(StudioTab.MOTION) }
-                            }
-                            Rise(6, Modifier.weight(1f).fillMaxHeight()) {
-                                StudioTile(tr("Reset", "Сброс"), tr("Default look", "Как было"), null, "↺", -1f, 6, Modifier.fillMaxSize(), 98.dp) { onReset() }
-                            }
-                        }
-                    }
+                InkGroup {
+                    InkRow(RowPos.FIRST, shortNames.getValue(StudioTab.MODE), tileValue.getValue(StudioTab.MODE), Modifier.inkClick { openTab(StudioTab.MODE) }, icon = { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
+                    InkRow(RowPos.MIDDLE, shortNames.getValue(StudioTab.COLORS), tileValue.getValue(StudioTab.COLORS), Modifier.inkClick { openTab(StudioTab.COLORS) }, icon = { InkIcon(IconKind.DROP, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
+                    InkRow(RowPos.MIDDLE, shortNames.getValue(StudioTab.FONT), tileValue.getValue(StudioTab.FONT), Modifier.inkClick { openTab(StudioTab.FONT) }, icon = { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
+                    InkRow(RowPos.LAST, tr("Reset", "Сброс"), tr("Back to the default look", "Вернуть вид по умолчанию"), Modifier.inkClick { onReset() }, icon = { InkIcon(IconKind.UNDO, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = false)
                 }
                 Spacer(Modifier.height(14.dp))
                 InkText(
-                    tr("Tap a square to change it. Your choice is saved on this phone and used by every InkWave screen.", "Нажмите на квадрат, чтобы изменить. Выбор сохраняется на этом телефоне и используется на всех экранах InkWave."),
+                    tr("Tap a row to change it. Motion is in Settings, under Accessibility. Your choice is saved on this phone.", "Нажмите на строку, чтобы изменить. Анимации: Настройки, Специальные возможности. Выбор сохраняется на этом телефоне."),
                     size = 13, color = c.onPrimaryContainer.copy(alpha = 0.75f)
                 )
             }

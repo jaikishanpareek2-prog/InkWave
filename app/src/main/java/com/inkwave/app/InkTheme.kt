@@ -82,59 +82,36 @@ object InkAccents {
     private fun pre(id: String, en: String, ru: String, h: Float, s: Float, h2: Float, h3: Float, bg: Float, t: Float) =
         Accent(id, en, ru, h, s, h2, h3, bg, t, true)
 
+    // Eight well known colours, plus Ink Blue, the colour InkWave starts with.
     val standard: List<Accent> = listOf(
         std("ink_blue", "Ink Blue", "Чернильный синий", 243f, 0.90f),
         std("ocean", "Ocean", "Океан", 210f, 0.80f),
-        std("aqua", "Aqua", "Аква", 187f, 0.75f),
         std("teal", "Teal", "Бирюзовый", 172f, 0.70f),
-        std("emerald", "Emerald", "Изумруд", 150f, 0.60f),
-        std("mint", "Mint", "Мята", 125f, 0.55f),
-        std("purple", "Purple", "Пурпурный", 285f, 0.70f),
-        std("violet", "Violet", "Фиолетовый", 262f, 0.80f),
-        std("indigo", "Indigo", "Индиго", 232f, 0.75f),
-        std("rose", "Rose", "Роза", 345f, 0.75f),
-        std("pink", "Pink", "Розовый", 322f, 0.75f),
-        std("coral", "Coral", "Коралл", 8f, 0.85f),
-        std("amber", "Amber", "Янтарь", 42f, 0.95f),
-        std("orange", "Orange", "Оранжевый", 25f, 0.95f),
-        std("crimson", "Crimson", "Малиновый", 350f, 0.85f),
-        std("mono", "Mono", "Моно", 0f, 0f),
-        std("peach", "Peach", "Персик", 28f, 0.80f),
-        std("lavender", "Lavender", "Лаванда", 262f, 0.55f),
-        std("sky", "Sky", "Небо", 200f, 0.70f),
         std("sage", "Sage", "Шалфей", 120f, 0.30f),
-        std("lilac", "Lilac", "Сирень", 295f, 0.50f),
-        std("butter", "Butter", "Сливочный", 48f, 0.75f)
+        std("lavender", "Lavender", "Лаванда", 262f, 0.55f),
+        std("violet", "Violet", "Фиолетовый", 262f, 0.80f),
+        std("rose", "Rose", "Роза", 345f, 0.75f),
+        std("coral", "Coral", "Коралл", 8f, 0.85f),
+        std("amber", "Amber", "Янтарь", 42f, 0.95f)
     )
 
-    val premium: List<Accent> = listOf(
-        pre("midnight", "Midnight Ink", "Полночные чернила", 230f, 0.70f, 265f, 200f, 230f, 0.70f),
-        pre("aurora", "Aurora", "Аврора", 165f, 0.65f, 270f, 320f, 200f, 0.60f),
-        pre("deep_ocean", "Deep Ocean", "Глубокий океан", 205f, 0.75f, 185f, 240f, 210f, 0.75f),
-        pre("violet_night", "Violet Night", "Фиолетовая ночь", 275f, 0.70f, 310f, 240f, 270f, 0.75f),
-        pre("forest", "Emerald Forest", "Изумрудный лес", 145f, 0.55f, 100f, 175f, 150f, 0.70f),
-        pre("rose_gold", "Rose Gold", "Розовое золото", 15f, 0.55f, 340f, 40f, 15f, 0.60f),
-        pre("sunset", "Sunset", "Закат", 20f, 0.85f, 340f, 45f, 10f, 0.60f),
-        pre("arctic", "Arctic", "Арктика", 190f, 0.60f, 210f, 170f, 195f, 0.55f),
-        pre("cyber", "Cyber Blue", "Кибер синий", 200f, 1.00f, 300f, 160f, 215f, 0.80f),
-        pre("graphite", "Graphite", "Графит", 220f, 0.08f, 220f, 220f, 220f, 0.30f)
+    val premium: List<Accent> = emptyList()
+
+    // Colours that were removed now open as the closest one that is left, so nobody loses their theme.
+    private val renamed = mapOf(
+        "aqua" to "teal", "emerald" to "sage", "mint" to "sage", "purple" to "violet", "indigo" to "ink_blue",
+        "pink" to "rose", "orange" to "amber", "crimson" to "rose", "mono" to "ocean", "peach" to "coral",
+        "sky" to "ocean", "lilac" to "lavender", "butter" to "amber",
+        "midnight" to "ink_blue", "aurora" to "teal", "deep_ocean" to "ocean", "violet_night" to "violet",
+        "forest" to "sage", "rose_gold" to "rose", "sunset" to "coral", "arctic" to "ocean", "cyber" to "ocean",
+        "graphite" to "ink_blue"
     )
 
     val all: List<Accent> = standard + premium
 
-    // One list for the picker: soft colors first, deeper ones at the end.
-    private val pickOrder = listOf(
-        "peach", "lavender", "sky", "sage", "lilac", "butter", "mint", "aqua",
-        "rose", "pink", "coral", "amber", "orange", "teal", "purple", "violet",
-        "ocean", "arctic", "aurora", "rose_gold", "sunset", "forest", "emerald", "indigo",
-        "ink_blue", "deep_ocean", "violet_night", "cyber", "crimson", "midnight", "graphite", "mono"
-    )
-    val sorted: List<Accent> = all.sortedBy { a ->
-        val i = pickOrder.indexOf(a.id)
-        if (i < 0) 999 else i
-    }
+    val sorted: List<Accent> = all
 
-    fun find(id: String): Accent? = all.firstOrNull { it.id == id }
+    fun find(id: String): Accent? = all.firstOrNull { it.id == id } ?: renamed[id]?.let { r -> all.firstOrNull { it.id == r } }
 }
 
 // Hue 0 to 360, saturation and lightness 0 to 1.
