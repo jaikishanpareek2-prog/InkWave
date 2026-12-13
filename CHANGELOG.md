@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Clearer tool names
+- "Extra reading" is now "Scan languages", "Cloud folders" is "Nextcloud and WebDAV", and "Delete pages" says it is for pages you choose yourself.
+
 ### Settings list
 - Settings is a grouped list (Appearance, Documents, Protection, Phone and access, About) instead of coloured tiles. Make it yours shows the current mode and colour.
 - Language is under Accessibility, together with Motion and feel. Printer is under Documents.
