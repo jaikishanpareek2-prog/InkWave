@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Material 3 Expressive, stage 3
+- Switches use the official Switch, plain sliders use the official Slider (colour sliders keep their gradient track), and screen headers use the official TopAppBar. Dialogs already used the official AlertDialog.
+
 ### Material 3 Expressive, stage 2
 - Buttons use the official Material 3 Expressive Button with press shape change, text buttons use TextButton, plain filter chips use FilterChip and toggles use ToggleButton. Chips with long press or icons keep the InkWave version.
 

@@ -456,6 +456,23 @@ fun InkSlider(
         val f = ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
         cb(min + f * (max - min))
     }
+    if (brush == null) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            InkText(label, size = 13, color = c.subtle)
+            androidx.compose.material3.Slider(
+                value = value.coerceIn(min, max),
+                onValueChange = onChange,
+                valueRange = min..max,
+                modifier = Modifier.semantics { contentDescription = label },
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = c.primary,
+                    activeTrackColor = c.primary,
+                    inactiveTrackColor = c.surface3
+                )
+            )
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         InkText(label, size = 13, color = c.subtle)
         Box(
@@ -700,32 +717,25 @@ fun InkRow(
     }
 }
 
-// A switch with a mark inside the thumb, so the state is not shown by color alone.
+// The official Material 3 switch, shown inside a row that handles the tap. A mark in the thumb
+// keeps the state clear without relying on colour alone.
 @Composable
 fun InkSwitch(checked: Boolean) {
     val c = Ink.colors
-    val m = Ink.motion
-    val track by animateColorAsState(if (checked) c.primary else c.surface3, m.soft<Color>(220), label = "swt")
-    val thumbX by animateDpAsState(if (checked) 24.dp else 0.dp, m.bouncy(), label = "swx")
-    Box(
-        Modifier
-            .size(width = 56.dp, height = 32.dp)
-            .clip(RoundedCornerShape(50))
-            .background(track)
-            .border(2.dp, if (checked) Color.Transparent else c.outline, RoundedCornerShape(50))
-            .padding(3.dp)
-    ) {
-        Box(
-            Modifier
-                .offset(x = thumbX)
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(if (checked) c.onPrimary else c.subtle),
-            contentAlignment = Alignment.Center
-        ) {
-            if (checked) Box(Modifier.size(10.dp).clip(CircleShape).background(c.primary))
-        }
-    }
+    androidx.compose.material3.Switch(
+        checked = checked,
+        onCheckedChange = null,
+        thumbContent = if (checked) {
+            { Box(Modifier.size(10.dp).clip(CircleShape).background(c.primary)) }
+        } else null,
+        colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedThumbColor = c.onPrimary,
+            checkedTrackColor = c.primary,
+            uncheckedThumbColor = c.subtle,
+            uncheckedTrackColor = c.surface3,
+            uncheckedBorderColor = c.outline
+        )
+    )
 }
 
 @Composable

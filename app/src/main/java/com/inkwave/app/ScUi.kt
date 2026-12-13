@@ -193,18 +193,29 @@ fun ScRound(
     ) { content() }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ScTopBar(title: String, trailing: String? = null, onBack: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ScRound(description = tr("Back", "Назад"), onClick = onBack) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
-        InkText(title, Modifier.weight(1f).padding(start = 12.dp).semantics { heading() }, size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 1)
-        if (trailing != null) InkText(trailing, size = 14, color = Ink.colors.subtle)
-    }
+    androidx.compose.material3.TopAppBar(
+        title = {
+            InkText(title, Modifier.semantics { heading() }, size = 22, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 1)
+        },
+        navigationIcon = {
+            ScRound(description = tr("Back", "Назад"), onClick = onBack) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(22.dp)) }
+        },
+        actions = {
+            if (trailing != null) {
+                InkText(trailing, Modifier.padding(end = 14.dp), size = 14, color = Ink.colors.subtle)
+            }
+        },
+        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+            titleContentColor = Ink.colors.text
+        ),
+        modifier = Modifier.padding(horizontal = 6.dp)
+    )
 }
 
 @Composable
