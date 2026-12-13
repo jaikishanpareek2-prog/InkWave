@@ -8,8 +8,8 @@ To add or change a library: edit the build file, then update the row below (vers
 | Coordinate | Source | Licence | Flavour |
 | --- | --- | --- | --- |
 | androidx.graphics:graphics-shapes:1.0.1 | Google Maven | Apache-2.0 | both |
-| org.tensorflow:tensorflow-lite:2.16.1 | Maven Central | Apache-2.0 | both |
-| org.opencv:opencv:4.9.0 | Maven Central | Apache-2.0 | both |
+| com.google.ai.edge.litert:litert:1.4.0 | Maven Central | Apache-2.0 | both |
+| org.opencv:opencv:4.12.0 | Maven Central | Apache-2.0 | both |
 | com.google.zxing:core:3.5.3 | Maven Central | Apache-2.0 | both, also `core` module |
 | org.bouncycastle:bcprov-jdk15to18:1.87 | Maven Central | Bouncy Castle (MIT style) | both |
 | org.bouncycastle:bcpkix-jdk15to18:1.87 | Maven Central | Bouncy Castle (MIT style) | both |
