@@ -81,7 +81,7 @@ class ModelsActivity : ComponentActivity() {
         val t = tick
         val total = ModelPacks.totalBytes(filesDir)
         Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding()) {
-            ScTopBar(tr("Extra reading", "Дополнительное чтение")) { if (busyId != null) job?.cancel() else finish() }
+            ScTopBar(tr("Scan languages", "Языки сканирования")) { if (busyId != null) job?.cancel() else finish() }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                 InkText(
                     tr("Download more languages for reading text, or the best quality English and Russian. Files are checked before use. Everything works on the phone afterwards.", "Скачайте больше языков для чтения текста или лучшее качество английского и русского. Файлы проверяются перед использованием. Потом всё работает на телефоне."),

@@ -322,7 +322,7 @@ class WebDavActivity : ComponentActivity() {
                 ScRound(Modifier.semantics { contentDescription = tr("Back", "Назад") }, onClick = { if (busy == null) up() }) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    InkText(tr("Cloud folders", "Облачные папки"), size = 26, weight = FontWeight.Bold, maxLines = 1)
+                    InkText(tr("Nextcloud and WebDAV", "Nextcloud и WebDAV"), size = 26, weight = FontWeight.Bold, maxLines = 1)
                     if (conf != null) InkText(curLabel.ifEmpty { "/" }, size = 13, color = c.subtle, maxLines = 1)
                 }
                 if (conf != null) ScChip(tr("Disconnect", "Отключить")) { discDlg = true }
