@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### UI refinement, phase 6
+- Settings: the Privacy page now tells the truth about internet use (and says the free version has none), About shows the licence, a source code link and the full list of open source parts, and Documents has a Clear temporary files row. The Accessibility tile mentions the screen reader.
+
 ### UI refinement, phase 5
 - PDF viewer: zoom out and zoom in buttons next to the page number (pinch and double tap still work), a proper icon for the More menu, and a clearer screen when a PDF cannot be opened.
 - Signature list uses the shared close icon.

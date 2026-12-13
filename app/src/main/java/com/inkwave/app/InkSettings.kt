@@ -288,10 +288,42 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
         }, action = true, chevron = false, icon = { InkIcon(IconKind.TRASH, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
     }
     Spacer(Modifier.height(12.dp))
-    InkGroup { InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage); InfoRow(RowPos.LAST, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave.")) }
+    var cacheText by remember { mutableStateOf(sizeText(dirSize(ctx.cacheDir))) }
+    InkGroup {
+        InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage)
+        InfoRow(RowPos.MIDDLE, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave."))
+        InkRow(RowPos.LAST, tr("Clear temporary files", "Очистить временные файлы"), tr("Frees $cacheText of working copies. Your scans and PDFs are not touched.", "Освободит $cacheText рабочих копий. Ваши сканы и PDF не затрагиваются."), modifier = Modifier.inkClick {
+            try { for (k in ctx.cacheDir.listFiles() ?: emptyArray()) k.deleteRecursively() } catch (e: Exception) { Diag.handle(e) }
+            cacheText = sizeText(dirSize(ctx.cacheDir))
+            android.widget.Toast.makeText(ctx, tr("Temporary files cleared", "Временные файлы удалены"), android.widget.Toast.LENGTH_SHORT).show()
+        }, action = true, chevron = false, icon = { InkIcon(IconKind.TRASH, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
+    }
 }
-@Composable private fun PrivacyPage() { InkGroup { InfoRow(RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"), tr("No sign in is needed. InkWave collects nothing about you. Only the optional Google Drive backup (full version) asks you to sign in to Google.", "Входить не нужно. InkWave ничего не собирает о вас. Только необязательная копия в Google Drive (полная версия) просит войти в Google.")); InfoRow(RowPos.MIDDLE, IconKind.LOCK, tr("Internet only for enabled cloud features", "Интернет только для включённых облачных функций"), tr("InkWave uses internet only when a feature such as cloud backup needs it. Your local scans stay on this phone unless you choose a cloud feature.", "InkWave использует интернет только когда он нужен, например для облачного резервного копирования. Локальные сканы остаются на телефоне, если вы не используете облачную функцию.")); InfoRow(RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"), tr("It is used for scanning and is not kept active in the background.", "Она используется для сканирования и не работает в фоне.")) } }
-@Composable private fun AboutPage(version: String) { InkGroup { InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF")); InfoRow(RowPos.MIDDLE, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, Bouncy Castle"); val ctx = androidx.compose.ui.platform.LocalContext.current; InkRow(RowPos.LAST, tr("Phone check", "Проверка на телефоне"), tr("A list of things to try and tick", "Список, что попробовать и отметить"), modifier = Modifier.inkClick { (ctx as? android.app.Activity)?.let { DeviceCheckActivity.open(it) } }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }) } }
+@Composable private fun PrivacyPage() {
+    InkGroup {
+        InfoRow(RowPos.FIRST, IconKind.LOCK, tr("No account, no tracking", "Без аккаунта и слежки"), tr("No sign in is needed. InkWave has no ads and collects nothing about you.", "Входить не нужно. В InkWave нет рекламы, и приложение ничего не собирает о вас."))
+        InfoRow(RowPos.MIDDLE, IconKind.HOME, tr("Your documents stay on this phone", "Документы остаются на телефоне"), tr("Scans and PDFs are kept in InkWave's private folder. They leave the phone only when you share, save or back them up.", "Сканы и PDF лежат в закрытой папке InkWave. Они покидают телефон, только когда вы делитесь, сохраняете или делаете копию."))
+        InfoRow(
+            RowPos.MIDDLE, IconKind.CLOUD,
+            if (WebOnline.available) tr("Internet only for features you start", "Интернет только для функций, которые вы запускаете") else tr("No internet in this version", "В этой версии нет интернета"),
+            if (WebOnline.available) tr("Cloud backup, translation, currency, book and food lookups, name checks, the AI compare summary, language packs and the web page tool use the internet, and only when you use them. Each one is optional.", "Облачные копии, перевод, курсы валют, поиск книг и продуктов, проверка имён, ИИ-сводка сравнения, языковые пакеты и страница в PDF используют интернет, и только когда вы ими пользуетесь. Всё это необязательно.")
+            else tr("This free version has no internet permission at all. Everything works offline.", "У этой бесплатной версии нет разрешения на интернет. Всё работает офлайн.")
+        )
+        InfoRow(RowPos.LAST, IconKind.SCAN, tr("Camera only when scanning", "Камера только при сканировании"), tr("It is used for scanning and is not kept active in the background.", "Она используется для сканирования и не работает в фоне."))
+    }
+}
+@Composable private fun AboutPage(version: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    InkGroup {
+        InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF"))
+        InfoRow(RowPos.MIDDLE, IconKind.SHIELD, tr("Free and open source", "Свободное ПО с открытым кодом"), tr("Licensed under the GNU GPL version 3. Anyone can read the code, use it and share it.", "Лицензия GNU GPL версии 3. Любой может читать код, пользоваться им и делиться."))
+        InfoRow(RowPos.MIDDLE, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, OpenCV, TensorFlow Lite, ZXing, Bouncy Castle")
+        InkRow(RowPos.MIDDLE, tr("Source code", "Исходный код"), "github.com/jaikishanpareek2-prog/InkWave", modifier = Modifier.inkClick {
+            try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/jaikishanpareek2-prog/InkWave"))) } catch (e: Exception) { Diag.handle(e) }
+        }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
+        InkRow(RowPos.LAST, tr("Phone check", "Проверка на телефоне"), tr("A list of things to try and tick", "Список, что попробовать и отметить"), modifier = Modifier.inkClick { (ctx as? android.app.Activity)?.let { DeviceCheckActivity.open(it) } }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })
+    }
+}
 
 @Composable private fun PrinterPage() {
     val ctx = LocalContext.current
@@ -357,7 +389,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                             Entrance(4) {
                                 HubRow {
                                     HubTile(IconKind.SPARK, tr("Language", "Язык"), tr("English, Russian or follow the phone", "English, русский или как в телефоне"), 300f, 6, Modifier.weight(1f).fillMaxHeight()) { page = 6 }
-                                    HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Text size, contrast, motion", "Размер текста, контраст, анимации"), 100f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
+                                    HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Screen reader, text size, contrast, motion", "Экранный диктор, размер текста, контраст, анимации"), 100f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
                                 }
                             }
                             Entrance(5) { HubTile(IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей"), 40f, 8, Modifier.fillMaxWidth(), 96.dp) { page = 8 } }
