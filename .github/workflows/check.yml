@@ -1,7 +1,7 @@
 name: Check InkWave
 on:
   push:
-    branches: [main]
+    branches: [main, lotus]
   pull_request:
   workflow_dispatch:
 permissions:

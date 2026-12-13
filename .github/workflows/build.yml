@@ -1,7 +1,7 @@
 name: Build InkWave
 on:
   push:
-    branches: [main]
+    branches: [main, lotus]
   pull_request:
   workflow_dispatch:
 concurrency:
@@ -78,7 +78,7 @@ jobs:
             echo "key=DEBUG key (not for production)" >> "$GITHUB_OUTPUT"
           fi
       - name: Write build details for publishing
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/lotus')
         run: |
           {
             echo "KEY='${{ steps.sig.outputs.key }}'"
@@ -88,7 +88,7 @@ jobs:
           } > out/meta.txt
           python3 scripts/deps.py sbom out/sbom.json
       - name: Keep the built files for publishing
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/lotus')
         uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -97,7 +97,7 @@ jobs:
   publish:
     # Only this job can write to the repository. It never sees the signing key or runs project code.
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/lotus')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -114,10 +114,11 @@ jobs:
           . out/meta.txt
           INKWAVE_VERSION_CODE="$CODE"
           INKWAVE_VERSION_NAME="$NAME"
-          TAG="b${{ github.run_number }}-${{ github.run_id }}"
+          if [ "${GITHUB_REF_NAME}" = "lotus" ]; then PFX="lotus"; else PFX="b"; fi
+          TAG="${PFX}${{ github.run_number }}-${{ github.run_id }}"
           if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG already exists"; exit 1; fi
-          NOTES="Development build from main (not an official release). inkwave.apk is the full version with optional Google Drive backup. inkwave-free.apk has no Google parts and no internet permission. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Signed with: ${KEY}. Certificate SHA-256: ${SHA}."
-          gh release create "$TAG" out/inkwave.apk out/inkwave-free.apk out/sbom.json --title "InkWave dev build ${{ github.run_number }}" --notes "$NOTES" --target "$GITHUB_SHA" --prerelease --latest=false
+          NOTES="Development build from ${GITHUB_REF_NAME} (not an official release). inkwave.apk is the full version with optional Google Drive backup. inkwave-free.apk has no Google parts and no internet permission. Version code: ${INKWAVE_VERSION_CODE}. Version name: ${INKWAVE_VERSION_NAME}. Commit ${GITHUB_SHA}. Signed with: ${KEY}. Certificate SHA-256: ${SHA}."
+          gh release create "$TAG" out/inkwave.apk out/inkwave-free.apk out/sbom.json --title "InkWave ${GITHUB_REF_NAME} build ${{ github.run_number }}" --notes "$NOTES" --target "$GITHUB_SHA" --prerelease --latest=false
           # Keep only the newest 10 development builds. Official releases (v tags) are never touched.
           gh release list --limit 200 --json tagName,isPrerelease,createdAt --jq '[.[] | select(.isPrerelease and (.tagName | test("^b[0-9]+-")))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' | while read -r OLD; do
             [ -n "$OLD" ] && gh release delete "$OLD" --yes --cleanup-tag || true

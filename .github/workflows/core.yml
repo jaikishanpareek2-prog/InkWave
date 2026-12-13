@@ -1,7 +1,7 @@
 name: Core on Windows and Linux
 on:
   push:
-    branches: [main]
+    branches: [main, lotus]
   pull_request:
   workflow_dispatch:
 permissions:
