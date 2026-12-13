@@ -83,16 +83,16 @@ class WebPageActivity : ComponentActivity() {
         wv.settings.javaScriptEnabled = true
         wv.settings.domStorageEnabled = true
         wv.settings.allowFileAccess = false
-        wv.settings.allowContentAccess = true
+        wv.settings.allowContentAccess = false
         wv.settings.setSupportMultipleWindows(false)
         wv.settings.safeBrowsingEnabled = true
         try { CookieManager.getInstance().setAcceptThirdPartyCookies(wv, false) } catch (e: Exception) { Diag.handle(e) }
         wv.settings.builtInZoomControls = false
-        wv.settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        wv.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 val s = r.url.scheme?.lowercase()
-                return !(s == "http" || s == "https" || s == "content" || s == "about" || s == "data" || s == "blob")
+                return !(s == "http" || s == "https" || s == "about")
             }
             override fun onPageFinished(v: WebView, url: String?) {
                 title = v.title.orEmpty()

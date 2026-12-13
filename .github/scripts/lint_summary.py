@@ -4,7 +4,7 @@ from collections import OrderedDict
 
 SRC = "app/build/reports/lint-results-fullDebug.xml"
 OUT = "lint-summary.txt"
-QUIET = {"GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi", "UnusedResources", "IconLauncherShape", "MonochromeLauncherIcon", "ObsoleteLintCustomCheck"}
+QUIET = {"GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "UnusedResources", "IconLauncherShape", "MonochromeLauncherIcon", "ObsoleteLintCustomCheck"}
 RANK = {"Fatal": 0, "Error": 1, "Warning": 2, "Informational": 3}
 
 def short(p):

@@ -233,12 +233,10 @@ internal fun MainActivity.openTool(t: Tool) {
         i.type = "image/*"
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         startActivityForResult(i, 1)
-    } else if (t.ready) {
+    } else {
         val ti = Intent(this, ToolActivity::class.java)
         ti.putExtra("tool", t.id)
         startActivity(ti)
-    } else {
-        Toast.makeText(this, tr("Coming soon 🌊", "Скоро будет 🌊"), Toast.LENGTH_SHORT).show()
     }
 }
 

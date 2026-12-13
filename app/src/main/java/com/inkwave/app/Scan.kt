@@ -747,7 +747,7 @@ class ScanProvider : ContentProvider() {
         val base = File(ctx.filesDir, "scans")
         val f = File(base, segs[0] + "/" + segs[1])
         return try {
-            if (f.canonicalPath.startsWith(base.canonicalPath) && f.exists()) f else null
+            if (PathGuard.inside(base, f) && f.isFile) f else null
         } catch (e: Exception) {
             null
         }

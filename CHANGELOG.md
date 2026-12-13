@@ -4,6 +4,11 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Audit fixes
+- Scan file provider now only serves files strictly inside the scans folder (new PathGuard with tests).
+- Web page capture blocks mixed content and only follows http and https links.
+- Removed the unused "Coming soon" fallback; lint summary now shows the target SDK warning; weekly update checks for GitHub Actions.
+
 ### Clearer tool names
 - "Extra reading" is now "Scan languages", "Cloud folders" is "Nextcloud and WebDAV", and "Delete pages" says it is for pages you choose yourself.
 
