@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.ui.semantics.semantics as sem
+import androidx.compose.ui.semantics.selected as semSelected
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -98,6 +104,12 @@ internal fun LibraryActivity.Screen() {
                 item(key = "chip_sort") {
                     ExToggle(tr("Sort: ", "Сортировка: ") + sortLabel(sortMode), selected = false) { dlg = LibDlg.Sort }
                 }
+                item(key = "chip_view") {
+                    ExToggle(if (gridMode) tr("View: grid", "Вид: плитки") else tr("View: list", "Вид: список"), selected = false) {
+                        gridMode = !gridMode
+                        try { getSharedPreferences("inkwave_lib", android.content.Context.MODE_PRIVATE).edit().putBoolean("grid", gridMode).apply() } catch (e: Exception) {}
+                    }
+                }
                 item(key = "chip_all") {
                     ExToggle(tr("All", "Все"), selected = !showFav && !showTrash && curFolder == null && curTag == null) {
                         showFav = false
@@ -147,22 +159,35 @@ internal fun LibraryActivity.Screen() {
             if (showTrash) {
                 TrashList()
             } else if (loading && all.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {
-                    androidx.compose.material3.CircularProgressIndicator(color = Ink.colors.primary, modifier = Modifier.size(36.dp))
-                }
+                InkStatePanel(StateKind.LOADING, tr("Loading your scans", "Загружаю ваши сканы"), modifier = Modifier.padding(top = 40.dp))
             } else if (all.isEmpty() || shown.isEmpty()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 30.dp, end = 30.dp, top = 40.dp),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    InkText(
-                        if (all.isEmpty()) tr("No scans yet. Tap Scan documents on the home screen", "Сканов пока нет. Нажми «Сканировать» на главном экране")
-                        else tr("Nothing here yet. Move scans here from the row menu", "Здесь пока пусто. Перенеси сюда сканы через меню строки"),
-                        size = 16,
-                        color = Ink.colors.subtle
+                if (all.isEmpty()) {
+                    InkStatePanel(
+                        StateKind.EMPTY,
+                        tr("No scans yet", "Сканов пока нет"),
+                        tr("Tap Scan on the home screen. Your documents will appear here.", "Нажмите «Скан» на главном экране. Здесь появятся ваши документы."),
+                        IconKind.LIBRARY,
+                        modifier = Modifier.padding(top = 40.dp)
                     )
+                } else {
+                    InkStatePanel(
+                        StateKind.EMPTY,
+                        tr("Nothing here", "Здесь ничего нет"),
+                        if (queryRaw.isNotBlank()) tr("No scan matches your search.", "Нет сканов по вашему запросу.")
+                        else tr("Move scans here from the menu of a document.", "Перенесите сюда сканы через меню документа."),
+                        IconKind.SEARCH,
+                        modifier = Modifier.padding(top = 40.dp)
+                    )
+                }
+            } else if (gridMode) {
+                LazyVerticalGrid(
+                    GridCells.Adaptive(150.dp),
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = if (sel.isEmpty()) 28.dp else 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    gridItems(shown, key = { it.id }) { si -> GridCard(si, favs.contains(si.id)) }
                 }
             } else {
                 LazyColumn(
@@ -214,6 +239,7 @@ internal fun LibraryActivity.ScanCard(si: ScanItem, name: String, fav: Boolean, 
             .scTap(onLong = { toggleSel(si) }) {
                 if (sel.isNotEmpty()) toggleSel(si) else openPdf(si)
             }
+            .sem(mergeDescendants = true) { semSelected = isSel }
             .clip(Ink.shapes.card)
             .background(if (isSel) Ink.colors.primaryContainer else Ink.colors.surface2)
             .padding(14.dp),
@@ -259,16 +285,63 @@ internal fun LibraryActivity.ScanCard(si: ScanItem, name: String, fav: Boolean, 
             }
         }
         if (sel.isEmpty()) {
-            ScRound(size = 46, tone = Ink.colors.bg, description = tr("Print", "Печать"), onClick = { printPdf(si) }) {
-                InkIcon(IconKind.PRINTER, Ink.colors.text, Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(4.dp))
             Box(
                 Modifier
                     .size(40.dp)
                     .scTap { dlg = LibDlg.Actions(si) },
                 contentAlignment = Alignment.Center
             ) { InkIcon(IconKind.MORE, Ink.colors.text, Modifier.size(22.dp)) }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryActivity.GridCard(si: ScanItem, fav: Boolean) {
+    val tb by produceState<Bitmap?>(thumbs.get(si.id), si.id) {
+        value = withContext(Dispatchers.IO) { thumb(si) }
+    }
+    val isSel = sel.contains(si.id)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .scTap(onLong = { toggleSel(si) }) {
+                if (sel.isNotEmpty()) toggleSel(si) else openPdf(si)
+            }
+            .sem(mergeDescendants = true) { semSelected = isSel }
+            .clip(Ink.shapes.card)
+            .background(if (isSel) Ink.colors.primaryContainer else Ink.colors.surface2)
+            .padding(10.dp)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.75f)
+                .clip(Ink.shapes.medium)
+                .background(Ink.colors.bg)
+        ) {
+            val bmp = tb
+            if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (fav) {
+                InkIcon(IconKind.STAR, Ink.colors.primary, Modifier.align(Alignment.TopStart).padding(6.dp).size(20.dp))
+            }
+            if (isSel) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp).clip(CircleShape).background(Ink.colors.primary),
+                    contentAlignment = Alignment.Center
+                ) { Box(Modifier.size(10.dp).clip(CircleShape).background(Ink.colors.onPrimary)) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                InkText(si.name, size = 14, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2)
+                InkText(si.pages.toString() + tr(" pages", " стр."), size = 12, color = Ink.colors.subtle, maxLines = 1)
+            }
+            if (sel.isEmpty()) {
+                Box(Modifier.size(40.dp).scTap { dlg = LibDlg.Actions(si) }, contentAlignment = Alignment.Center) {
+                    InkIcon(IconKind.MORE, Ink.colors.text, Modifier.size(22.dp))
+                }
+            }
         }
     }
 }

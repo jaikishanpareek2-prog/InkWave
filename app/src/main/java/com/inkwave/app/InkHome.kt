@@ -968,15 +968,17 @@ fun InkHome(a: HomeActions, refresh: Int) {
             value = withContext(Dispatchers.IO) { ScanSearch.search(ScanImg.scansDir(ctx), qq) }
         }
     }
+    var recentIds by remember(refresh) { mutableStateOf(RecentTools.load(ctx)) }
+    val openTool: (Int) -> Unit = { id -> RecentTools.record(ctx, id); a.tool(id) }
     val quick = listOf(
-        QuickItem(tr("Photos to PDF", "Фото в PDF"), 4, false) { a.tool(4) },
-        QuickItem(tr("Compress", "Сжать"), 6, false) { a.tool(6) },
-        QuickItem(tr("Protect", "Защитить"), 9, false) { a.tool(9) },
-        QuickItem(tr("Merge", "Объединить"), 0, false) { a.tool(0) },
-        QuickItem(tr("Sign", "Подписать"), 11, false) { a.tool(11) }
+        QuickItem(tr("Photos to PDF", "Фото в PDF"), 4, false) { openTool(4) },
+        QuickItem(tr("Compress", "Сжать"), 6, false) { openTool(6) },
+        QuickItem(tr("Protect", "Защитить"), 9, false) { openTool(9) },
+        QuickItem(tr("Merge", "Объединить"), 0, false) { openTool(0) },
+        QuickItem(tr("Sign", "Подписать"), 11, false) { openTool(11) }
     )
     // Position of the "All tools" title in the list below: 2 fixed rows, the optional reading row, then 12 rows.
-    val toolsIndex = 14 + (if (reading != null) 1 else 0)
+    val toolsIndex = 14 + (if (reading != null) 1 else 0) + (if (recentIds.isNotEmpty()) 1 else 0)
     val searching = query.trim().isNotEmpty()
     val onTools by androidx.compose.runtime.remember {
         androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= toolsIndex - 3 }
@@ -1015,7 +1017,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
                         items(hits.take(20), key = { "hit_" + it.id }) { h -> ScanHitRow(h) { openScanPdf(ctx, h.id) } }
                         item { Spacer(Modifier.height(12.dp)) }
                     }
-                    if (found.isNotEmpty()) toolRows(found) { a.tool(it) }
+                    if (found.isNotEmpty()) toolRows(found) { openTool(it) }
                     if (foundSettings.isNotEmpty()) {
                         item { Spacer(Modifier.height(12.dp)) }
                         item { SectionTitle(tr("Settings", "Настройки")) }
@@ -1038,6 +1040,24 @@ fun InkHome(a: HomeActions, refresh: Int) {
                     }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
+                if (recentIds.isNotEmpty()) {
+                    item {
+                        Column {
+                            SectionTitle(tr("Recently used tools", "Недавние инструменты"))
+                            Spacer(Modifier.height(10.dp))
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(recentIds) { id ->
+                                    val t = TOOLS[id]
+                                    HomeChip(tr(t.en, t.ru), false, { openTool(id) })
+                                }
+                            }
+                            Spacer(Modifier.height(24.dp))
+                        }
+                    }
+                }
                 item {
                     SectionTitle(
                         if (data.total > 0) tr("Recent documents", "Недавние документы") + "  " + data.total
@@ -1074,7 +1094,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
                     if (sec == -1) item {
                         InkText(tr(s.first, s.second), modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 6.dp), size = 18, weight = FontWeight.Bold, color = c.text)
                     } else item { Spacer(Modifier.height(10.dp)) }
-                    toolRows(s.third.map { TOOLS[it] }) { a.tool(it) }
+                    toolRows(s.third.map { TOOLS[it] }) { openTool(it) }
                 }
             }
         }

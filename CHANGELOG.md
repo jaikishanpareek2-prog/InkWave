@@ -4,6 +4,11 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### UI refinement, phase 3
+- My scans can show documents as a list or as a grid with large thumbnails. The choice is remembered.
+- My scans: clearer loading and empty messages, selected cards are announced to screen readers, and Print moved into the document menu so rows are less crowded.
+- Home shows the last tools you used as a quick row.
+
 ### UI refinement, phase 2
 - Home has a bottom bar: Home, Documents, a centre Scan button, Tools and Settings. It hides while the keyboard is open.
 - The header no longer repeats Settings and My scans, and the quick actions no longer repeat Scan and My scans.

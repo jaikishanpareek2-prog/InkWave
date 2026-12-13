@@ -101,6 +101,7 @@ class LibraryActivity : ComponentActivity() {
     internal var curFolder by mutableStateOf<String?>(null)
     internal var curTag by mutableStateOf<String?>(null)
     internal var sortMode by mutableIntStateOf(0)
+    internal var gridMode by mutableStateOf(false)
     internal var dlg by mutableStateOf<LibDlg?>(null)
     internal var busyMsg by mutableStateOf<String?>(null)
     internal val sel = mutableStateListOf<String>()
@@ -113,6 +114,7 @@ class LibraryActivity : ComponentActivity() {
         super.onCreate(b)
         val act = this
         try { sortMode = getSharedPreferences("inkwave_lib", MODE_PRIVATE).getInt("sort", 0) } catch (e: Exception) {}
+        try { gridMode = getSharedPreferences("inkwave_lib", MODE_PRIVATE).getBoolean("grid", false) } catch (e: Exception) {}
         setContent {
             InkWaveTheme(ThemeStore.load(act)) {
                 InkSystemBars()
