@@ -333,7 +333,8 @@ class ScanEditActivity : ComponentActivity() {
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth > maxHeight) {
+            val panelW = minOf(360.dp, this.maxWidth * 0.46f)
+            if (this.maxWidth > this.maxHeight) {
                 // Landscape: the page on the left, all controls in a scrolling panel on the right.
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -342,7 +343,7 @@ class ScanEditActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                     }
                     Column(
-                        Modifier.width(minOf(360.dp, maxWidth * 0.46f)).fillMaxHeight().verticalScroll(rememberScrollState())
+                        Modifier.width(panelW).fillMaxHeight().verticalScroll(rememberScrollState())
                     ) {
                         pager()
                         filters()
