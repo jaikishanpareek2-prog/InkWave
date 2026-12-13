@@ -105,13 +105,7 @@ fun ExToggle(label: String, selected: Boolean, leading: IconKind? = null, onLong
                 InkHaptics.fire(view, m.haptics, Hap.TICK)
                 onClick()
             },
-            modifier = Modifier.heightIn(min = 48.dp),
-            colors = androidx.compose.material3.ToggleButtonDefaults.toggleButtonColors(
-                containerColor = c.surface3,
-                contentColor = c.text,
-                checkedContainerColor = c.primary,
-                checkedContentColor = c.onPrimary
-            )
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             val fg = if (selected) c.onPrimary else c.text
             if (leading != null) {
