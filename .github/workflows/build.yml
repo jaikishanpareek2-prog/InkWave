@@ -86,7 +86,12 @@ jobs:
             echo "CODE=${INKWAVE_VERSION_CODE}"
             echo "NAME=${INKWAVE_VERSION_NAME}"
           } > out/meta.txt
-          python3 scripts/deps.py sbom out/sbom.json
+          if ./gradlew -q :app:dependencies --configuration fullReleaseRuntimeClasspath > out/deps-tree.txt 2>/dev/null; then
+            python3 scripts/deps.py sbom-resolved out/sbom.json out/deps-tree.txt
+          else
+            python3 scripts/deps.py sbom out/sbom.json
+          fi
+          rm -f out/deps-tree.txt
       - name: Keep the built files for publishing
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

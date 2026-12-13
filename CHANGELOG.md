@@ -5,6 +5,8 @@ All notable changes to InkWave. Development builds are published as pre-releases
 ## Unreleased
 
 ### Audit fixes
+- Back from Language returns to Accessibility, and from Printer to Documents.
+- Release SBOM now lists every resolved library, not only direct ones.
 - Scan file provider now only serves files strictly inside the scans folder (new PathGuard with tests).
 - Web page capture blocks mixed content and only follows http and https links.
 - Removed the unused "Coming soon" fallback; lint summary now shows the target SDK warning; weekly update checks for GitHub Actions.

@@ -34,7 +34,7 @@ Test only: junit 4.13.2 (EPL-1.0).
 | File | What | Upstream version | Size | SHA-256 |
 | --- | --- | --- | --- | --- |
 | pdfbox.aar | PdfBox Android port, package `com.tom_roush.pdfbox` | 2.0.27.0 (from the project history, not re-verified against the upstream release) | 3,254,019 bytes | 30277f879cfd571db2a137582c95516a0d4ea6778e945519bc58ca93d57d88c7 |
-| tess.aar | Tesseract4Android, package `cz.adaptech.tesseract4android`, arm64-v8a used | Not verified. Maven Central could not be reached from the build helper, so the exact upstream version is still open. | 12,848,454 bytes | bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a |
+| tess.aar | Tesseract4Android, package `cz.adaptech.tesseract4android`, arm64-v8a used | Tesseract4Android 4.9.0, official JitPack release (see NOTICE.md) | 12,848,454 bytes | bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a |
 
 ## Bundled assets
 | File | SHA-256 |

@@ -374,13 +374,14 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val c = Ink.colors; val ctx = LocalContext.current; var page by rememberSaveable { mutableStateOf(0) }
     val usage by produceState("...") { value = withContext(Dispatchers.IO) { try { val dir = ScanImg.scansDir(ctx); val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }; n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir)) } catch (_: Exception) { "-" } } }
     val version = remember { try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" } }
-    BackHandler(enabled = page != 0) { page = 0 }
+    fun parentOf(p: Int) = when (p) { 5 -> 1; 6 -> 7; else -> 0 }
+    BackHandler(enabled = page != 0) { page = parentOf(page) }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         val hubScroll = rememberScrollState()
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); 6 -> tr("Language", "Язык"); 7 -> tr("Accessibility", "Доступность"); 8 -> tr("Signatures", "Подписи"); else -> tr("Settings", "Настройки") }
-                PageHeader(title) { if (p == 0) onBack() else page = 0 }
+                PageHeader(title) { if (p == 0) onBack() else page = parentOf(p) }
                 Column(Modifier.weight(1f).verticalScroll(if (p == 0) hubScroll else rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
                         1 -> DocumentsPage(usage) { page = it }
