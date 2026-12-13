@@ -555,10 +555,10 @@ private fun HomeHeader(a: HomeActions) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         InkWordmark(34)
-        Spacer(Modifier.weight(1f))
-        Column(Modifier.weight(1.4f, fill = false), horizontalAlignment = Alignment.End) {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             InkText(greeting(), size = 16, weight = FontWeight.Medium, color = c.text, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End)
-            InkText(dateLine(), size = 13, color = c.subtle, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End)
+            InkText(dateLine(), size = 13, color = c.subtle, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.End)
         }
     }
 }

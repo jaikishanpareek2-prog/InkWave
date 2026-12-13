@@ -7,10 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,11 +22,10 @@ enum class HomeTab { HOME, DOCS, TOOLS, SETTINGS }
 
 /**
  * The bottom bar of the home screen, built from the official Material 3 Expressive
- * ShortNavigationBar: Home, Documents, a highlighted Scan button in the middle, Tools and Settings.
+ * NavigationBar: Home, Documents, a highlighted Scan button in the middle, Tools and Settings.
  * Only Home and Tools stay on this screen; Documents and Settings open their own screens,
  * so no destination appears twice and back always returns here.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InkBottomBar(
     selected: HomeTab,
@@ -38,11 +37,10 @@ fun InkBottomBar(
     modifier: Modifier = Modifier
 ) {
     val c = Ink.colors
-    val scanLabel = tr("Scan", "Скан")
-    ShortNavigationBar(modifier = modifier.fillMaxWidth(), containerColor = c.surface2, contentColor = c.text) {
-        NavItem(IconKind.HOME, tr("Home", "Главная"), selected == HomeTab.HOME, onHome)
-        NavItem(IconKind.LIBRARY, tr("Documents", "Документы"), false, onDocs)
-        ShortNavigationBarItem(
+    NavigationBar(modifier = modifier.fillMaxWidth(), containerColor = c.surface2, contentColor = c.text) {
+        BarItem(IconKind.HOME, tr("Home", "Главная"), selected == HomeTab.HOME, onHome)
+        BarItem(IconKind.LIBRARY, tr("Documents", "Документы"), false, onDocs)
+        NavigationBarItem(
             selected = false,
             onClick = onScan,
             icon = {
@@ -51,20 +49,21 @@ fun InkBottomBar(
                     contentAlignment = Alignment.Center
                 ) { InkIcon(IconKind.SCAN, c.onPrimary, Modifier.size(26.dp)) }
             },
-            label = { InkText(scanLabel, size = 12, weight = FontWeight.Bold, color = LocalContentColor.current, maxLines = 1) }
+            label = { InkText(tr("Scan", "Скан"), size = 12, weight = FontWeight.Bold, color = c.text, maxLines = 1) }
         )
-        NavItem(IconKind.SLIDERS, tr("Tools", "Инструменты"), selected == HomeTab.TOOLS, onTools)
-        NavItem(IconKind.GEAR, tr("Settings", "Настройки"), false, onSettings)
+        BarItem(IconKind.SLIDERS, tr("Tools", "Инструменты"), selected == HomeTab.TOOLS, onTools)
+        BarItem(IconKind.GEAR, tr("Settings", "Настройки"), false, onSettings)
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun NavItem(icon: IconKind, label: String, isSelected: Boolean, onClick: () -> Unit) {
-    ShortNavigationBarItem(
+private fun RowScope.BarItem(icon: IconKind, label: String, isSelected: Boolean, onClick: () -> Unit) {
+    val c = Ink.colors
+    NavigationBarItem(
         selected = isSelected,
         onClick = onClick,
-        icon = { InkIcon(icon, LocalContentColor.current, Modifier.size(24.dp)) },
-        label = { InkText(label, size = 12, weight = if (isSelected) FontWeight.Bold else FontWeight.Medium, color = LocalContentColor.current, maxLines = 1) }
+        icon = { InkIcon(icon, if (isSelected) c.onPrimaryContainer else c.subtle, Modifier.size(24.dp)) },
+        label = { InkText(label, size = 12, weight = if (isSelected) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) c.text else c.subtle, maxLines = 1) },
+        colors = NavigationBarItemDefaults.colors(indicatorColor = c.secondaryContainer)
     )
 }
