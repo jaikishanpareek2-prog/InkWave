@@ -1,5 +1,6 @@
 package com.inkwave.app
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -16,6 +17,7 @@ class QrTileService : TileService() {
         t.updateTile()
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val i = Intent(this, QrActivity::class.java)
