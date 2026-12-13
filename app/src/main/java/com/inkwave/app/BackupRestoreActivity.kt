@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +106,7 @@ class BackupRestoreActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             val ctx = LocalContext.current
             InkWaveTheme(ThemeStore.load(ctx)) {
@@ -114,7 +116,7 @@ class BackupRestoreActivity : ComponentActivity() {
                 val folderName = remember(tick) { LocalFolderBackup.folderName(ctx) }
                 var autoOn by remember(tick) { mutableStateOf(LocalFolderBackup.auto(ctx)) }
                 Column(
-                    Modifier.fillMaxSize().background(Ink.colors.bg).verticalScroll(rememberScrollState()).padding(20.dp),
+                    Modifier.fillMaxSize().background(Ink.colors.bg).systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     BkHeader(tr("Backup and Restore", "Резервное копирование")) { if (busy == null) finish() }

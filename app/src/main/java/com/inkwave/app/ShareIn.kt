@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,7 +73,7 @@ class ShareInActivity : ComponentActivity() {
             InkWaveTheme(cfg) {
                 InkSystemBars()
                 Column(
-                    Modifier.fillMaxSize().background(Ink.colors.bg),
+                    Modifier.fillMaxSize().background(Ink.colors.bg).systemBarsPadding(),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {

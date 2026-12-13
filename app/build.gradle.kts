@@ -14,7 +14,7 @@ android {
     defaultConfig {
         applicationId = "com.inkwave.app"
         minSdk = 26
-        targetSdk = 33
+        targetSdk = 36
         // One global version code from scripts/version.sh (see there). CI must provide it: no silent fallback.
         val envCode = System.getenv("INKWAVE_VERSION_CODE")?.toIntOrNull()
         if (envCode == null && System.getenv("GITHUB_ACTIONS") == "true")
