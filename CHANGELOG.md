@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Scan back in the bar
+- Scan is a highlighted button in the middle of the home bar again (Home, Documents, Scan, Tools, Settings).
+
 ### Material 3 Expressive, stage 3
 - Switches use the official Switch, plain sliders use the official Slider (colour sliders keep their gradient track), and screen headers use the official TopAppBar. Dialogs already used the official AlertDialog.
 

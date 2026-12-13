@@ -989,7 +989,7 @@ fun InkHome(a: HomeActions, refresh: Int) {
         LazyColumn(
             Modifier.fillMaxSize().systemBarsPadding(),
             state = listState,
-            contentPadding = PaddingValues(bottom = 160.dp)
+            contentPadding = PaddingValues(bottom = 110.dp)
         ) {
             item { Entrance(0) { HomeHeader(a) } }
             item { Entrance(1) { SearchPill(query) { query = it } } }
