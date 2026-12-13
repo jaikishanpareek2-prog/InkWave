@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### UI refinement, phase 4
+- The page editor has a landscape layout: the page fills the left side and the page switcher, filters, tools and Save sit in a scrolling panel on the right. Portrait is unchanged.
+
 ### UI refinement, phase 3
 - My scans can show documents as a list or as a grid with large thumbnails. The choice is remembered.
 - My scans: clearer loading and empty messages, selected cards are announced to screen readers, and Print moved into the document menu so rows are less crowded.

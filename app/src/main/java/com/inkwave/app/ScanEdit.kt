@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -178,7 +180,7 @@ class ScanEditActivity : ComponentActivity() {
             Triple(tr("Markup", "Пометки"), IconKind.MARKUP) { openMarkup() },
             Triple(tr("Read text", "Читать текст"), IconKind.TEXT) { readText() }
         )
-        Column(Modifier.fillMaxSize()) {
+        val header: @Composable () -> Unit = { 
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -198,9 +200,10 @@ class ScanEditActivity : ComponentActivity() {
                     InkIcon(IconKind.MARKUP, Ink.colors.subtle, Modifier.size(18.dp))
                 }
             }
+        }
+        val preview: @Composable (Modifier) -> Unit = { mod ->
             Box(
-                Modifier
-                    .weight(1f)
+                mod
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
                     .clip(Ink.shapes.hero)
@@ -249,6 +252,8 @@ class ScanEditActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        val pager: @Composable () -> Unit = { 
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -289,6 +294,8 @@ class ScanEditActivity : ComponentActivity() {
                     height = 48
                 )
             }
+        }
+        val filters: @Composable () -> Unit = { 
             LazyRow(
                 Modifier
                     .fillMaxWidth()
@@ -301,6 +308,8 @@ class ScanEditActivity : ComponentActivity() {
                     ScChoice(fn[i], on) { pickFilter(i) }
                 }
             }
+        }
+        val toolRow: @Composable () -> Unit = { 
             LazyRow(
                 Modifier
                     .fillMaxWidth()
@@ -317,8 +326,39 @@ class ScanEditActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        val saveBtn: @Composable () -> Unit = { 
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
                 InkButton(tr("Save scan", "Сохранить скан"), { save() }, Modifier.fillMaxWidth().height(64.dp))
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth > maxHeight) {
+                // Landscape: the page on the left, all controls in a scrolling panel on the right.
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        header()
+                        preview(Modifier.weight(1f))
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Column(
+                        Modifier.width(minOf(360.dp, maxWidth * 0.46f)).fillMaxHeight().verticalScroll(rememberScrollState())
+                    ) {
+                        pager()
+                        filters()
+                        toolRow()
+                        saveBtn()
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    header()
+                    preview(Modifier.weight(1f))
+                    pager()
+                    filters()
+                    toolRow()
+                    saveBtn()
+                }
             }
         }
     }
