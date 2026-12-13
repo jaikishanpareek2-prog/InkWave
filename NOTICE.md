@@ -19,11 +19,11 @@ The copyright holder of InkWave's own code gives you additional permission to co
 ## Bundled binaries (`app/libs`, `app/src/main/assets`)
 | File | What it is | License |
 | --- | --- | --- |
-| `app/libs/tess.aar` | Tesseract4Android (package `cz.adaptech.tesseract4android`) with native Tesseract, Leptonica, libjpeg and libpng for arm64-v8a (the only ABI InkWave ships) | Apache License 2.0 for Tesseract4Android and Tesseract; Leptonica, libjpeg and libpng keep their own permissive licenses (not yet reproduced here, see TODO below) |
+| `app/libs/tess.aar` | Tesseract4Android 4.9.0 (package `cz.adaptech.tesseract4android`), the official release from JitPack, with native Tesseract, Leptonica, libjpeg and libpng 1.6.48 for arm64-v8a (the only ABI InkWave ships) | Apache License 2.0 for Tesseract4Android and Tesseract. Leptonica, libjpeg and libpng keep their own permissive licenses, reproduced in the `licenses` folder |
 | `app/libs/pdfbox.aar` | PdfBox Android port (package `com.tom_roush.pdfbox`) | Apache License 2.0 |
-| `app/src/main/assets/tessdata/eng.traineddata`, `rus.traineddata` | Tesseract trained language data for English and Russian | Apache License 2.0 (Tesseract project). The exact variant (fast, best or standard) is not recorded in the repository. |
+| `app/src/main/assets/tessdata/eng.traineddata`, `rus.traineddata` | Tesseract trained language data for English and Russian | Apache License 2.0 (Tesseract project). Both files are the `tessdata_fast` variant. |
 
-Versions, sources and checksums of every library and bundled file are in `docs/DEPENDENCIES.md` (checked on every build). The upstream version of `tess.aar` is still unverified. TODO: add the Leptonica, libjpeg, libpng and Bouncy Castle license texts to `licenses/`.
+Versions, sources and checksums of every library and bundled file are in `docs/DEPENDENCIES.md` (checked on every build). `tess.aar` is byte for byte the official Tesseract4Android 4.9.0 release from JitPack (SHA-256 `bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a`).
 
 ## Fonts
 Comfortaa, Manrope and Nunito are licensed under the SIL Open Font License 1.1. The copyright lines below are read from the fonts' own metadata.
@@ -31,7 +31,7 @@ Comfortaa, Manrope and Nunito are licensed under the SIL Open Font License 1.1. 
 - Manrope, Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
 - Nunito, Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 
-License texts are in the `licenses` folder: `Apache-2.0.txt` and `OFL-1.1.txt`.
+License texts are in the `licenses` folder: `Apache-2.0.txt`, `OFL-1.1.txt`, `Leptonica.txt`, `libjpeg-IJG.txt`, `libpng.txt` and `BouncyCastle.txt`.
 
 ## Ideas
 The animated expressive shapes were inspired by the look of Orion Store. No code from it was copied.
