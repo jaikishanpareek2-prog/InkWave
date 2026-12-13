@@ -4,6 +4,10 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### New scan filters
+- The 7 old filters are replaced by 14 made with OpenCV: Original, Auto, Document, Black and white, Strong B&W, Receipt, Whiteboard, Book, Vivid, Soft, Warm, Cool, Grey, Sepia. Shadows and uneven light are removed on the paper filters. No new library: OpenCV was already used for page edges.
+- Smart scan now picks Document for normal pages. Old drafts with an unknown filter number open as Original.
+
 ### UI refinement, phase 4
 - The page editor has a landscape layout: the page fills the left side and the page switcher, filters, tools and Save sit in a scrolling panel on the right. Portrait is unchanged.
 

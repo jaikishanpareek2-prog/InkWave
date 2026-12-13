@@ -76,16 +76,16 @@ object SmartScan {
     }
 
     // Looks at a small copy of the page and chooses a filter:
-    // 0 Original (colorful photo), 3 Text boost (every normal document).
+    // 0 Original (colorful photo), 2 Document (every normal document).
     fun pickFilter(bmp: android.graphics.Bitmap, margin: Float): Int {
         val w0 = bmp.width
         val h0 = bmp.height
-        if (w0 < 16 || h0 < 16) return 3
+        if (w0 < 16 || h0 < 16) return 2
         val x0 = (w0 * margin).toInt()
         val y0 = (h0 * margin).toInt()
         val w = w0 - 2 * x0
         val h = h0 - 2 * y0
-        if (w < 8 || h < 8) return 3
+        if (w < 8 || h < 8) return 2
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, x0, y0, w, h)
         val gx = 6
@@ -122,6 +122,6 @@ object SmartScan {
                 if (m > hi) hi = m
             }
         }
-        return 3
+        return 2
     }
 }

@@ -62,8 +62,8 @@ object ScanSession {
     }
 }
 
-val FILTERS_EN = arrayOf("Original", "Whiteboard", "Receipt", "Text boost", "Photo", "Warm", "Cool")
-val FILTERS_RU = arrayOf("Оригинал", "Доска", "Чек", "Текст+", "Фото", "Тёплый", "Холодный")
+val FILTERS_EN = arrayOf("Original", "Auto", "Document", "Black and white", "Strong B&W", "Receipt", "Whiteboard", "Book", "Vivid", "Soft", "Warm", "Cool", "Grey", "Sepia")
+val FILTERS_RU = arrayOf("Оригинал", "Авто", "Документ", "Чёрно-белый", "Ч/б усиленный", "Чек", "Доска", "Книга", "Яркий", "Мягкий", "Тёплый", "Холодный", "Серый", "Сепия")
 
 object ScanImg {
     fun rawDir(c: Context): File {
@@ -184,7 +184,7 @@ object ScanImg {
     fun applyFilter(src: Bitmap, f: Int): Bitmap {
         if (f <= 0) return src
         try {
-            return ScanFilters.apply(src, f)
+            return CvFilters.apply(src, f)
         } catch (e: Throwable) { Diag.handle(e);
             return src
         }

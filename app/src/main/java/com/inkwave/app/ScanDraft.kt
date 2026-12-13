@@ -83,7 +83,7 @@ object ScanDraft {
                     "P" -> {
                         val raw = File(rawDir, unesc(f[1]))
                         val corners = parseFloats(f[2])
-                        val filter = f[3].toInt()
+                        val filter = f[3].toInt().let { if (it in 0 until CvFilters.COUNT) it else 0 }
                         val rot = f[4].toInt()
                         val blur = f[7].toInt()
                         if (unesc(f[1]).contains("/") || !raw.isFile) {
