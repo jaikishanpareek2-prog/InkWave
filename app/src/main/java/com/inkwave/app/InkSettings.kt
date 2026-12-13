@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -217,7 +218,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     }
     InkText(tr("Scanned text for search is read in the chosen language.", "Текст сканов для поиска читается на выбранном языке."), size = 13, color = Ink.colors.subtle)
 }
-@Composable private fun AccessibilityPage(cfg: ThemeConfig, onCfg: (ThemeConfig) -> Unit) {
+@Composable private fun AccessibilityPage(cfg: ThemeConfig, onCfg: (ThemeConfig) -> Unit, go: (Int) -> Unit) {
     val c = Ink.colors
     val actx = LocalContext.current
     A11y.load(actx)
@@ -231,6 +232,10 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
         InkRow(RowPos.ONLY, tr("Motion and feel", "Анимации и отклик"), tr("Animations, vibration and compact rows", "Анимации, вибро отклик и компактные списки"), Modifier.inkClick {
             actx.startActivity(Intent(actx, ThemeStudioActivity::class.java).putExtra("tab", "MOTION"))
         }, icon = { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
+    }
+    Spacer(Modifier.height(8.dp))
+    InkGroup {
+        InkRow(RowPos.ONLY, tr("Language", "Язык"), tr("English, Russian or follow the phone", "English, русский или как в телефоне"), Modifier.inkClick { go(6) }, icon = { InkIcon(IconKind.SPARK, c.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
     }
     Spacer(Modifier.height(12.dp))
     InkGroup {
@@ -277,7 +282,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     }
     InkText(tr("The change applies the next time you press Scan.", "Изменение применится при следующем нажатии на «Сканировать»."), size = 13, color = c.subtle)
 }
-@Composable private fun DocumentsPage(usage: String) {
+@Composable private fun DocumentsPage(usage: String, go: (Int) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var idx by remember { mutableStateOf(IndexPrefs.enabled(ctx)) }
     ScannerPage()
@@ -298,6 +303,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     InkGroup {
         InfoRow(RowPos.FIRST, IconKind.FOLDER, tr("Saved scans", "Сохранённые сканы"), usage)
         InfoRow(RowPos.MIDDLE, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave."))
+        InkRow(RowPos.MIDDLE, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), Modifier.inkClick { go(5) }, icon = { InkIcon(IconKind.PRINTER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
         InkRow(RowPos.LAST, tr("Clear temporary files", "Очистить временные файлы"), tr("Frees $cacheText of working copies. Your scans and PDFs are not touched.", "Освободит $cacheText рабочих копий. Ваши сканы и PDF не затрагиваются."), modifier = Modifier.inkClick {
             try { for (k in ctx.cacheDir.listFiles() ?: emptyArray()) k.deleteRecursively() } catch (e: Exception) { Diag.handle(e) }
             cacheText = sizeText(dirSize(ctx.cacheDir))
@@ -356,6 +362,14 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     }
 }
 
+@Composable private fun HubGroupTitle(text: String) {
+    InkText(text, Modifier.padding(start = 6.dp, top = 10.dp).semantics { heading() }, size = 14, weight = FontWeight.Bold, color = Ink.colors.primary)
+}
+
+@Composable private fun HubItem(pos: RowPos, icon: IconKind, title: String, sub: String, onClick: () -> Unit) {
+    InkRow(pos, title, sub, Modifier.inkClick(onClick = onClick), icon = { InkIcon(icon, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
+}
+
 @Composable fun SettingsScreen(onBack: () -> Unit, cfg: ThemeConfig, onCfg: (ThemeConfig) -> Unit) {
     val c = Ink.colors; val ctx = LocalContext.current; var page by rememberSaveable { mutableStateOf(0) }
     val usage by produceState("...") { value = withContext(Dispatchers.IO) { try { val dir = ScanImg.scansDir(ctx); val n = (dir.listFiles() ?: emptyArray()).count { it.isDirectory }; n.toString() + (if (n == 1) tr(" document  ·  ", " документ  ·  ") else tr(" documents  ·  ", " документов  ·  ")) + sizeText(dirSize(dir)) } catch (_: Exception) { "-" } } }
@@ -369,41 +383,40 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
                 PageHeader(title) { if (p == 0) onBack() else page = 0 }
                 Column(Modifier.weight(1f).verticalScroll(if (p == 0) hubScroll else rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
-                        1 -> DocumentsPage(usage)
+                        1 -> DocumentsPage(usage) { page = it }
                         2 -> PrivacyPage()
                         3 -> AboutPage(version)
                         4 -> ScannerPage()
                         5 -> PrinterPage()
                         6 -> LanguagePage()
-                        7 -> AccessibilityPage(cfg, onCfg)
+                        7 -> AccessibilityPage(cfg, onCfg) { page = it }
                         8 -> SignaturesPage()
-                        else -> ShapeClockHost {
-                            Entrance(0) { HubTile(IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), tr("Mode, colours and font", "Режим, цвета и шрифт"), 270f, 0, Modifier.fillMaxWidth()) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) } }
-                            Entrance(1) {
-                                HubRow {
-                                    HubTile(IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  "), 40f, 1, Modifier.weight(1f).fillMaxHeight()) { page = 1 }
-                                    HubTile(IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком"), 125f, 2, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
-                                }
+                        else -> {
+                            val modeName = when (cfg.mode) { ThemeMode.LIGHT -> tr("Light", "Светлая"); ThemeMode.DARK -> tr("Dark", "Тёмная"); ThemeMode.DUSK -> tr("Dusk", "Сумерки"); ThemeMode.OLED -> "OLED"; ThemeMode.SYSTEM -> tr("Auto", "Авто") }
+                            val accName = InkAccents.find(cfg.accent)?.label ?: tr("My color", "Мой цвет")
+                            HubGroupTitle(tr("Appearance", "Оформление"))
+                            InkGroup {
+                                HubItem(RowPos.ONLY, IconKind.PALETTE, tr("Make it yours", "Сделайте своим"), modeName + ", " + accName) { ctx.startActivity(Intent(ctx, ThemeStudioActivity::class.java)) }
                             }
-                            Entrance(2) { HubTile(IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы"), 335f, 3, Modifier.fillMaxWidth(), 104.dp) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) } }
-                            Entrance(3) {
-                                HubRow {
-                                    HubTile(IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках"), 220f, 4, Modifier.weight(1f).fillMaxHeight()) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
-                                    HubTile(IconKind.PRINTER, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), 15f, 5, Modifier.weight(1f).fillMaxHeight()) { page = 5 }
-                                }
+                            HubGroupTitle(tr("Documents", "Документы"))
+                            InkGroup {
+                                HubItem(RowPos.FIRST, IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  ") + ", " + tr("scanner, storage, printing", "сканер, память, печать")) { page = 1 }
+                                HubItem(RowPos.LAST, IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей")) { page = 8 }
                             }
-                            Entrance(4) {
-                                HubRow {
-                                    HubTile(IconKind.SPARK, tr("Language", "Язык"), tr("English, Russian or follow the phone", "English, русский или как в телефоне"), 300f, 6, Modifier.weight(1f).fillMaxHeight()) { page = 6 }
-                                    HubTile(IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Screen reader, text size, contrast, motion", "Экранный диктор, размер текста, контраст, анимации"), 100f, 7, Modifier.weight(1f).fillMaxHeight()) { page = 7 }
-                                }
+                            HubGroupTitle(tr("Protection", "Защита"))
+                            InkGroup {
+                                HubItem(RowPos.FIRST, IconKind.LOCK, tr("App Lock", "Блокировка приложения"), tr("PIN and fingerprint security", "Защита PIN-кодом и отпечатком")) { ctx.startActivity(Intent(ctx, AppLockSettingsActivity::class.java)) }
+                                HubItem(RowPos.MIDDLE, IconKind.CLOUD, tr("Backup and Restore", "Резервное копирование"), tr("Save or recover scans", "Сохранить или восстановить сканы")) { ctx.startActivity(Intent(ctx, BackupRestoreActivity::class.java)) }
+                                HubItem(RowPos.LAST, IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими")) { page = 2 }
                             }
-                            Entrance(5) { HubTile(IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей"), 40f, 8, Modifier.fillMaxWidth(), 96.dp) { page = 8 } }
-                            Entrance(5) {
-                                HubRow {
-                                    HubTile(IconKind.SHIELD, tr("Privacy", "Конфиденциальность"), tr("Your data stays yours", "Ваши данные остаются вашими"), 165f, 9, Modifier.weight(1f).fillMaxHeight()) { page = 2 }
-                                    HubTile(IconKind.INFO, tr("About", "О приложении"), "InkWave" + if (version.isNotEmpty()) "  $version" else "", 75f, 10, Modifier.weight(1f).fillMaxHeight()) { page = 3 }
-                                }
+                            HubGroupTitle(tr("Phone and access", "Телефон и доступ"))
+                            InkGroup {
+                                HubItem(RowPos.FIRST, IconKind.CONTRAST, tr("Accessibility", "Доступность"), tr("Screen reader, language, text size, contrast, motion", "Экранный диктор, язык, размер текста, контраст, анимации")) { page = 7 }
+                                HubItem(RowPos.LAST, IconKind.BELL, tr("Notifications", "Уведомления"), tr("Scan, PDF, OCR and error alerts", "Уведомления о сканировании, PDF, OCR и ошибках")) { ctx.startActivity(Intent(ctx, NotificationSettingsActivity::class.java)) }
+                            }
+                            HubGroupTitle(tr("About", "О приложении"))
+                            InkGroup {
+                                HubItem(RowPos.ONLY, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Licence, source code and open source parts", "Лицензия, исходный код и открытые компоненты")) { page = 3 }
                             }
                         }
                     }

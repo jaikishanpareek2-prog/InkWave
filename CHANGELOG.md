@@ -4,6 +4,10 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Settings list
+- Settings is a grouped list (Appearance, Documents, Protection, Phone and access, About) instead of coloured tiles. Make it yours shows the current mode and colour.
+- Language is under Accessibility, together with Motion and feel. Printer is under Documents.
+
 ### Scan back in the bar
 - Scan is a highlighted button in the middle of the home bar again (Home, Documents, Scan, Tools, Settings).
 
