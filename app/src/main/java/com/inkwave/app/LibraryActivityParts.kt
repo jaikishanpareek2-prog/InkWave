@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.ui.semantics.semantics as sem
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected as semSelected
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -287,8 +288,9 @@ internal fun LibraryActivity.ScanCard(si: ScanItem, name: String, fav: Boolean, 
         if (sel.isEmpty()) {
             Box(
                 Modifier
-                    .size(40.dp)
-                    .scTap { dlg = LibDlg.Actions(si) },
+                    .size(48.dp)
+                    .scTap { dlg = LibDlg.Actions(si) }
+                    .sem { contentDescription = tr("More actions", "Ещё действия") },
                 contentAlignment = Alignment.Center
             ) { InkIcon(IconKind.MORE, Ink.colors.text, Modifier.size(22.dp)) }
         }
@@ -338,7 +340,7 @@ internal fun LibraryActivity.GridCard(si: ScanItem, fav: Boolean) {
                 InkText(si.pages.toString() + tr(" pages", " стр."), size = 12, color = Ink.colors.subtle, maxLines = 1)
             }
             if (sel.isEmpty()) {
-                Box(Modifier.size(40.dp).scTap { dlg = LibDlg.Actions(si) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp).scTap { dlg = LibDlg.Actions(si) }.sem { contentDescription = tr("More actions", "Ещё действия") }, contentAlignment = Alignment.Center) {
                     InkIcon(IconKind.MORE, Ink.colors.text, Modifier.size(22.dp))
                 }
             }

@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### UI refinement, phase 7
+- My scans: the document menu button is 48 dp and has a spoken label.
+
 ### UI refinement, phase 6
 - Settings: the Privacy page now tells the truth about internet use (and says the free version has none), About shows the licence, a source code link and the full list of open source parts, and Documents has a Clear temporary files row. The Accessibility tile mentions the screen reader.
 
