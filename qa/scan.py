@@ -39,7 +39,7 @@ for p in MAIN:
             en, ru = m.group(1), m.group(2)
             if not ru.strip():
                 add("English or Russian text is empty", p, i, l)
-            elif en == ru and LAT.search(BRAND.sub("", en)):
+            elif en == ru and LAT.search(re.sub(r"\bdpi\b|\bPDF\b", "", BRAND.sub("", en))):
                 add("Russian text is the same as English", p, i, en)
             elif CYR.search(en):
                 add("English text contains Russian letters", p, i, en)
@@ -103,7 +103,8 @@ for p in MAIN:
 # 7. unused resource strings
 for sx in (ROOT / "app/src").rglob("values*/strings.xml"):
     for name in re.findall(r'<string name="([^"]+)"', sx.read_text(encoding="utf-8")):
-        if len(re.findall(r"\b" + re.escape(name) + r"\b", everything)) == 0:
+        xml_use = "".join(x.read_text(encoding="utf-8", errors="ignore") for x in (ROOT / "app/src").rglob("*.xml") if "values" not in str(x))
+        if len(re.findall(r"\b" + re.escape(name) + r"\b", everything + xml_use)) == 0:
             add("Strings in strings.xml that nothing uses", sx, 1, name)
 
 order = ["Screens missing from the manifest (would crash when opened)", "Manifest lists a screen that has no class",

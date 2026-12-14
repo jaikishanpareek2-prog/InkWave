@@ -27,7 +27,7 @@ import kotlin.math.sin
 // Material 3 Expressive shapes for the Settings tiles.
 // Real rounded polygons and morphs (Google graphics-shapes, Apache 2.0). The shapes turn and change form slowly.
 // One shared clock drives every tile and is only read while drawing, so the screen is not rebuilt each frame.
-// The "Moving shapes" switch in Make it yours turns the movement off; the shapes then stay still.
+// Motion and feel can turn the movement off; the shapes then stay still.
 
 private object ExShapes {
     val cookie9 = RoundedPolygon.star(9, innerRadius = 0.8f, rounding = CornerRounding(0.5f))
@@ -91,11 +91,6 @@ fun rememberShapeClock(): State<Float> {
     )
 }
 
-@Composable
-fun ShapeClockHost(content: @Composable () -> Unit) {
-    val clock = rememberShapeClock()
-    CompositionLocalProvider(LocalShapeClock provides clock) { content() }
-}
 
 private fun pingPong(phase: Float, cycles: Int, offset: Float): Float =
     0.5f - 0.5f * cos(2f * PI.toFloat() * (phase * cycles + offset))
@@ -111,26 +106,7 @@ private fun DrawScope.drawMorph(m: Morph, progress: Float, cx: Float, cy: Float,
     }
 }
 
-// Large soft shape in the lower right corner of a tile. k is the entrance scale (0.55 to 1).
-internal fun DrawScope.drawExpressiveTile(variant: Int, color: Color, k: Float, phase: Float) {
-    val m = ExShapes.tile[variant % ExShapes.tile.size]
-    val dir = if (variant % 2 == 0) 1f else -1f
-    drawMorph(
-        m, pingPong(phase, 5, variant * 0.23f),
-        size.width * 0.86f, size.height * 0.84f, size.height * 0.56f * k,
-        360f * phase * dir, color
-    )
-}
 
-// Shape behind the icon. The icon itself stays upright.
-internal fun DrawScope.drawExpressiveBadge(variant: Int, color: Color, phase: Float) {
-    val m = ExShapes.badge[variant % ExShapes.badge.size]
-    drawMorph(
-        m, pingPong(phase, 3, variant * 0.31f),
-        size.width / 2f, size.height / 2f, size.minDimension / 2f * 0.98f,
-        -360f * phase, color
-    )
-}
 
 // ---------- Crisp tile shapes: one clean Material shape per tile, cached once, no slime ----------
 

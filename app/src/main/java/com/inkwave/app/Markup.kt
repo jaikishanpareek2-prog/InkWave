@@ -602,22 +602,3 @@ class MarkupActivity : ComponentActivity() {
     }
 }
 
-class SwatchView(context: Context) : View(context) {
-    var fill = Color.BLACK
-    var on = false
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val dp = resources.displayMetrics.density
-
-    override fun onDraw(c: Canvas) {
-        val cx = width / 2f
-        val cy = height / 2f
-        val r = min(width, height) / 2f - 4f * dp
-        p.style = Paint.Style.FILL
-        p.color = fill
-        c.drawCircle(cx, cy, r, p)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = (if (on) 3f else 1f) * dp
-        p.color = if (on) Color.WHITE else Color.argb(90, 255, 255, 255)
-        c.drawCircle(cx, cy, r + (if (on) 1.5f else 0.5f) * dp, p)
-    }
-}

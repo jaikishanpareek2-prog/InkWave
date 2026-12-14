@@ -117,25 +117,6 @@ object InkHaptics {
     }
 }
 
-// A soft rounded cookie, the InkWave signature shape.
-class CookieShape(private val lobes: Int = 9, private val amp: Float = 0.06f) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val p = Path()
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val r = min(size.width, size.height) / 2f / (1f + amp)
-        val n = 96
-        for (i in 0..n) {
-            val a = (i.toFloat() / n) * 2f * PI.toFloat()
-            val rad = r * (1f + amp * cos(lobes * a))
-            val x = cx + rad * cos(a)
-            val y = cy + rad * sin(a)
-            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-        }
-        p.close()
-        return Outline.Generic(p)
-    }
-}
 
 @Composable
 fun InkText(
@@ -232,17 +213,6 @@ fun Modifier.inkClick(
         }
 }
 
-// Expressive shape morph: a pill relaxes into a softer rounded rectangle while pressed, then springs back.
-// Only the Expressive and Pill shape styles morph; the other styles keep their own shape.
-@Composable
-fun inkPressShape(pressed: Boolean, rest: Shape): Shape {
-    val s = Ink.cfg.shape
-    val m = Ink.motion
-    val morph = s == ShapeStyle.EXPRESSIVE || s == ShapeStyle.PILL
-    val t by animateFloatAsState(if (pressed && m.animated && morph) 1f else 0f, m.fastSpatial<Float>(), label = "morph")
-    if (!morph) return rest
-    return RoundedCornerShape(percent = (50f - 22f * t).roundToInt().coerceIn(0, 50))
-}
 
 @Composable
 fun InkCard(
@@ -288,122 +258,9 @@ fun InkButton(
     }
 }
 
-@Composable
-fun InkChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Ink.colors
-    val m = Ink.motion
-    val bg by animateColorAsState(if (selected) c.secondaryContainer else c.surface3, m.effects<Color>(), label = "chip")
-    val fg = c.text
-    // Expressive: the chip morphs from a soft rounded rectangle to a full pill when it is selected.
-    val style = Ink.cfg.shape
-    val morph = style == ShapeStyle.EXPRESSIVE || style == ShapeStyle.PILL
-    val pct by animateFloatAsState(if (selected) 50f else 30f, m.fastSpatial<Float>(), label = "chipShape")
-    val shape: Shape = if (morph) RoundedCornerShape(percent = pct.roundToInt().coerceIn(0, 50)) else Ink.shapes.chip
-    Row(
-        modifier = modifier
-            .inkClick(onClick = onClick)
-            .semantics(mergeDescendants = true) { this.selected = selected }
-            .heightIn(min = 48.dp)
-            .clip(shape)
-            .background(bg)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        if (selected) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(fg))
-            Spacer(Modifier.width(6.dp))
-        }
-        InkText(label, size = 14, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = fg, maxLines = 1)
-    }
-}
 
-@Composable
-fun InkSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    // Material 3 Expressive connected button group: the chosen button is a full pill, the others are soft rectangles
-    val c = Ink.colors
-    val m = Ink.motion
-    val n = options.size
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        options.forEachIndexed { i, label ->
-            val sel = i == selected
-            val bg by animateColorAsState(if (sel) c.primary else c.surface3, m.effects<Color>(), label = "seg")
-            val outer = 50f
-            val inner = 16f
-            val ts by animateFloatAsState(if (sel || i == 0) outer else inner, m.fastSpatial<Float>(), label = "segTs")
-            val te by animateFloatAsState(if (sel || i == n - 1) outer else inner, m.fastSpatial<Float>(), label = "segTe")
-            val shape = RoundedCornerShape(
-                topStartPercent = ts.roundToInt().coerceIn(0, 50),
-                topEndPercent = te.roundToInt().coerceIn(0, 50),
-                bottomEndPercent = te.roundToInt().coerceIn(0, 50),
-                bottomStartPercent = ts.roundToInt().coerceIn(0, 50)
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .inkClick(onClick = { onSelect(i) })
-                    .semantics(mergeDescendants = true) { this.selected = sel }
-                    .heightIn(min = 48.dp)
-                    .clip(shape)
-                    .background(bg),
-                contentAlignment = Alignment.Center
-            ) {
-                InkText(
-                    label, size = 14,
-                    weight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (sel) c.onPrimary else c.text,
-                    align = TextAlign.Center, maxLines = 1
-                )
-            }
-        }
-    }
-}
 
-@Composable
-fun InkSwitchRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val c = Ink.colors
-    val m = Ink.motion
-    val view = LocalView.current
-    val track by animateColorAsState(if (checked) c.primary else c.surface3, m.soft<Color>(220), label = "trk")
-    val thumbX by animateDpAsState(if (checked) 22.dp else 0.dp, m.bouncy(), label = "thx")
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(Ink.shapes.medium)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = {
-                InkHaptics.fire(view, m.haptics, Hap.TICK)
-                onChange(it)
-            })
-            .heightIn(min = 52.dp)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            InkText(title, size = 16, weight = FontWeight.Medium)
-            if (sub.isNotEmpty()) InkText(sub, size = 13, color = c.subtle)
-        }
-        Spacer(Modifier.width(12.dp))
-        InkSwitch(checked)
-    }
-}
 
-@Composable
-fun InkSection(title: String, icon: IconKind? = null, content: @Composable ColumnScope.() -> Unit) {
-    val c = Ink.colors
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                InkIcon(icon, c.primary, Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-            }
-            InkText(title, size = 22, weight = FontWeight.Bold)
-        }
-        content()
-    }
-}
 
 // A slider with a colored track (used for hue, saturation, tint). Works with touch and screen readers.
 @Composable
@@ -490,14 +347,6 @@ fun InkSlider(
     }
 }
 
-@Composable
-private fun WavesCanvas(modifier: Modifier, a: Color, b: Color, single: Boolean, phase: () -> Float) {
-    Canvas(modifier) {
-        val p = phase()
-        drawWave(0.55f, 0.07f, 1.0f, p, a.copy(alpha = 0.16f))
-        if (!single) drawWave(0.70f, 0.06f, 1.6f, 1f - p * 1.3f, b.copy(alpha = 0.12f))
-    }
-}
 
 private fun DrawScope.drawWave(baseFrac: Float, ampFrac: Float, freq: Float, phase: Float, color: Color) {
     val w = size.width
@@ -595,12 +444,6 @@ fun rowShape(pos: RowPos): Shape = when (pos) {
     RowPos.LAST -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
 }
 
-fun posOf(i: Int, n: Int): RowPos = when {
-    n <= 1 -> RowPos.ONLY
-    i == 0 -> RowPos.FIRST
-    i == n - 1 -> RowPos.LAST
-    else -> RowPos.MIDDLE
-}
 
 @Composable
 fun InkGroup(content: @Composable ColumnScope.() -> Unit) {
@@ -715,72 +558,3 @@ private fun MiniTile(label: String, glyph: Int, scan: Boolean, index: Int, modif
     }
 }
 
-@Composable
-fun MiniHome(modifier: Modifier = Modifier) {
-    val c = Ink.colors
-    val sh = Ink.shapes
-    val frame = RoundedCornerShape(28.dp)
-    Column(modifier.fillMaxWidth()) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(frame)
-                .background(c.bg)
-                .border(1.dp, c.outline, frame)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    InkWordmark(22)
-                    InkText(tr("Good morning", "Доброе утро"), size = 12, color = c.subtle)
-                }
-                Box(Modifier.size(34.dp).background(c.surface3, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
-                    InkIcon(IconKind.SLIDERS, c.text, Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(34.dp).background(c.primaryContainer, PolarShape(Ink.cfg.iconShape)), contentAlignment = Alignment.Center) {
-                    ToolGlyph(1, c.onPrimaryContainer, 20.dp)
-                }
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp)
-                    .clip(sh.hero)
-                    .background(c.primaryContainer)
-            ) {
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 12.dp)
-                        .background(c.primary.copy(alpha = 0.22f), PolarShape(Ink.cfg.iconShape)),
-                    contentAlignment = Alignment.Center
-                ) { InkIcon(IconKind.SCAN, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                Column(Modifier.padding(16.dp)) {
-                    InkText(tr("Ready to scan?", "Готовы сканировать?"), size = 18, weight = FontWeight.Medium, color = c.onPrimaryContainer)
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        Modifier.clip(sh.button).background(c.primary).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        InkIcon(IconKind.SCAN, c.onPrimary, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        InkText(tr("Scan document", "Сканировать"), size = 13, weight = FontWeight.Medium, color = c.onPrimary)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniTile(tr("Scan", "Скан"), 0, true, 0, Modifier.weight(1f))
-                MiniTile(tr("Photos to PDF", "Фото в PDF"), 4, false, 1, Modifier.weight(1f))
-                MiniTile(tr("My scans", "Мои сканы"), 1, false, 2, Modifier.weight(1f))
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        InkText(
-            tr("Preview only. Your Home looks like this.", "Только просмотр. Так будет выглядеть главный экран."),
-            size = 12, color = c.subtle, modifier = Modifier.padding(horizontal = 6.dp)
-        )
-    }
-}
