@@ -151,8 +151,8 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
 @Composable private fun PageHeader(title: String, onBack: () -> Unit) {
     val c = Ink.colors
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") }, contentAlignment = Alignment.Center) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
-        Spacer(Modifier.width(6.dp)); InkText(title, size = 32, weight = FontWeight.Bold)
+        Box(Modifier.size(48.dp).clip(CircleShape).background(c.surface2).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") }, contentAlignment = Alignment.Center) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+        Spacer(Modifier.width(12.dp)); InkText(title, Modifier.semantics { heading() }, size = 30, weight = FontWeight.Bold)
     }
 }
 @Composable private fun InfoRow(pos: RowPos, icon: IconKind, title: String, sub: String) { val c = Ink.colors; InkRow(pos, title, sub, icon = { InkIcon(icon, c.onPrimaryContainer, Modifier.size(24.dp)) }) }
@@ -169,7 +169,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     val files = remember(rev) { SigKit.list(ctx) }
     InkButton(tr("New signature", "Новая подпись"), { (ctx as? android.app.Activity)?.let { a -> SigKit.newDialog(a) { rev++ } } })
     Spacer(Modifier.height(8.dp))
-    if (files.isEmpty()) InkText(tr("No saved signatures yet. Sign with your finger and it is kept here for your documents.", "Сохранённых подписей пока нет. Распишитесь пальцем, и подпись сохранится здесь для ваших документов."), size = 14, color = c.subtle)
+    if (files.isEmpty()) InkStatePanel(StateKind.EMPTY, tr("No saved signatures yet", "Сохранённых подписей пока нет"), tr("Sign with your finger and it is kept here for your documents.", "Распишитесь пальцем, и подпись сохранится здесь для ваших документов."), IconKind.PEN)
     for ((i, f) in files.withIndex()) {
         val bmp = remember(f.path, f.lastModified()) { SigKit.bitmap(f) }
         InkCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
@@ -256,7 +256,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     InkGroup {
         InkToggleRow(RowPos.ONLY, tr("High contrast", "Высокая контрастность"), tr("Clearer text and borders", "Более чёткий текст и границы"), cfg.highContrast, { onCfg(cfg.copy(highContrast = it)) }) { InkIcon(IconKind.CONTRAST, c.onPrimaryContainer, Modifier.size(24.dp)) }
     }
-    InkText(tr("Animations, haptics and compact rows are in Make it yours, under Motion and feel.", "Анимации, вибро отклик и компактные списки: «Сделайте своим», вкладка «Анимации и отклик»."), size = 13, color = c.subtle)
+    InkText(tr("Animations, haptics and compact rows are under Motion and feel, above.", "Анимации, вибро отклик и компактные списки: пункт «Анимации и отклик» выше."), size = 13, color = c.subtle)
 }
 @Composable private fun ScannerPage() {
     val ctx = LocalContext.current; val c = Ink.colors
@@ -329,7 +329,7 @@ private fun DrawScope.drawBlob(v: Int, color: Color, k: Float) {
     InkGroup {
         InfoRow(RowPos.FIRST, IconKind.INFO, "InkWave" + if (version.isNotEmpty()) "  $version" else "", tr("Scan, organize and edit PDFs", "Сканируйте, упорядочивайте и редактируйте PDF"))
         InfoRow(RowPos.MIDDLE, IconKind.SHIELD, tr("Free and open source", "Свободное ПО с открытым кодом"), tr("Licensed under the GNU GPL version 3. Anyone can read the code, use it and share it.", "Лицензия GNU GPL версии 3. Любой может читать код, пользоваться им и делиться."))
-        InfoRow(RowPos.MIDDLE, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, OpenCV, TensorFlow Lite, ZXing, Bouncy Castle")
+        InfoRow(RowPos.MIDDLE, IconKind.SPARK, tr("Open source parts", "Открытые компоненты"), "Tesseract OCR, PdfBox Android, OpenCV, LiteRT, ZXing, Bouncy Castle")
         InkRow(RowPos.MIDDLE, tr("Source code", "Исходный код"), "github.com/jaikishanpareek2-prog/InkWave", modifier = Modifier.inkClick {
             try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/jaikishanpareek2-prog/InkWave"))) } catch (e: Exception) { Diag.handle(e) }
         }, action = true, chevron = true, icon = { InkIcon(IconKind.INFO, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })

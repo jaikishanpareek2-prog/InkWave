@@ -23,7 +23,7 @@ import kotlin.math.pow
 object CvFilters {
     const val COUNT = 14
 
-    private val ready: Boolean by lazy {
+    internal val ready: Boolean by lazy {
         try { OpenCVLoader.initLocal() } catch (e: Throwable) { Diag.handle(e); false }
     }
 

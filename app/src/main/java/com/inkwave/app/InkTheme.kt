@@ -77,14 +77,14 @@ class Accent(
 
 object InkAccents {
     private fun std(id: String, en: String, ru: String, h: Float, s: Float) =
-        Accent(id, en, ru, h, s, (h + 35f) % 360f, (h + 80f) % 360f, h, 0.35f)
+        Accent(id, en, ru, h, s, (h + 14f) % 360f, (h + 346f) % 360f, h, 0.35f)
 
     private fun pre(id: String, en: String, ru: String, h: Float, s: Float, h2: Float, h3: Float, bg: Float, t: Float) =
         Accent(id, en, ru, h, s, h2, h3, bg, t, true)
 
     // Eight well known colours, plus Ink Blue, the colour InkWave starts with.
     val standard: List<Accent> = listOf(
-        std("ink_blue", "Ink Blue", "Чернильный синий", 243f, 0.90f),
+        Accent("ink_blue", "Ink Blue", "Чернильный синий", 243f, 0.90f, 278f, 323f, 243f, 0.35f),
         std("ocean", "Ocean", "Океан", 210f, 0.80f),
         std("teal", "Teal", "Бирюзовый", 172f, 0.70f),
         std("sage", "Sage", "Шалфей", 120f, 0.30f),

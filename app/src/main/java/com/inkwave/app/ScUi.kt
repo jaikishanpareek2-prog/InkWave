@@ -295,7 +295,7 @@ fun ScDialog(
         } else null,
         text = content,
         containerColor = Ink.colors.surface3,
-        shape = Ink.shapes.sheet,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         properties = DialogProperties(dismissOnBackPress = cancelable, dismissOnClickOutside = cancelable)
     )
 }

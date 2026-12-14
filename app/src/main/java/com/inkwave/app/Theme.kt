@@ -263,8 +263,11 @@ class GlyphPainter {
                 c.drawLine(x + 0.70f * s, y + 0.30f * s, x + 0.70f * s, y + 0.82f * s, g)
             }
             18 -> {
-                c.drawRoundRect(x + 0.18f * s, y + 0.26f * s, x + 0.46f * s, y + 0.74f * s, rr, rr, g)
-                c.drawRoundRect(x + 0.54f * s, y + 0.26f * s, x + 0.82f * s, y + 0.74f * s, rr, rr, g)
+                // four small pages on one sheet
+                c.drawRoundRect(x + 0.20f * s, y + 0.20f * s, x + 0.46f * s, y + 0.46f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.54f * s, y + 0.20f * s, x + 0.80f * s, y + 0.46f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.20f * s, y + 0.54f * s, x + 0.46f * s, y + 0.80f * s, rr, rr, g)
+                c.drawRoundRect(x + 0.54f * s, y + 0.54f * s, x + 0.80f * s, y + 0.80f * s, rr, rr, g)
             }
             21 -> {
                 c.drawRoundRect(x + 0.20f * s, y + 0.20f * s, x + 0.42f * s, y + 0.42f * s, rr, rr, g)
@@ -418,14 +421,10 @@ class GlyphPainter {
                 c.drawLine(x + 0.74f * s, y + 0.62f * s, x + 0.86f * s, y + 0.50f * s, g)
             }
             36 -> {
-                // layers pressed flat: arrows from top and bottom meet a thick line
-                c.drawLine(x + 0.22f * s, y + 0.50f * s, x + 0.78f * s, y + 0.50f * s, g)
-                c.drawLine(x + 0.50f * s, y + 0.14f * s, x + 0.50f * s, y + 0.40f * s, g)
-                c.drawLine(x + 0.40f * s, y + 0.30f * s, x + 0.50f * s, y + 0.40f * s, g)
-                c.drawLine(x + 0.60f * s, y + 0.30f * s, x + 0.50f * s, y + 0.40f * s, g)
-                c.drawLine(x + 0.50f * s, y + 0.86f * s, x + 0.50f * s, y + 0.60f * s, g)
-                c.drawLine(x + 0.40f * s, y + 0.70f * s, x + 0.50f * s, y + 0.60f * s, g)
-                c.drawLine(x + 0.60f * s, y + 0.70f * s, x + 0.50f * s, y + 0.60f * s, g)
+                // a page with a tick: fixed and flat
+                c.drawRoundRect(x + 0.26f * s, y + 0.18f * s, x + 0.74f * s, y + 0.82f * s, rr, rr, g)
+                c.drawLine(x + 0.38f * s, y + 0.52f * s, x + 0.47f * s, y + 0.62f * s, g)
+                c.drawLine(x + 0.47f * s, y + 0.62f * s, x + 0.64f * s, y + 0.40f * s, g)
             }
             37 -> {
                 // globe
@@ -444,13 +443,12 @@ class GlyphPainter {
                 c.drawLine(x + 0.84f * s, y + 0.84f * s, x + 0.70f * s, y + 0.84f * s, g)
             }
             39 -> {
-                // two pages, the back one crossed out
-                c.drawRoundRect(x + 0.16f * s, y + 0.18f * s, x + 0.54f * s, y + 0.70f * s, rr, rr, g)
-                c.drawLine(x + 0.24f * s, y + 0.30f * s, x + 0.46f * s, y + 0.58f * s, g)
-                c.drawLine(x + 0.46f * s, y + 0.30f * s, x + 0.24f * s, y + 0.58f * s, g)
-                c.drawRoundRect(x + 0.46f * s, y + 0.30f * s, x + 0.84f * s, y + 0.82f * s, rr, rr, g)
-                c.drawLine(x + 0.54f * s, y + 0.46f * s, x + 0.76f * s, y + 0.46f * s, g)
-                c.drawLine(x + 0.54f * s, y + 0.62f * s, x + 0.70f * s, y + 0.62f * s, g)
+                // a page with a sparkle: tidy
+                c.drawRoundRect(x + 0.20f * s, y + 0.22f * s, x + 0.60f * s, y + 0.82f * s, rr, rr, g)
+                c.drawLine(x + 0.30f * s, y + 0.44f * s, x + 0.50f * s, y + 0.44f * s, g)
+                c.drawLine(x + 0.30f * s, y + 0.62f * s, x + 0.46f * s, y + 0.62f * s, g)
+                c.drawLine(x + 0.74f * s, y + 0.14f * s, x + 0.74f * s, y + 0.40f * s, g)
+                c.drawLine(x + 0.61f * s, y + 0.27f * s, x + 0.87f * s, y + 0.27f * s, g)
             }
             40 -> {
                 // paper clip

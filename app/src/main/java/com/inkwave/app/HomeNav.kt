@@ -45,7 +45,7 @@ fun InkBottomBar(
             onClick = onScan,
             icon = {
                 Box(
-                    Modifier.size(width = 56.dp, height = 36.dp).clip(RoundedCornerShape(18.dp)).background(c.primary),
+                    Modifier.size(width = 56.dp, height = 32.dp).clip(RoundedCornerShape(18.dp)).background(c.primary),
                     contentAlignment = Alignment.Center
                 ) { InkIcon(IconKind.SCAN, c.onPrimary, Modifier.size(26.dp)) }
             },

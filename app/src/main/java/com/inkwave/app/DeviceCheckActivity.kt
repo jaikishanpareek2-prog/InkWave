@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,12 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +40,50 @@ import androidx.compose.ui.unit.dp
 /** A checklist of things to try on this phone. Ticks are kept on the phone only. */
 class DeviceCheckActivity : ComponentActivity() {
     private var done by mutableStateOf<Set<String>>(emptySet())
+    private val results = mutableStateListOf<CheckResult>()
+    private var running by mutableStateOf(false)
+    private var step by mutableStateOf(0)
+    private var stepCount by mutableStateOf(0)
+    private var reportText by mutableStateOf("")
+
+    private val saveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.openOutputStream(uri)?.use { it.write(reportText.toByteArray()) }
+                Toast.makeText(this, tr("Report saved", "Отчёт сохранён"), Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, tr("Could not save the report", "Не удалось сохранить отчёт"), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun runCheck() {
+        if (running) return
+        running = true
+        results.clear()
+        reportText = ""
+        step = 0
+        stepCount = SelfCheck.count(this)
+        val app = applicationContext
+        Thread {
+            val all = SelfCheck.run(app) { r, i, n ->
+                runOnUiThread { results.add(r); step = i; stepCount = n }
+            }
+            val text = SelfCheck.report(app, all)
+            runOnUiThread { reportText = text; running = false }
+        }.start()
+    }
+
+    private fun copyReport() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("InkWave", reportText))
+        Toast.makeText(this, tr("Report copied", "Отчёт скопирован"), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareReport() {
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, reportText).putExtra(Intent.EXTRA_SUBJECT, "InkWave self check report")
+        startActivity(Intent.createChooser(i, tr("Send the report", "Отправить отчёт")))
+    }
 
     private fun prefs() = getSharedPreferences("inkwave_checks", Context.MODE_PRIVATE)
 
@@ -74,6 +125,42 @@ class DeviceCheckActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding()) {
             ScTopBar(tr("Phone check", "Проверка на телефоне")) { finish() }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+                InkText(tr("Full check", "Полная проверка"), size = 18, weight = androidx.compose.ui.text.font.FontWeight.Bold)
+                InkText(tr("Tests the real parts on this phone: storage, filters, PDF work, reading text, backup lock, colours and screens. It uses small samples made on the spot, never your documents. It takes about a minute.", "Проверяет реальные части на этом телефоне: память, фильтры, работу с PDF, чтение текста, защиту копий, цвета и экраны. Использует маленькие образцы, а не ваши документы. Занимает около минуты."), size = 14, color = c.subtle)
+                Spacer(Modifier.height(10.dp))
+                InkButton(if (running) tr("Checking $step / $stepCount", "Проверка $step / $stepCount") else tr("Run full check", "Запустить полную проверку"), { runCheck() }, Modifier.fillMaxWidth())
+                if (results.isNotEmpty()) {
+                    val bad = results.count { it.status == SelfCheck.FAIL }
+                    val warn = results.count { it.status == SelfCheck.WARN }
+                    Spacer(Modifier.height(10.dp))
+                    InkText(
+                        if (running) tr("Working…", "Идёт проверка…") else if (bad == 0 && warn == 0) tr("Everything works 💛", "Всё работает 💛") else tr("$bad broken, $warn to look at", "Сломано: $bad, посмотреть: $warn"),
+                        size = 16, weight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    for (r in results.sortedByDescending { it.status }) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.padding(top = 5.dp).size(12.dp).background(when (r.status) { SelfCheck.FAIL -> c.error; SelfCheck.WARN -> Color(0xFFE0A100); else -> c.success }, CircleShape))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                InkText(r.name, size = 15, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+                                InkText(r.detail, size = 13, color = c.subtle)
+                            }
+                        }
+                    }
+                    if (!running && reportText.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScChip(tr("Copy report", "Копировать отчёт")) { copyReport() }
+                            ScChip(tr("Send report", "Отправить отчёт")) { shareReport() }
+                            ScChip(tr("Save file", "Сохранить файл")) { saveLauncher.launch("inkwave-check.txt") }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        InkText(tr("The report has no document contents and no names. Send it to me and I will fix what is listed.", "В отчёте нет содержимого документов и имён. Пришлите его мне, и я исправлю то, что в списке."), size = 12, color = c.subtle)
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                InkText(tr("Things to try by hand", "Проверьте вручную"), size = 18, weight = androidx.compose.ui.text.font.FontWeight.Bold)
                 InkText(tr("Try each one on your phone and tick it. Send me the ones that did not work.", "Попробуйте каждый пункт на телефоне и отметьте. Пришлите мне те, что не сработали."), size = 14, color = c.subtle)
                 Spacer(Modifier.height(6.dp))
                 InkText("${done.size} / $total", size = 13, color = c.subtle)
