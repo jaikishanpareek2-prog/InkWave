@@ -5,6 +5,7 @@ All notable changes to InkWave. Development builds are published as pre-releases
 ## Unreleased
 
 ### Audit fixes
+- Accessibility, Motion and feel now opens the Motion sheet instead of Mode.
 - Back from Language returns to Accessibility, and from Printer to Documents.
 - Release SBOM now lists every resolved library, not only direct ones.
 - Scan file provider now only serves files strictly inside the scans folder (new PathGuard with tests).

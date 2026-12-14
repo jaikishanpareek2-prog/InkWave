@@ -565,8 +565,9 @@ fun StudioScreen(
     val m = Ink.motion
     val ctx = LocalContext.current
     val dynamicOk = Build.VERSION.SDK_INT >= 31
-    var sheet by remember { mutableStateOf<StudioTab?>(startTab?.let { n -> StudioTab.values().firstOrNull { it.name == n } }) }
-    var last by remember { mutableStateOf(StudioTab.MODE) }
+    val firstTab = startTab?.let { n -> StudioTab.values().firstOrNull { it.name == n } }
+    var sheet by remember { mutableStateOf<StudioTab?>(firstTab) }
+    var last by remember { mutableStateOf(firstTab ?: StudioTab.MODE) }
     fun openTab(t: StudioTab) { last = t; sheet = t }
     SideEffect { onBackHook { if (sheet != null) { sheet = null; true } else false } }
 
