@@ -21,7 +21,8 @@ android {
             throw GradleException("INKWAVE_VERSION_CODE is required in CI (run scripts/version.sh).")
         versionCode = envCode ?: 2
         versionName = System.getenv("INKWAVE_VERSION_NAME") ?: "1.2.0-local"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        // -Pqa adds the emulator architecture so the robot tester can run in CI. Released APKs stay arm64 only.
+        ndk { abiFilters += if (project.hasProperty("qa")) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }
     }
 
     // "full" has the optional Google Drive backup. "free" has no Google parts and no internet permission (for open source stores).

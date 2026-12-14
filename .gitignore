@@ -6,3 +6,6 @@ local.properties
 *.keystore
 *.jks
 app/src/main/assets/models/
+qa-static.md
+qa-report.md
+qa-out/
