@@ -569,9 +569,12 @@ fun StudioScreen(
     var sheet by remember { mutableStateOf<StudioTab?>(firstTab) }
     var last by remember { mutableStateOf(firstTab ?: StudioTab.MODE) }
     val sheetScroll = rememberScrollState()
+    // Opened straight on one sheet (Motion and feel): show only that sheet, no Make it yours page behind it
+    val direct = firstTab != null
+    fun closeSheet() { if (direct) onApply() else sheet = null }
     fun openTab(t: StudioTab) { if (t != last) { last = t }; sheet = t }
     LaunchedEffect(last) { sheetScroll.scrollTo(0) }
-    SideEffect { onBackHook { if (sheet != null) { sheet = null; true } else false } }
+    SideEffect { onBackHook { if (sheet != null) { closeSheet(); true } else false } }
 
     val standard = InkAccents.sorted.map { PaletteItem(it.id, it.label, null) }
     val special = ArrayList<PaletteItem>()
@@ -642,7 +645,7 @@ fun StudioScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(lerp(c.bg, c.primaryContainer, 0.7f), c.bg)))
     ) {
-        Column(Modifier.fillMaxSize()) {
+        if (!direct) Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier
                     .weight(1f)
@@ -707,7 +710,7 @@ fun StudioScreen(
                 Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.38f))
-                    .pointerInput(Unit) { detectTapGestures { sheet = null } }
+                    .pointerInput(Unit) { detectTapGestures { closeSheet() } }
             )
         }
 
@@ -741,7 +744,7 @@ fun StudioScreen(
                     Box(
                         Modifier
                             .size(40.dp)
-                            .inkClick { sheet = null }
+                            .inkClick { closeSheet() }
                             .background(c.primary.copy(alpha = 0.14f), CircleShape)
                             .semantics { contentDescription = tr("Close", "Закрыть") },
                         contentAlignment = Alignment.Center

@@ -262,14 +262,12 @@ def f_motion():
         return "Motion and feel did not open the Motion sheet (no 'Haptic feedback' on screen)"
     if has(n, "Moving shapes"):
         return "The old 'Moving shapes' switch is still in the Motion sheet"
+    if has(n, "Make it yours") or has(n, "Cancel"):
+        return "The Make it yours page is showing behind the Motion sheet (Motion should stand alone)"
     back()
     n = dump()
-    if has(n, "Haptic feedback") or not has(n, "Reset"):
-        return "First Back should close the sheet and show Make it yours"
-    back()
-    n = dump()
-    if not has(n, "Screen reader"):
-        return "Second Back should return to Accessibility"
+    if has(n, "Haptic feedback") or not has(n, "Screen reader"):
+        return "Back from Motion and feel should return straight to Accessibility"
     return None
 
 
