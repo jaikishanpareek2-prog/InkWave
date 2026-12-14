@@ -717,7 +717,7 @@ private fun AlPad(onDigit: (String) -> Unit, onDelete: () -> Unit, onOk: () -> U
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AlKey(Modifier.weight(1f), onDelete, 1) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
+            AlKey(Modifier.weight(1f).semantics { contentDescription = tr("Delete", "Удалить") }, onDelete, 1) { InkIcon(IconKind.BACK, c.text, Modifier.size(26.dp)) }
             AlKey(Modifier.weight(1f), { onDigit("0") }, 0) { InkText("0", size = 28, weight = FontWeight.Bold) }
             AlKey(Modifier.weight(1f), onOk, 2) { InkText("OK", size = 22, weight = FontWeight.Bold, color = c.onPrimary) }
         }

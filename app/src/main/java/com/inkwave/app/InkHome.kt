@@ -589,7 +589,7 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
                 singleLine = true,
                 textStyle = TextStyle(color = c.text, fontSize = 16.sp, fontFamily = InkFonts.family(Ink.cfg.font)),
                 cursorBrush = SolidColor(c.primary),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Search tools, scans and settings", "Поиск: инструменты, сканы, настройки") }
             )
         }
         if (query.isNotEmpty()) {

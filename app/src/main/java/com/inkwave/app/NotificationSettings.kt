@@ -27,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -110,7 +112,7 @@ class NotificationSettingsActivity : ComponentActivity() {
 @Composable private fun NotificationHeader(onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(Ink.colors.surface2).inkClick(onClick = onBack),
+            Modifier.size(48.dp).clip(CircleShape).background(Ink.colors.surface2).inkClick(onClick = onBack).semantics { contentDescription = tr("Back", "Назад") },
             contentAlignment = Alignment.Center
         ) { InkIcon(IconKind.BACK, Ink.colors.text, Modifier.size(26.dp)) }
         Spacer(Modifier.size(12.dp))

@@ -4,6 +4,11 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Motion and screen reader fixes
+- Motion and feel opens on its own page, not over Make it yours; Back returns to Accessibility.
+- Names for TalkBack: Home search field, App Lock delete key, Notifications back button.
+- QA robot: all 11 flows pass; it only counts InkWave crashes.
+
 ### Run full check
 - About, Phone check: one button runs about 25 real tests on the phone (storage, filters, PDF merge, split, lock, OCR in English and Russian, backup lock, key store, colour contrast, tool texts, screens) and writes a plain report that can be copied, sent or saved. It uses small samples made on the spot, never your documents.
 
