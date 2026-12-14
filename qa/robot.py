@@ -199,9 +199,12 @@ def audit(nodes, area, sc):
         if not name:
             inside = [t for t in texts if t is not n and t["b"][0] >= n["b"][0] - 2 and t["b"][1] >= n["b"][1] - 2 and t["b"][2] <= n["b"][2] + 2 and t["b"][3] <= n["b"][3] + 2]
             if not inside:
-                unl.append("at %d,%d size %dx%d" % (n["b"][0], n["b"][1], w, h))
+                cx, cy = (n["b"][0] + n["b"][2]) / 2, (n["b"][1] + n["b"][3]) / 2
+                near = sorted(texts, key=lambda t: abs((t["b"][0] + t["b"][2]) / 2 - cx) + abs((t["b"][1] + t["b"][3]) / 2 - cy))[:2]
+                nm = ", ".join((t["text"] or t["desc"]).strip()[:24] for t in near)
+                unl.append("at %d,%d size %dx%d (%s; near: %s)" % (n["b"][0], n["b"][1], w, h, n["cls"].split(".")[-1], nm))
         if min(w, h) < thr:
-            small.append("%s (%dx%d px)" % (name or "no label", w, h))
+            small.append("%s (%dx%d px at %d,%d)" % (name or "no label", w, h, n["b"][0], n["b"][1]))
     if small:
         find_finding("small", area, "Buttons smaller than 48 dp", "; ".join(small[:6]), sc)
     if unl:
@@ -285,7 +288,7 @@ def f_printer():
     r = go_settings()
     if r:
         return r
-    if not tap_scroll("Documents", rounds=6):
+    if not tap_scroll("scanner, storage, printing", rounds=6):
         return "No Documents row in Settings"
     if not tap_scroll("Printer", rounds=16):
         return "No Printer row in Documents. On screen: " + seen()
