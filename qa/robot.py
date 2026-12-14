@@ -280,7 +280,7 @@ def f_printer():
         return r
     if not tap_scroll("Documents", rounds=6):
         return "No Documents row in Settings"
-    if not tap_scroll("Printer", rounds=8):
+    if not tap_scroll("Printer", rounds=16):
         return "No Printer row in Documents"
     if not has(dump(), "Print PDFs"):
         return "Printer page did not open"
