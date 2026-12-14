@@ -125,6 +125,15 @@ def tap_text(s, exact=False, tries=1):
     return False
 
 
+def tap_scroll(s, exact=False, rounds=4):
+    """Taps the text; scrolls down a little at a time when it is not on screen yet."""
+    for _ in range(rounds):
+        if tap_text(s, exact=exact):
+            return True
+        swipe_up(1)
+    return False
+
+
 def back():
     sh("input keyevent 4")
     time.sleep(1.2)
@@ -267,7 +276,7 @@ def f_printer():
         return r
     if not tap_text("Documents", tries=3):
         return "No Documents row in Settings"
-    if not tap_text("Printer", tries=3):
+    if not tap_scroll("Printer"):
         return "No Printer row in Documents"
     if not has(dump(), "Print PDFs"):
         return "Printer page did not open"
@@ -507,7 +516,7 @@ def write_report():
             L.append("- **%s**: %s %s %s" % (f["area"], f["title"], ("(" + f["detail"][:300].replace("\n", " ") + ")") if f["detail"] else "", ("[" + f["shot"] + "]") if f["shot"] else ""))
         L.append("")
     pathlib.Path("qa-report.md").write_text("\n".join(L), encoding="utf-8")
-    print("\n".join(L[:40]))
+    print("\n".join(L))
     bad = kinds.get("crash", 0) + kinds.get("flow", 0) + sum(1 for f in FLOWS if not f[1])
     return 1 if bad else 0
 

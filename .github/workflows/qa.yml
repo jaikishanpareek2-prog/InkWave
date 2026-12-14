@@ -77,6 +77,13 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 qa/robot.py
+      - name: Show the report in the log
+        if: always()
+        run: |
+          cat qa-report.md >> "$GITHUB_STEP_SUMMARY" || true
+          echo "=== REPORT START ==="
+          cat qa-report.md || true
+          echo "=== REPORT END ==="
       - name: Keep the report and screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
