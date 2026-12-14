@@ -134,6 +134,15 @@ def tap_scroll(s, exact=False, rounds=4):
     return False
 
 
+def seen():
+    t = []
+    for n in dump():
+        v = (n["text"] or n["desc"]).strip()
+        if v and v not in t:
+            t.append(v)
+    return " | ".join(t[:18])
+
+
 def back():
     sh("input keyevent 4")
     time.sleep(1.2)
@@ -253,7 +262,7 @@ def f_motion():
     if r:
         return r
     if not tap_scroll("Accessibility", rounds=6):
-        return "No Accessibility row in Settings"
+        return "No Accessibility row in Settings. On screen: " + seen()
     if not tap_text("Motion and feel", tries=3):
         return "No Motion and feel row in Accessibility"
     time.sleep(1)
@@ -279,7 +288,7 @@ def f_printer():
     if not tap_scroll("Documents", rounds=6):
         return "No Documents row in Settings"
     if not tap_scroll("Printer", rounds=16):
-        return "No Printer row in Documents"
+        return "No Printer row in Documents. On screen: " + seen()
     if not has(dump(), "Print PDFs"):
         return "Printer page did not open"
     back()
