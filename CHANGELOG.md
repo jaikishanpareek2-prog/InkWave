@@ -8,6 +8,7 @@ All notable changes to InkWave. Development builds are published as pre-releases
 - About, Phone check: one button runs about 25 real tests on the phone (storage, filters, PDF merge, split, lock, OCR in English and Russian, backup lock, key store, colour contrast, tool texts, screens) and writes a plain report that can be copied, sent or saved. It uses small samples made on the spot, never your documents.
 
 ### Look fixes
+- Motion and feel sheet: the list keeps its place when you change a setting, and the old Moving shapes switch (for tiles that no longer exist) is gone.
 - Palette swatches and accents stay close to their name (Amber is amber, not green); one header style on every Settings page; dialogs have round corners all round; Notifications rows have their own icons; Signatures uses the shared empty panel; Merge/Multi page, Compress/Flatten and Clean up pages have different icons; the Scan label lines up; About says LiteRT.
 
 ### Audit fixes

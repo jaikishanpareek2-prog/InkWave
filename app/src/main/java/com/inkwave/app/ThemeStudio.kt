@@ -568,7 +568,9 @@ fun StudioScreen(
     val firstTab = startTab?.let { n -> StudioTab.values().firstOrNull { it.name == n } }
     var sheet by remember { mutableStateOf<StudioTab?>(firstTab) }
     var last by remember { mutableStateOf(firstTab ?: StudioTab.MODE) }
-    fun openTab(t: StudioTab) { last = t; sheet = t }
+    val sheetScroll = rememberScrollState()
+    fun openTab(t: StudioTab) { if (t != last) { last = t }; sheet = t }
+    LaunchedEffect(last) { sheetScroll.scrollTo(0) }
     SideEffect { onBackHook { if (sheet != null) { sheet = null; true } else false } }
 
     val standard = InkAccents.sorted.map { PaletteItem(it.id, it.label, null) }
@@ -750,7 +752,7 @@ fun StudioScreen(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(sheetScroll)
                                 .padding(horizontal = 20.dp)
                                 .padding(top = 14.dp, bottom = 22.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -873,11 +875,6 @@ fun StudioScreen(
                                                 tr("Off automatically in Performance mode", "Выключается в режиме скорости"),
                                                 cfg.bgFx, { onChange(cfg.copy(bgFx = it)) }
                                             ) { InkIcon(IconKind.WAVE, c.onPrimaryContainer, Modifier.size(24.dp)) }
-                                            InkToggleRow(
-                                                RowPos.MIDDLE, tr("Moving shapes", "Движущиеся фигуры"),
-                                                tr("Settings tiles turn and change form slowly. Needs Full motion.", "Плитки настроек медленно вращаются и меняют форму. Нужны полные анимации."),
-                                                cfg.shapesMove, { onChange(cfg.copy(shapesMove = it)) }
-                                            ) { InkIcon(IconKind.SHAPES, c.onPrimaryContainer, Modifier.size(24.dp)) }
                                             InkToggleRow(
                                                 RowPos.LAST, tr("Compact mode", "Компактный режим"),
                                                 tr("Smaller rows with denser spacing", "Меньше отступы, плотнее список"),
