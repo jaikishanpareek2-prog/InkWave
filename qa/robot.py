@@ -165,6 +165,9 @@ def fresh(activity="MainActivity", extras=""):
 
 def crashed():
     c = sh("logcat -d -b crash").strip()
+    # only crashes of InkWave itself count (the emulator's own Google apps crash too)
+    if ("Process: " + PKG) not in c:
+        c = ""
     anr = sh("logcat -d -s ActivityManager:E").count("ANR in " + PKG)
     return c, anr
 
@@ -233,6 +236,7 @@ def go_settings():
     if not tap_text("Settings", exact=True, tries=3):
         return "Could not find the Settings button in the bottom bar"
     time.sleep(1.5)
+    swipe_down(3)
     return None
 
 
@@ -248,7 +252,7 @@ def f_motion():
     r = go_settings()
     if r:
         return r
-    if not tap_text("Accessibility", tries=3):
+    if not tap_scroll("Accessibility", rounds=6):
         return "No Accessibility row in Settings"
     if not tap_text("Motion and feel", tries=3):
         return "No Motion and feel row in Accessibility"
@@ -274,9 +278,9 @@ def f_printer():
     r = go_settings()
     if r:
         return r
-    if not tap_text("Documents", tries=3):
+    if not tap_scroll("Documents", rounds=6):
         return "No Documents row in Settings"
-    if not tap_scroll("Printer"):
+    if not tap_scroll("Printer", rounds=8):
         return "No Printer row in Documents"
     if not has(dump(), "Print PDFs"):
         return "Printer page did not open"
@@ -292,7 +296,7 @@ def f_lang():
     r = go_settings()
     if r:
         return r
-    if not tap_text("Accessibility", tries=3):
+    if not tap_scroll("Accessibility", rounds=6):
         return "No Accessibility row"
     if not tap_text("Language", tries=3):
         return "No Language row"
