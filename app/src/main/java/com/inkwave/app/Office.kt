@@ -1363,7 +1363,13 @@ object OfficeKit {
 
     const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    val MIMES = arrayOf("*/*")
+    // Word, Excel and PDF files. octet-stream is included because some file managers give Office files no proper type.
+    val MIMES = arrayOf(
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/msword", "application/vnd.ms-excel", "application/pdf", "application/octet-stream"
+    )
+    private const val MAX_PDF_COPY = 300L * 1024 * 1024
     private const val OLD_MAX = 60L * 1024L * 1024L
 
     fun open(ctx: Context, uri: Uri) {
@@ -1405,7 +1411,17 @@ object OfficeKit {
                     old = readCapped(bis)
                 } else if (n >= 4 && h[0] == '%'.code.toByte() && h[1] == 'P'.code.toByte() && h[2] == 'D'.code.toByte() && h[3] == 'F'.code.toByte()) {
                     // office_pdf_open: a PDF is shown as it is
-                    FileOutputStream(outPdf).use { bis.copyTo(it) }
+                    var total = 0L
+                    FileOutputStream(outPdf).use { o ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val r = bis.read(buf)
+                            if (r < 0) break
+                            total += r
+                            if (total > MAX_PDF_COPY) { outPdf.delete(); return OfResult(false, 0, "toobig") }
+                            o.write(buf, 0, r)
+                        }
+                    }
                     outPdf.copyTo(OfficeKit.saveCopyOf(outPdf), true)
                     return OfResult(true, 3, "")
                 } else if (n < 4 || h[0] != 'P'.code.toByte() || h[1] != 'K'.code.toByte()) {

@@ -4,6 +4,14 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Smaller fixes (audit batch 3)
+- Backups with one very large file can be restored (restore limit now matches the backup limit).
+- Backup file names include milliseconds, so two backups in one second never share a name.
+- Opening a WebDAV PDF no longer deletes the cached copy of another PDF that is still open.
+- Edit PDF and Tools finish a Save that is still running before they clean up when you leave.
+- Each PDF viewer screen has its own private copy of a streamed PDF.
+- The Office tool only offers Word, Excel and PDF files, and a very large PDF (over 300 MB) is refused clearly.
+
 ### Steadier scanning and viewing (audit batch 2)
 - Scanning many pages uses much less memory: pictures that are replaced are released straight away.
 - Two quick taps on a text language no longer mix up the results; a crop that finishes late no longer lands on the wrong page.

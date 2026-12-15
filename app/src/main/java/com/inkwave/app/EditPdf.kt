@@ -565,23 +565,18 @@ class EditPdfActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        val fin = isFinishing
+        // Cleanup runs behind any save that is still working, so a Save tapped just before leaving is not cut off.
+        exec.execute {
+            try { renderer?.close() } catch (t: Throwable) { Diag.handle(t) }
+            try { pfd?.close() } catch (t: Throwable) { Diag.handle(t) }
+            try { pdDoc?.close() } catch (t: Throwable) { Diag.handle(t) }
+            if (fin) {
+                TempFiles.delete(srcFile)
+                TempFiles.delete(outFile)
+            }
+        }
         exec.shutdown()
-        try {
-            renderer?.close()
-        } catch (t: Throwable) { Diag.handle(t);
-        }
-        try {
-            pfd?.close()
-        } catch (t: Throwable) { Diag.handle(t);
-        }
-        try {
-            pdDoc?.close()
-        } catch (t: Throwable) { Diag.handle(t);
-        }
-        if (isFinishing) {
-            TempFiles.delete(srcFile)
-            TempFiles.delete(outFile)
-        }
     }
 }
 

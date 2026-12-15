@@ -290,10 +290,11 @@ class WebDavActivity : ComponentActivity() {
 
     private fun openPdf(e: DavEntry) {
         val dir = File(cacheDir, "dav")
-        dir.deleteRecursively()
         dir.mkdirs()
         val safe = e.name.replace(Regex("[^\\p{L}\\p{N} _.-]"), "_").ifBlank { "file.pdf" }
         val f = File(dir, safe)
+        // only the file being replaced goes; another PDF that is still open keeps its copy
+        f.delete()
         download(e, f) {
             val u = Uri.Builder().scheme("content").authority("com.inkwave.app.scans").appendPath("_dav").appendPath(safe).build()
             PdfViewActivity.open(this, u)

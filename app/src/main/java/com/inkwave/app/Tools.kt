@@ -810,16 +810,22 @@ class ToolActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) TempFiles.delete(outPdf)
+        val fin = isFinishing
         busyMsg = null
-        exec.shutdown()
-        for (dd in docs) {
-            try {
-                dd.r.close()
-                dd.pfd.close()
-            } catch (e: Exception) {
+        // Cleanup runs behind any work that is still going, so it is not cut off in the middle.
+        val toClose = ArrayList(docs)
+        val out = outPdf
+        exec.execute {
+            if (fin) TempFiles.delete(out)
+            for (dd in toClose) {
+                try {
+                    dd.r.close()
+                    dd.pfd.close()
+                } catch (e: Exception) {
+                }
             }
         }
+        exec.shutdown()
     }
 }
 // BATCH_PAGES_SHARE_DONE

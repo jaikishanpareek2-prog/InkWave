@@ -13,7 +13,7 @@ object BackupVersions {
     private val RX = Regex("^InkWave-backup-(\\d{4})-(\\d{2})-(\\d{2})-(\\d{2})(\\d{2})(\\d{2})?(?:-\\d+)?\\.(zip|iwbackup)$")
 
     fun nameFor(now: Long, locked: Boolean): String {
-        val f = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US)
+        val f = SimpleDateFormat("yyyy-MM-dd-HHmmss-SSS", Locale.US)
         return PREFIX + f.format(Date(now)) + (if (locked) EXT_LOCKED else EXT_PLAIN)
     }
 

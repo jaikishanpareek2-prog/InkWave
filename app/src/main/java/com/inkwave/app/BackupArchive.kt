@@ -187,7 +187,7 @@ object BackupArchive {
                                 val n = zip.read(buffer)
                                 if (n < 0) break
                                 size += n; total += n
-                                require(size <= 1073741824L && total <= MAX_BYTES) { "Backup is too large." }
+                                require(size <= MAX_BYTES && total <= MAX_BYTES) { "Backup is too large." }
                                 digest.update(buffer, 0, n); sink.write(buffer, 0, n)
                             }
                         }

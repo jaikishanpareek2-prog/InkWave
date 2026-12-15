@@ -132,7 +132,7 @@ class PdfViewActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) File(cacheDir, COPY_NAME).delete()
+        if (isFinishing) File(cacheDir, copyName(this)).delete()
     }
 
     // After a password is entered the readable copy is a private file; other apps and tools cannot be handed that.
@@ -177,7 +177,8 @@ class PdfViewActivity : ComponentActivity() {
     }
 
     companion object {
-        const val COPY_NAME = "viewer_copy.pdf"
+        /** Each viewer screen has its own private copy, so two open PDFs never share or delete each other's file. */
+        fun copyName(owner: Any?) = "viewer_copy_" + System.identityHashCode(owner) + ".pdf"
 
         /** Opens [u] (a content:// link) in InkWave's own viewer. */
         fun open(ctx: Context, u: Uri) {
@@ -272,6 +273,8 @@ private fun pvSize(ctx: Context, uri: Uri): Long {
 }
 
 private fun pvOpen(ctx: Context, uri: Uri, nameUri: Uri = uri): PvState {
+    var owner: Context = ctx
+    while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
     var pfd: ParcelFileDescriptor? = null
     try {
         // PdfRenderer closes the descriptor it is given, so test on one descriptor and read with a fresh one.
@@ -291,7 +294,7 @@ private fun pvOpen(ctx: Context, uri: Uri, nameUri: Uri = uri): PvState {
         if (seekable) pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
         if (pfd == null) {
             // Not seekable (for example a pipe from another app): work on a private copy.
-            val copy = File(ctx.cacheDir, PdfViewActivity.COPY_NAME)
+            val copy = File(ctx.cacheDir, PdfViewActivity.copyName(owner))
             var total = 0L
             val input = ctx.contentResolver.openInputStream(uri) ?: return PvState.Fail(pvMsg("broken"))
             input.use { i ->
