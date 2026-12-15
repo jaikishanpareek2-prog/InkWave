@@ -333,7 +333,7 @@ private val BLOBS = arrayOf(
         val hubScroll = rememberScrollState()
         Crossfade(targetState = page, label = "settingsPage") { p ->
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); 6 -> tr("Language", "Язык"); 7 -> tr("Accessibility", "Доступность"); 8 -> tr("Signatures", "Подписи"); else -> tr("Settings", "Настройки") }
+                val title = when (p) { 1 -> tr("Documents", "Документы"); 2 -> tr("Privacy", "Конфиденциальность"); 3 -> tr("About", "О приложении"); 4 -> tr("Scanner", "Сканер"); 5 -> tr("Printer", "Печать"); 6 -> tr("Language", "Язык"); 7 -> tr("Accessibility", "Доступность"); 8 -> tr("Signatures", "Подписи"); 9 -> tr("Trash", "Корзина"); else -> tr("Settings", "Настройки") }
                 PageHeader(title) { if (p == 0) onBack() else page = parentOf(p) }
                 Column(Modifier.weight(1f).verticalScroll(if (p == 0) hubScroll else rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (p) {
@@ -345,6 +345,7 @@ private val BLOBS = arrayOf(
                         6 -> LanguagePage()
                         7 -> AccessibilityPage(cfg, onCfg) { page = it }
                         8 -> SignaturesPage()
+                        9 -> TrashPage()
                         else -> {
                             val modeName = when (cfg.mode) { ThemeMode.LIGHT -> tr("Light", "Светлая"); ThemeMode.DARK -> tr("Dark", "Тёмная"); ThemeMode.DUSK -> tr("Dusk", "Сумерки"); ThemeMode.OLED -> "OLED"; ThemeMode.SYSTEM -> tr("Auto", "Авто") }
                             val accName = InkAccents.find(cfg.accent)?.label ?: tr("My color", "Мой цвет")
@@ -355,7 +356,8 @@ private val BLOBS = arrayOf(
                             HubGroupTitle(tr("Documents", "Документы"))
                             InkGroup {
                                 HubItem(RowPos.FIRST, IconKind.FOLDER, tr("Documents", "Документы"), usage.substringBefore("  ·  ") + ", " + tr("scanner, storage, printing", "сканер, память, печать")) { page = 1 }
-                                HubItem(RowPos.LAST, IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей")) { page = 8 }
+                                HubItem(RowPos.MIDDLE, IconKind.PEN, tr("Signatures", "Подписи"), tr("Name, add or remove your saved signatures", "Названия, новые и удаление сохранённых подписей")) { page = 8 }
+                                HubItem(RowPos.LAST, IconKind.TRASH, tr("Trash", "Корзина"), tr("Bring back deleted scans or remove them for good", "Вернуть удалённые сканы или удалить их навсегда")) { page = 9 }
                             }
                             HubGroupTitle(tr("Protection", "Защита"))
                             InkGroup {

@@ -148,18 +148,8 @@ internal fun LibraryActivity.Screen() {
                         dlg = LibDlg.TagFilter
                     }
                 }
-                item(key = "chip_trash") {
-                    ExToggle(tr("Trash", "Корзина") + (if (trashed.isNotEmpty()) " " + trashed.size else ""), selected = showTrash) {
-                        sel.clear()
-                        showTrash = true
-                        showFav = false
-                        curFolder = null
-                    }
-                }
             }
-            if (showTrash) {
-                TrashList()
-            } else if (loading && all.isEmpty()) {
+            if (loading && all.isEmpty()) {
                 InkStatePanel(StateKind.LOADING, tr("Loading your scans", "Загружаю ваши сканы"), modifier = Modifier.padding(top = 40.dp))
             } else if (all.isEmpty() || shown.isEmpty()) {
                 if (all.isEmpty()) {
@@ -436,7 +426,6 @@ internal fun LibraryActivity.Dialogs() {
         is LibDlg.TagDelConfirm -> TagDelConfirmDlg(d.tag)
         is LibDlg.Tags -> TagsDlg(d.ids)
         is LibDlg.DeleteMany -> DeleteManyDlg()
-        is LibDlg.TrashItem -> TrashItemDlg(d.t)
         is LibDlg.Tools -> DocToolsDialog(
             onDismiss = { dlg = null },
             onPick = { id ->
@@ -444,8 +433,6 @@ internal fun LibraryActivity.Dialogs() {
                 try { DocTools.launch(this, id, uriOf(d.si)) } catch (e: Exception) { toast(tr("Could not open the tool", "Не удалось открыть инструмент")) }
             }
         )
-        is LibDlg.DeleteForever -> DeleteForeverDlg(d.t)
-        is LibDlg.EmptyTrash -> EmptyTrashDlg()
         null -> {
         }
     }
@@ -498,39 +485,6 @@ internal fun LibraryActivity.ActionsDlg(si: ScanItem) {
     }
 }
 
-@Composable
-internal fun LibraryActivity.TrashCard(t: TrashedScan) {
-    val tb by produceState<Bitmap?>(null, t.id) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                BitmapFactory.decodeFile(File(File(ScanTrash.dir(filesDir), t.id), "thumb.jpg").absolutePath)
-            } catch (e: Throwable) { Diag.handle(e);
-                null
-            }
-        }
-    }
-    val left = ScanTrash.daysLeft(t.deletedAt, System.currentTimeMillis())
-    val meta = t.pages.toString() + tr(" pages", " стр.") + "  ·  " + tr("" + left + " days left", "осталось дней: " + left)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .scTap { dlg = LibDlg.TrashItem(t) }
-            .clip(Ink.shapes.card)
-            .background(Ink.colors.surface2)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(76.dp, 104.dp).clip(Ink.shapes.medium).background(Ink.colors.bg)) {
-            val bmp = tb
-            if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            InkText(t.name, size = 17, weight = FontWeight.Bold, color = Ink.colors.text, maxLines = 2)
-            Spacer(Modifier.height(4.dp))
-            InkText(meta, size = 13, color = Ink.colors.subtle, maxLines = 2)
-        }
-    }
-}
 
 internal fun LibraryActivity.load() {
     val gen = ++loadGen

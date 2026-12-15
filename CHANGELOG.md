@@ -4,6 +4,9 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Trash moved to Settings
+- The Trash chip is gone from My scans. Settings, Trash now holds deleted scans: tap one to restore it (with its folder and favourite mark) or delete it for good, or empty the whole Trash.
+
 ### Smaller fixes (audit batch 3)
 - Backups with one very large file can be restored (restore limit now matches the backup limit).
 - Backup file names include milliseconds, so two backups in one second never share a name.

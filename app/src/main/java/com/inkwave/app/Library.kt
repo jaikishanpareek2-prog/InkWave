@@ -74,10 +74,7 @@ sealed class LibDlg {
     class TagDelConfirm(val tag: String) : LibDlg()
     class Tags(val ids: List<String>) : LibDlg()
     object DeleteMany : LibDlg()
-    class TrashItem(val t: TrashedScan) : LibDlg()
     class Tools(val si: ScanItem) : LibDlg()
-    class DeleteForever(val t: TrashedScan) : LibDlg()
-    object EmptyTrash : LibDlg()
 }
 
 class LibraryActivity : ComponentActivity() {
@@ -454,7 +451,7 @@ class LibraryActivity : ComponentActivity() {
                     saveLib()
                     dlg = null
                     load()
-                    toast(if (ok) tr("Moved to Trash. You can restore it from the Trash tab.", "Перемещено в корзину. Вернуть можно на вкладке «Корзина».") else tr("Could not move to Trash", "Не получилось переместить в корзину"))
+                    toast(if (ok) tr("Moved to Trash. You can restore it in Settings, Trash.", "Перемещено в корзину. Вернуть можно: Настройки, Корзина.") else tr("Could not move to Trash", "Не получилось переместить в корзину"))
                 })
             },
             dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
@@ -478,115 +475,11 @@ class LibraryActivity : ComponentActivity() {
         return ok
     }
 
-    internal fun restoreFromTrash(t: TrashedScan) {
-        if (ScanTrash.restore(filesDir, t.id)) {
-            val fo = t.folder
-            if (fo != null) {
-                if (!folders.contains(fo)) folders.add(fo)
-                folderOf[t.id] = fo
-            }
-            if (t.favorite) favs.add(t.id)
-            saveLib()
-            toast(tr("Restored", "Восстановлено"))
-        } else {
-            toast(tr("Could not restore this scan", "Не получилось восстановить скан"))
-        }
-        load()
-    }
-
-    @Composable
-    internal fun ColumnScope.TrashList() {
-        if (trashed.isEmpty()) {
-            Box(
-                Modifier.fillMaxWidth().padding(start = 30.dp, end = 30.dp, top = 40.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                InkText(
-                    tr("The Trash is empty. Deleted scans wait here for " + ScanTrash.KEEP_DAYS + " days.", "Корзина пуста. Удалённые сканы лежат здесь " + ScanTrash.KEEP_DAYS + " дней."),
-                    size = 16,
-                    color = Ink.colors.subtle
-                )
-            }
-            return
-        }
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "trash_head") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    InkText(
-                        tr("Scans are removed for good after " + ScanTrash.KEEP_DAYS + " days.", "Сканы удаляются навсегда через " + ScanTrash.KEEP_DAYS + " дней."),
-                        Modifier.weight(1f),
-                        size = 13,
-                        color = Ink.colors.subtle,
-                        maxLines = 2
-                    )
-                    ScTextBtn(tr("Empty Trash", "Очистить"), { dlg = LibDlg.EmptyTrash })
-                }
-            }
-            items(trashed.toList(), key = { "t_" + it.id }) { t -> androidx.compose.foundation.layout.Box(Modifier.expEnter()) { TrashCard(t) } }
-        }
-    }
 
 
-    @Composable
-    internal fun TrashItemDlg(t: TrashedScan) {
-        ScDialog(
-            title = t.name,
-            onDismiss = { dlg = null },
-            dismiss = { ScTextBtn(tr("Close", "Закрыть"), { dlg = null }) }
-        ) {
-            Column {
-                ScRow(tr("Restore", "Восстановить")) {
-                    dlg = null
-                    restoreFromTrash(t)
-                }
-                ScRow(tr("Delete for good", "Удалить навсегда"), danger = true) { dlg = LibDlg.DeleteForever(t) }
-            }
-        }
-    }
 
-    @Composable
-    internal fun DeleteForeverDlg(t: TrashedScan) {
-        ScDialog(
-            onDismiss = { dlg = null },
-            confirm = {
-                ScTextBtn(tr("Delete for good", "Удалить навсегда"), {
-                    ScanTrash.deleteForever(filesDir, t.id)
-                    dlg = null
-                    load()
-                })
-            },
-            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
-        ) {
-            InkText(
-                tr("Delete this scan for good? This cannot be undone.", "Удалить этот скан навсегда? Это нельзя отменить."),
-                size = 15, color = Ink.colors.text
-            )
-        }
-    }
 
-    @Composable
-    internal fun EmptyTrashDlg() {
-        ScDialog(
-            onDismiss = { dlg = null },
-            confirm = {
-                ScTextBtn(tr("Empty Trash", "Очистить корзину"), {
-                    ScanTrash.empty(filesDir)
-                    dlg = null
-                    load()
-                })
-            },
-            dismiss = { ScTextBtn(tr("Cancel", "Отмена"), { dlg = null }) }
-        ) {
-            InkText(
-                tr("Delete everything in the Trash for good? This cannot be undone.", "Удалить всё из корзины навсегда? Это нельзя отменить."),
-                size = 15, color = Ink.colors.text
-            )
-        }
-    }
+
 
     internal fun thumb(si: ScanItem): Bitmap? {
         val c = thumbs.get(si.id)
