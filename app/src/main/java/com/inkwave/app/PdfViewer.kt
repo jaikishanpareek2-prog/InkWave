@@ -121,10 +121,10 @@ class PdfViewActivity : ComponentActivity() {
                 PdfViewScreen(
                     uri = u,
                     onBack = { finish() },
-                    onShare = { name -> if (u != null) shareUri(u, name) },
-                    onPrint = { name -> if (u != null) printUri(u, name) },
-                    onOther = { if (u != null) openElsewhere(u) },
-                    onTool = { id -> if (u != null) DocTools.launch(this@PdfViewActivity, id, u) }
+                    onShare = { name, cu -> if (needsContent(cu)) Unit else shareUri(cu, name) },
+                    onPrint = { name, cu -> printUri(cu, name) },
+                    onOther = { cu -> if (needsContent(cu)) Unit else openElsewhere(cu) },
+                    onTool = { id, cu -> if (needsContent(cu)) Unit else DocTools.launch(this@PdfViewActivity, id, cu) }
                 )
             }
         }
@@ -133,6 +133,13 @@ class PdfViewActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (isFinishing) File(cacheDir, COPY_NAME).delete()
+    }
+
+    // After a password is entered the readable copy is a private file; other apps and tools cannot be handed that.
+    private fun needsContent(u: Uri): Boolean {
+        if (u.scheme == "content") return false
+        Toast.makeText(this, tr("This unlocked copy can be read and printed here. To share it or use a tool, open the PDF from InkWave's tools after removing the password.", "Эту разблокированную копию можно читать и печатать здесь. Чтобы поделиться или открыть инструмент, сначала снимите пароль."), Toast.LENGTH_LONG).show()
+        return true
     }
 
     private fun shareUri(u: Uri, name: String) {
@@ -276,6 +283,9 @@ private fun pvOpen(ctx: Context, uri: Uri, nameUri: Uri = uri): PvState {
                 seekable = true
             } catch (e: java.io.IOException) {
                 try { probe.close() } catch (x: Exception) {}
+            } catch (e: IllegalArgumentException) {
+                // a pipe is not seekable: take the private copy below
+                try { probe.close() } catch (x: Exception) {}
             }
         }
         if (seekable) pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
@@ -338,7 +348,7 @@ private fun pvSizeText(b: Long): String =
     if (b <= 0L) "" else if (b < 1024L * 1024L) (b / 1024L).coerceAtLeast(1L).toString() + " KB" else String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0)
 
 @Composable
-private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit, onTool: (Int) -> Unit) {
+private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String, Uri) -> Unit, onPrint: (String, Uri) -> Unit, onOther: (Uri) -> Unit, onTool: (Int, Uri) -> Unit) {
     val c = Ink.colors
     val ctx = LocalContext.current
     var openUri by remember(uri) { mutableStateOf(uri) }
@@ -356,7 +366,7 @@ private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Un
     }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         when (st) {
-            is PvState.Ready -> PvReader(st, uri, onBack, onShare, onPrint, onOther, onTool)
+            is PvState.Ready -> PvReader(st, uri, openUri, onBack, onShare, onPrint, onOther, onTool)
             is PvState.Locked -> {
                 var pw by remember { mutableStateOf("") }
                 var err by remember { mutableStateOf<String?>(null) }
@@ -424,7 +434,7 @@ private fun PdfViewScreen(uri: Uri?, onBack: () -> Unit, onShare: (String) -> Un
 }
 
 @Composable
-private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: (String) -> Unit, onPrint: (String) -> Unit, onOther: () -> Unit, onTool: (Int) -> Unit) {
+private fun PvReader(st: PvState.Ready, uri: Uri?, cur: Uri?, onBack: () -> Unit, onShare: (String, Uri) -> Unit, onPrint: (String, Uri) -> Unit, onOther: (Uri) -> Unit, onTool: (Int, Uri) -> Unit) {
     val c = Ink.colors
     val density = LocalDensity.current.density
     val screenW = LocalConfiguration.current.screenWidthDp
@@ -466,7 +476,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
     val bmSaver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")) { dst ->
         if (dst != null && uri != null) {
             scope.launch {
-                val r = withContext(Dispatchers.IO) { BookmarkExport.write(ctx, uri, marks, dst) }
+                val r = withContext(Dispatchers.IO) { BookmarkExport.write(ctx, cur ?: uri, marks, dst) }
                 Toast.makeText(
                     ctx,
                     when (r) {
@@ -496,7 +506,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
         if ((searchOpen || contentsOpen) && textInfo == null && !textFailed && uri != null) {
             textProgress = tr("Reading text...", "Читаю текст...")
             val r = withContext(Dispatchers.IO) {
-                PvText.load(ctx, uri, { a, b -> textProgress = tr("Reading text ", "Читаю текст ") + a + " / " + b }, { false })
+                PvText.load(ctx, cur ?: uri, { a, b -> textProgress = tr("Reading text ", "Читаю текст ") + a + " / " + b }, { false })
             }
             textProgress = null
             if (r == null) textFailed = true else textInfo = r
@@ -575,7 +585,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                     InkIcon(IconKind.SEARCH, c.text, Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                ScRound(Modifier.semantics { contentDescription = tr("Print", "Печать") }, onClick = { onPrint(st.name) }) {
+                ScRound(Modifier.semantics { contentDescription = tr("Print", "Печать") }, onClick = { onPrint(st.name, cur ?: uri!!) }) {
                     InkIcon(IconKind.PRINTER, c.text, Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(6.dp))
@@ -632,7 +642,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                     val jc = JobCancel()
                     importJob = jc
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { PdfImport.import(ctx, uri!!, st.name, jc) }
+                        val r = withContext(Dispatchers.IO) { PdfImport.import(ctx, (cur ?: uri)!!, st.name, jc) }
                         importing = false
                         importJob = null
                         val msg = when (r) {
@@ -652,9 +662,9 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
                 ScRow(tr("Bookmarks", "Закладки") + (if (marks.isEmpty()) "" else " (" + marks.size + ")")) { menu = false; bmOpen = true }
                 ScRow(tr("Reading look", "Вид чтения")) { menu = false; lookOpen = true }
                 ScRow(tr("Tools", "Инструменты")) { menu = false; tools = true }
-                ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name) }
-                ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name) }
-                ScRow(tr("Open in another app", "Открыть в другом приложении")) { menu = false; onOther() }
+                ScRow(tr("Share", "Поделиться")) { menu = false; onShare(st.name, cur ?: uri!!) }
+                ScRow(tr("Print", "Печать")) { menu = false; onPrint(st.name, cur ?: uri!!) }
+                ScRow(tr("Open in another app", "Открыть в другом приложении")) { menu = false; onOther(cur ?: uri!!) }
                 ScRow(tr("Document info", "О документе")) { menu = false; info = true }
             }
         }
@@ -666,7 +676,7 @@ private fun PvReader(st: PvState.Ready, uri: Uri?, onBack: () -> Unit, onShare: 
         )
     }
     if (tools) {
-        DocToolsDialog(onDismiss = { tools = false }, onPick = { id -> tools = false; onTool(id) })
+        DocToolsDialog(onDismiss = { tools = false }, onPick = { id -> tools = false; onTool(id, cur ?: uri!!) })
     }
     if (info) {
         ScDialog(

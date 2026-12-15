@@ -113,7 +113,9 @@ object ScanImg {
             if (rot != 0) {
                 val m = Matrix()
                 m.postRotate(rot.toFloat())
-                bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                val turned = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                if (turned !== bmp) bmp.recycle()
+                bmp = turned
             }
             return bmp
         } catch (e: Throwable) { Diag.handle(e);
@@ -171,10 +173,19 @@ object ScanImg {
             val raw = decode(p.raw, (maxSide * 1.4f).toInt()) ?: return null
             val c = p.corners
             var b: Bitmap = if (c != null) warp(raw, c, maxSide) else limit(raw, maxSide)
-            b = rotate(b, p.rot)
-            if (withFilter) b = applyFilter(b, p.filter)
+            if (b !== raw) raw.recycle()
+            // every picture that is replaced by the next step is released at once, so a long scan does not fill the memory
+            val turned = rotate(b, p.rot)
+            if (turned !== b) b.recycle()
+            b = turned
+            if (withFilter) {
+                val filtered = applyFilter(b, p.filter)
+                if (filtered !== b) b.recycle()
+                b = filtered
+            }
             if (withFilter && (p.sigs.isNotEmpty() || p.marks.isNotEmpty())) {
                 val mb = if (b.isMutable) b else b.copy(Bitmap.Config.ARGB_8888, true)
+                if (mb !== b) b.recycle()
                 val cv = Canvas(mb)
                 for (s in p.sigs) SigKit.draw(cv, s, mb.width.toFloat(), mb.height.toFloat())
                 if (p.marks.isNotEmpty()) MarkKit.draw(cv, p.marks, mb.width.toFloat(), mb.height.toFloat())
@@ -379,8 +390,11 @@ object ScanImg {
                 val c = p.corners
                 var b: Bitmap = if (c != null) warp(raw, c, ms) else limit(raw, ms)
                 if (raw !== b) raw.recycle()
-                b = rotate(b, p.rot)
-                return normalize(b, 3)
+                val turned = rotate(b, p.rot)
+                if (turned !== b) b.recycle()
+                val norm = normalize(turned, 3)
+                if (norm !== turned) turned.recycle()
+                return norm
             } catch (e: Throwable) { Diag.handle(e);
             }
         }

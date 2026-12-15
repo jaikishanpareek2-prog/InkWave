@@ -167,12 +167,15 @@ private class OfHolder(val r: PdfRenderer, val pfd: ParcelFileDescriptor, val di
         return synchronized(this) {
             try {
                 val p = r.openPage(i)
-                val h = (wPx.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
-                val b = Bitmap.createBitmap(wPx, h, Bitmap.Config.ARGB_8888)
-                b.eraseColor(android.graphics.Color.WHITE)
-                p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                p.close()
-                b
+                try {
+                    val h = (wPx.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
+                    val b = Bitmap.createBitmap(wPx, h, Bitmap.Config.ARGB_8888)
+                    b.eraseColor(android.graphics.Color.WHITE)
+                    p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    b
+                } finally {
+                    p.close()
+                }
             } catch (e: Throwable) { Diag.handle(e);
                 null
             }

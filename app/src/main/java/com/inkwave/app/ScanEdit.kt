@@ -120,6 +120,13 @@ class ScanEditActivity : ComponentActivity() {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     }
 
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putInt("idx", idx)
+        out.putString("name", scanName)
+        out.putString("auto", scanNameAuto)
+    }
+
     private fun page(): ScanPage {
         // the camera strip can delete pages while this screen is behind it
         val last = ScanSession.pages.size - 1
@@ -136,6 +143,12 @@ class ScanEditActivity : ComponentActivity() {
         }
         scanName = tr("Scan ", "Скан ") + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         scanNameAuto = scanName
+        if (b != null) {
+            // the screen was recreated (dark mode, font size, memory): keep the page and the name the person chose
+            idx = b.getInt("idx", 0).coerceIn(0, (ScanSession.pages.size - 1).coerceAtLeast(0))
+            b.getString("name")?.let { scanName = it }
+            b.getString("auto")?.let { scanNameAuto = it }
+        }
         val act = this
         setContent {
             InkWaveTheme(ThemeStore.load(act)) {
@@ -970,6 +983,7 @@ class ScanEditActivity : ComponentActivity() {
     private fun runOcr(lang: String) {
         val src = ocrSrc ?: return
         busyMsg = tr("Reading the text...", "Читаю текст...")
+        ocrJob?.cancel() // two taps in a row: the first reading is dropped, so it cannot overwrite the second
         val j = JobCancel()
         ocrJob = j
         cancelAction = { cancelOcr() }
@@ -1090,8 +1104,11 @@ class ScanEditActivity : ComponentActivity() {
         }
     }
 
+    private var cropSession = 0
+
     private fun openCrop() {
         val pg = page()
+        val session = ++cropSession
         cropBmp = null
         cropCorners = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
         showCrop = true
@@ -1100,6 +1117,8 @@ class ScanEditActivity : ComponentActivity() {
             val c = pg.corners
             val cc = c?.copyOf() ?: floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
             ui.post {
+                // a decode that belongs to a closed crop, or to another page, is thrown away
+                if (session != cropSession || !showCrop) { b?.recycle(); return@post }
                 cropCorners = cc
                 cropBmp = b
             }
@@ -1107,6 +1126,7 @@ class ScanEditActivity : ComponentActivity() {
     }
 
     private fun closeCrop() {
+        cropSession++
         showCrop = false
     }
 

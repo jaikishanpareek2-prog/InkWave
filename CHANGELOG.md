@@ -4,6 +4,15 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Steadier scanning and viewing (audit batch 2)
+- Scanning many pages uses much less memory: pictures that are replaced are released straight away.
+- Two quick taps on a text language no longer mix up the results; a crop that finishes late no longer lands on the wrong page.
+- The scan editor keeps your page and scan name when the screen restarts (dark mode, font size).
+- Camera releases its preview and background thread when you leave.
+- Password PDFs: after you enter the password, Search, Print, bookmarks and import use the readable copy.
+- PDFs from apps that give a stream (not a file) now open through a private copy.
+- Office pages that fail to draw no longer leak memory; closing a PDF while a page is drawing is safe.
+
 ### Safer data (audit batch 1)
 - Tags are no longer erased from My scans when you mark a favourite or move a scan.
 - A protected backup is never written unprotected: if the screen restarts while choosing where to save, nothing is saved and you are told.

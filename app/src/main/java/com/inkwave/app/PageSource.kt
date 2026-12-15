@@ -12,11 +12,13 @@ import java.io.FileOutputStream
 class PageSource private constructor(private val cache: File, val file: File, private val pfd: ParcelFileDescriptor, private val renderer: PdfRenderer) {
     val pageCount: Int = renderer.pageCount
     private val lock = Any()
+    private var closed = false
 
     class Locked : RuntimeException("locked")
 
     fun render(i: Int, long: Int): Bitmap? = try {
         synchronized(lock) {
+            if (closed) return@synchronized null
             val pg = renderer.openPage(i)
             try {
                 val sz = PdfImport.pixelSize(pg.width, pg.height, long)
@@ -33,8 +35,13 @@ class PageSource private constructor(private val cache: File, val file: File, pr
     }
 
     fun close() {
-        try { renderer.close() } catch (e: Throwable) { Diag.handle(e) }
-        try { pfd.close() } catch (e: Throwable) { Diag.handle(e) }
+        // wait for a page that is being drawn; PdfRenderer is not safe to close at the same time
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            try { renderer.close() } catch (e: Throwable) { Diag.handle(e) }
+            try { pfd.close() } catch (e: Throwable) { Diag.handle(e) }
+        }
         TempFiles.delete(file)
     }
 
@@ -50,6 +57,9 @@ class PageSource private constructor(private val cache: File, val file: File, pr
                 } catch (e: SecurityException) {
                     try { p.close() } catch (x: Throwable) { Diag.handle(x) }
                     throw Locked()
+                } catch (e: Throwable) {
+                    try { p.close() } catch (x: Throwable) { Diag.handle(x) }
+                    throw e
                 }
             } catch (e: Throwable) {
                 TempFiles.delete(f)

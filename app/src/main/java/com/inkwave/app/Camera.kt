@@ -589,8 +589,15 @@ class CameraActivity : ComponentActivity() {
         } catch (e: Exception) {
         }
         reader = null
+        try { previewSurf?.release() } catch (e: Exception) { }
+        previewSurf = null
         opening = false
         shooting = false
+    }
+
+    override fun onDestroy() {
+        try { detExec.shutdownNow() } catch (e: Exception) { }
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(req: Int, perms: Array<String>, res: IntArray) {
