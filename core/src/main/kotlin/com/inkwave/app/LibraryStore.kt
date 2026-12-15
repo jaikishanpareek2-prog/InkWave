@@ -54,7 +54,9 @@ object LibraryStore {
     private fun tmpOf(f: File) = File(f.parentFile, f.name + ".tmp")
 
     /** Returns true only when the new list is safely in place. On false the old list is untouched. */
-    fun write(file: File, s: LibState): Boolean {
+    fun write(file: File, s: LibState): Boolean = synchronized(this) { writeLocked(file, s) }
+
+    private fun writeLocked(file: File, s: LibState): Boolean {
         val tmp = tmpOf(file)
         try {
             FileOutputStream(tmp).use { o ->

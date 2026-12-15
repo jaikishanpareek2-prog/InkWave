@@ -43,8 +43,21 @@ class ScanPage(var raw: File, var corners: FloatArray?, var filter: Int, var rot
     val sigs = ArrayList<SigPlace>()
     val marks = ArrayList<MarkItem>()
 
+    // A copy for the editor gets its own raw photo, so deleting or retaking one page never breaks the other.
+    fun duplicate(): ScanPage {
+        val p = snap()
+        try {
+            val f = File(raw.parentFile, "copy_" + System.nanoTime() + "_" + raw.name)
+            raw.copyTo(f, true)
+            p.raw = f
+        } catch (e: Exception) { Diag.handle(e) }
+        return p
+    }
+
     fun snap(): ScanPage {
         val n = ScanPage(raw, corners?.copyOf(), filter, rot)
+        n.blur = blur
+        n.blurOff = blurOff
         n.auto = auto
         n.smart = smart
         n.sigs.addAll(sigs)

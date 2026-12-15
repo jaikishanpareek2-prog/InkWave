@@ -66,6 +66,13 @@ class BackupRestoreActivity : ComponentActivity() {
         if (uri != null) {
             val pw = createPw
             createPw = ""
+            if (pw.isEmpty()) {
+                // The screen was recreated while the file chooser was open, so the password is gone.
+                // Never write a plain backup under a protected name.
+                try { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) } catch (e: Throwable) { Diag.handle(e) }
+                android.widget.Toast.makeText(this, tr("The password was lost when the screen restarted. Nothing was saved. Please try again.", "Пароль потерялся при перезапуске экрана. Ничего не сохранено. Попробуйте ещё раз."), android.widget.Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
             runWork(tr("Creating protected backup…", "Создаю защищённую копию…")) {
                 BackupArchive.export(this, uri, pw)
                 tr("Protected backup saved. Keep your password safe.", "Защищённая копия сохранена. Сохраните пароль.")

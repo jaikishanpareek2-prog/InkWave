@@ -279,7 +279,7 @@ class CompareActivity : ComponentActivity() {
             val f = TempFiles.fresh(cacheDir, "cmp_report", ".pdf")
             try {
                 if (TextPdf.make(this, text, f) { cancel.cancelled }) {
-                    contentResolver.openOutputStream(u)?.use { o -> f.inputStream().use { it.copyTo(o) } }
+                    (contentResolver.openOutputStream(u) ?: throw java.io.IOException("no output")).use { o -> f.inputStream().use { it.copyTo(o) } }
                     ok = true
                 }
             } catch (e: Throwable) { Diag.handle(e);

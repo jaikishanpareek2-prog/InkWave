@@ -120,7 +120,13 @@ class ScanEditActivity : ComponentActivity() {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     }
 
-    private fun page(): ScanPage = ScanSession.pages[idx]
+    private fun page(): ScanPage {
+        // the camera strip can delete pages while this screen is behind it
+        val last = ScanSession.pages.size - 1
+        if (idx > last) idx = last
+        if (idx < 0) idx = 0
+        return ScanSession.pages[idx]
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -923,7 +929,7 @@ class ScanEditActivity : ComponentActivity() {
     }
 
     private fun duplicatePage() {
-        val cp = page().snap()
+        val cp = page().duplicate()
         ScanSession.pages.add(idx + 1, cp)
         idx += 1
         updateCounter()
@@ -1052,6 +1058,12 @@ class ScanEditActivity : ComponentActivity() {
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (ScanSession.pages.isEmpty()) {
+            toast(tr("No pages left", "Страниц не осталось"))
+            finish()
+            return
+        }
+        if (idx > ScanSession.pages.size - 1) { idx = ScanSession.pages.size - 1; updateCounter(); render(true) }
         if (res != RESULT_OK) return
         if (req == 61) {
             val sf = pendingSig
@@ -1203,6 +1215,10 @@ class ScanEditActivity : ComponentActivity() {
     }
 
     private fun save() {
+        if (ScanSession.idMode && ScanSession.pages.size > 2) {
+            toast(tr("ID card mode keeps two sides only. Remove the extra pages, or switch to a normal scan.", "В режиме удостоверения бывает две стороны. Удалите лишние страницы или выберите обычный скан."))
+            return
+        }
         busyMsg = tr("Saving your scan...", "Сохраняю скан...")
         val snap = ScanSession.pages.map { it.snap() }
         val id = "s" + System.currentTimeMillis()

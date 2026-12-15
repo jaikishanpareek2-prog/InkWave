@@ -1358,6 +1358,9 @@ object OfPdf {
 // ---------- entry points ----------
 
 object OfficeKit {
+    /** The version of a converted document that is written when the person saves; it sits next to the view copy. */
+    fun saveCopyOf(view: File) = File(view.parentFile, view.name + ".save.pdf")
+
     const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     val MIMES = arrayOf("*/*")
@@ -1403,7 +1406,7 @@ object OfficeKit {
                 } else if (n >= 4 && h[0] == '%'.code.toByte() && h[1] == 'P'.code.toByte() && h[2] == 'D'.code.toByte() && h[3] == 'F'.code.toByte()) {
                     // office_pdf_open: a PDF is shown as it is
                     FileOutputStream(outPdf).use { bis.copyTo(it) }
-                    outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
+                    outPdf.copyTo(OfficeKit.saveCopyOf(outPdf), true)
                     return OfResult(true, 3, "")
                 } else if (n < 4 || h[0] != 'P'.code.toByte() || h[1] != 'K'.code.toByte()) {
                     return OfResult(false, 0, "unsupported")
@@ -1423,13 +1426,13 @@ object OfficeKit {
                 val ob = r.book
                 if (od != null) {
                     if (!OfPdf.docToPdf(od, outPdf, true)) return OfResult(false, 4, "broken")
-                    val saveF = File(ctx.cacheDir, "office_save.pdf")
+                    val saveF = OfficeKit.saveCopyOf(outPdf)
                     if (!OfPdf.docToPdf(od, saveF, false)) outPdf.copyTo(saveF, true)
                     return OfResult(true, 4, "")
                 }
                 if (ob != null) {
                     if (!OfPdf.bookToPdf(ob, outPdf)) return OfResult(false, 5, "broken")
-                    outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
+                    outPdf.copyTo(OfficeKit.saveCopyOf(outPdf), true)
                     return OfResult(true, 5, "")
                 }
                 return OfResult(false, 0, if (r.error.isEmpty()) "broken" else r.error)
@@ -1437,14 +1440,14 @@ object OfficeKit {
             if (files.containsKey("word/document.xml")) {
                 val doc = OfDocx.parse(files)
                 if (!OfPdf.docToPdf(doc, outPdf, true)) return OfResult(false, 1, "broken")
-                val saveF = File(ctx.cacheDir, "office_save.pdf")
+                val saveF = OfficeKit.saveCopyOf(outPdf)
                 if (!OfPdf.docToPdf(doc, saveF, false)) outPdf.copyTo(saveF, true)
                 return OfResult(true, 1, "")
             }
             if (files.containsKey("xl/workbook.xml")) {
                 val book = OfXlsx.parse(files)
                 if (!OfPdf.bookToPdf(book, outPdf)) return OfResult(false, 2, "broken")
-                outPdf.copyTo(File(ctx.cacheDir, "office_save.pdf"), true)
+                outPdf.copyTo(OfficeKit.saveCopyOf(outPdf), true)
                 return OfResult(true, 2, "")
             }
             return OfResult(false, 0, "unsupported")

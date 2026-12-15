@@ -184,6 +184,8 @@ class InkWaveApplication : Application(), Application.ActivityLifecycleCallbacks
         AppLang.apply(this)
         // Temporary copies of documents from an earlier run are removed before any screen can make new ones.
         TempFiles.sweepAll(cacheDir)
+        // a restore cut off half way: put the original document back
+        BackupArchive.recoverInterrupted(filesDir)
         // one time: a saved Dark was most likely only the old default, so start from System
         try {
             val tp = getSharedPreferences("inkwave_theme", Context.MODE_PRIVATE)

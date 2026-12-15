@@ -677,8 +677,11 @@ class LibraryActivity : ComponentActivity() {
 
     internal fun libFile(): File = File(filesDir, "library.txt")
 
+    internal val loadedIds = HashSet<String>()
+
     internal fun loadLib() {
         val st = LibraryStore.read(libFile())
+        loadedIds.clear(); loadedIds.addAll(st.tags.keys)
         favs.clear()
         tagsOf.clear()
         folderOf.clear()
@@ -695,7 +698,13 @@ class LibraryActivity : ComponentActivity() {
         st.favs.addAll(favs)
         st.folderOf.putAll(folderOf)
         for ((k, v) in tagsOf) st.tags[k] = LinkedHashSet(v)
-        if (!LibraryStore.write(libFile(), st)) {
+        // one writer at a time, and fold in tags another writer (Smart scan) added since this screen loaded
+        val ok = synchronized(LibraryStore) {
+            val disk = try { LibraryStore.read(libFile()) } catch (e: Throwable) { null }
+            if (disk != null) for ((k, v) in disk.tags) if (!tagsOf.containsKey(k) && !loadedIds.contains(k) && !st.tags.containsKey(k)) st.tags[k] = LinkedHashSet(v)
+            LibraryStore.write(libFile(), st)
+        }
+        if (!ok) {
             toast(tr("Could not save your folders, tags and favourites", "Не удалось сохранить папки, теги и избранное"))
         }
     }

@@ -56,21 +56,48 @@ object BackupArchive {
         var lockedTemp: File? = null
         try {
             val temp = zipTemp
-            val manifest = buildString {
-                append("INKWAVE_BACKUP\t1\n")
-                files.forEach { (file, path) -> append(path).append('\t').append(file.length()).append('\t').append(hash(file)).append('\n') }
-            }
-            ZipOutputStream(FileOutputStream(temp).buffered()).use { zip ->
-                zip.putNextEntry(ZipEntry(MANIFEST))
-                zip.write(manifest.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-                files.forEach { (file, path) ->
-                    require(safe(path)) { "Unsafe file path." }
-                    zip.putNextEntry(ZipEntry(path))
-                    FileInputStream(file).use { it.copyTo(zip) }
-                    zip.closeEntry()
+            // A scan or library write can land while files are being copied. Each file is checked against the
+            // manifest as it goes into the archive; if one changed, the archive is built again.
+            var consistent = false
+            for (attempt in 0 until 4) {
+                val manifest = buildString {
+                    append("INKWAVE_BACKUP\t1\n")
+                    files.forEach { (file, path) -> append(path).append('\t').append(file.length()).append('\t').append(hash(file)).append('\n') }
                 }
+                val want = HashMap<String, Pair<Long, String>>()
+                manifest.lineSequence().drop(1).forEach { l ->
+                    val p = l.split('\t')
+                    if (p.size == 3) want[p[0]] = p[1].toLong() to p[2]
+                }
+                var same = true
+                ZipOutputStream(FileOutputStream(temp).buffered()).use { zip ->
+                    zip.putNextEntry(ZipEntry(MANIFEST))
+                    zip.write(manifest.toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                    files.forEach { (file, path) ->
+                        require(safe(path)) { "Unsafe file path." }
+                        zip.putNextEntry(ZipEntry(path))
+                        val md = MessageDigest.getInstance("SHA-256")
+                        var size = 0L
+                        try {
+                            FileInputStream(file).use { input ->
+                                val buf = ByteArray(32768)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    zip.write(buf, 0, n); md.update(buf, 0, n); size += n
+                                }
+                            }
+                        } catch (e: java.io.FileNotFoundException) { same = false }
+                        zip.closeEntry()
+                        val w = want[path]
+                        if (w == null || w.first != size || w.second != hex(md.digest())) same = false
+                    }
+                }
+                if (same) { consistent = true; break }
+                Thread.sleep(400)
             }
+            check(consistent) { "Your scans changed while the backup was running. Please try again." }
             val send = if (!password.isNullOrEmpty()) {
                 val enc = File.createTempFile("inkwave-backup", ".enc", context.cacheDir)
                 lockedTemp = enc
@@ -375,6 +402,26 @@ object BackupArchive {
             if (!File(scans, id).exists()) return id
             n++
         }
+    }
+
+    /**
+     * A restore that was cut off between its two renames leaves the original document only in the staging folder.
+     * Called when the app starts: puts such a document back, and clears leftovers.
+     */
+    fun recoverInterrupted(filesDir: File) {
+        try {
+            val staging = File(filesDir, ".restore-tmp")
+            if (!staging.isDirectory) return
+            val scans = File(filesDir, "scans")
+            staging.listFiles()?.forEach { f ->
+                if (f.name.endsWith(".old")) {
+                    val target = File(scans, f.name.removeSuffix(".old"))
+                    if (!target.exists()) { scans.mkdirs(); if (f.renameTo(target)) return@forEach }
+                    f.deleteRecursively()
+                } else f.deleteRecursively()
+            }
+            if (staging.list().isNullOrEmpty()) staging.delete()
+        } catch (e: Throwable) { Diag.handle(e) }
     }
 
     /** Swaps an existing document for the one in the backup. The old one is only removed after the new one is in place. */

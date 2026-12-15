@@ -508,7 +508,7 @@ class EditPdfActivity : ComponentActivity() {
         Thread {
             var ok = true
             try {
-                contentResolver.openOutputStream(u)?.use { o ->
+                (contentResolver.openOutputStream(u) ?: throw java.io.IOException("no output")).use { o ->
                     FileInputStream(src).use { it.copyTo(o) }
                 }
             } catch (t: Throwable) { Diag.handle(t);

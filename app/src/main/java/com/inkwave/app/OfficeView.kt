@@ -98,18 +98,19 @@ class OfficeActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (isFinishing) {
-            TempFiles.delete(File(cacheDir, "office_save.pdf"))
-            TempFiles.delete(File(cacheDir, "office_view.pdf"))
+            val v = pdfFile
+            if (v != null) { TempFiles.delete(OfficeKit.saveCopyOf(v)); TempFiles.delete(v) }
         }
     }
 
     private fun saveTo(u: Uri) {
-        val sv = File(cacheDir, "office_save.pdf")
-        val src = if (sv.exists()) sv else (pdfFile ?: return)
+        val view = pdfFile ?: return
+        val sv = OfficeKit.saveCopyOf(view)
+        val src = if (sv.exists()) sv else view
         Thread {
             var ok = true
             try {
-                contentResolver.openOutputStream(u)?.use { o ->
+                (contentResolver.openOutputStream(u) ?: throw java.io.IOException("no output")).use { o ->
                     FileInputStream(src).use { it.copyTo(o) }
                 }
             } catch (e: Exception) {
@@ -202,7 +203,7 @@ private fun OfficeScreen(uri: Uri?, onBack: () -> Unit, onReady: (File, String) 
             if (uri == null) {
                 OfState.Fail(ofMsg("unsupported"))
             } else {
-                val out = File(ctx.cacheDir, "office_view.pdf")
+                val out = TempFiles.fresh(ctx.cacheDir, "office_view", ".pdf")
                 val r = OfficeKit.load(ctx, uri, out)
                 if (r.ok) OfState.Ready(out, r.kind) else OfState.Fail(ofMsg(r.error))
             }

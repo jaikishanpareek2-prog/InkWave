@@ -71,7 +71,7 @@ class TranslateActivity : ComponentActivity() {
     private val textSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { u ->
         if (u != null) {
             try {
-                contentResolver.openOutputStream(u)?.use { it.write(shown().toByteArray(Charsets.UTF_8)) }
+                (contentResolver.openOutputStream(u) ?: throw java.io.IOException("no output")).use { it.write(shown().toByteArray(Charsets.UTF_8)) }
                 Toast.makeText(this, tr("Saved", "Сохранено"), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this, tr("Could not save", "Не удалось сохранить"), Toast.LENGTH_LONG).show()
@@ -312,7 +312,7 @@ class TranslateActivity : ComponentActivity() {
             val f = TempFiles.fresh(cacheDir, "tr_out", ".pdf")
             try {
                 if (TextPdf.make(this, text, f) { cancel.cancelled }) {
-                    contentResolver.openOutputStream(u)?.use { o -> f.inputStream().use { it.copyTo(o) } }
+                    (contentResolver.openOutputStream(u) ?: throw java.io.IOException("no output")).use { o -> f.inputStream().use { it.copyTo(o) } }
                     ok = true
                 }
             } catch (e: Throwable) { Diag.handle(e);

@@ -565,8 +565,10 @@ internal fun LibraryActivity.load() {
         runOnUiThread {
             if (gen != loadGen || isFinishing) return@runOnUiThread
             if (st != null) {
-                favs.clear(); folderOf.clear(); folders.clear()
+                favs.clear(); folderOf.clear(); folders.clear(); tagsOf.clear()
                 folders.addAll(st.folders); favs.addAll(st.favs); folderOf.putAll(st.folderOf)
+                for ((k, v) in st.tags) tagsOf[k] = LinkedHashSet(v)
+                loadedIds.clear(); loadedIds.addAll(st.tags.keys)
             }
             trashed.clear(); trashed.addAll(tr0)
             all.clear(); all.addAll(items)

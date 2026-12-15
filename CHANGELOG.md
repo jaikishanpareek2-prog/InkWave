@@ -4,6 +4,15 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Safer data (audit batch 1)
+- Tags are no longer erased from My scans when you mark a favourite or move a scan.
+- A protected backup is never written unprotected: if the screen restarts while choosing where to save, nothing is saved and you are told.
+- Backups are checked as they are written and rebuilt if a scan changed meanwhile, so they restore cleanly.
+- A restore cut off half way puts the original document back when the app starts.
+- Library file writes are done one at a time, and Smart scan tags are kept.
+- Scan editor: no crash after deleting pages in the camera strip; a copied page has its own photo; ID card mode warns when there are more than two pages.
+- Office documents each get their own temporary file; Save no longer says Saved when nothing was written (Office, Tools, Edit PDF, Main, Translate, Doc read, Compare).
+
 ### Motion and screen reader fixes
 - Motion and feel opens on its own page, not over Make it yours; Back returns to Accessibility.
 - Names for TalkBack: Home search field, App Lock delete key, Notifications back button.
