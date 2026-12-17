@@ -176,7 +176,7 @@ class TranslateActivity : ComponentActivity() {
                         if (need.isNotEmpty()) {
                             wasScanned = true
                             val pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
-                            val r = PdfRenderer(pfd)
+                            val r = try { PdfRenderer(pfd) } catch (e: Throwable) { try { pfd.close() } catch (x: Throwable) { }; throw e }
                             try {
                                 val sample = pages.filter { it.length >= 20 }.joinToString(" ")
                                 for ((k, idx) in need.withIndex()) {
@@ -195,7 +195,8 @@ class TranslateActivity : ComponentActivity() {
                                     }
                                 }
                             } finally {
-                                r.close()
+                                try { r.close() } catch (e: Throwable) { Diag.handle(e) }
+                                try { pfd.close() } catch (e: Throwable) { Diag.handle(e) }
                             }
                         }
                         text = pages.filter { it.isNotBlank() }.joinToString("\n\n")

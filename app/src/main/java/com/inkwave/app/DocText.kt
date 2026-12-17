@@ -70,7 +70,7 @@ object DocText {
                     if (need.isNotEmpty()) {
                         scanned = true
                         val pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
-                        val r = PdfRenderer(pfd)
+                        val r = try { PdfRenderer(pfd) } catch (e: Throwable) { try { pfd.close() } catch (x: Throwable) { }; throw e }
                         try {
                             val sample = pages.filter { it.length >= 20 }.joinToString(" ")
                             val lang = if (sample.isBlank()) "eng+rus" else TranslateLogic.guessReadCode(sample)

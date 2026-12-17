@@ -326,7 +326,7 @@ class EraseActivity : ComponentActivity() {
         Thread {
             var ok = true
             try {
-                contentResolver.openOutputStream(u)?.use { o -> b.compress(Bitmap.CompressFormat.JPEG, 95, o) } ?: run { ok = false }
+                contentResolver.openOutputStream(u)?.use { o -> if (!b.compress(Bitmap.CompressFormat.JPEG, 95, o)) ok = false } ?: run { ok = false }
             } catch (e: Exception) {
                 ok = false
             }

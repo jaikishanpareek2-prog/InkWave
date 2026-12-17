@@ -4,6 +4,13 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Honest results and leaks (audit batch 5)
+- Erase, Signature, PDF to pictures, Extract pictures and the phone check report say Saved only when the file was really written.
+- Merge, crop, layout and the other page tools fail clearly if a page cannot be drawn, instead of finishing with a page missing.
+- Clear temporary files leaves files used in the last 10 minutes alone, so an open viewer or running job is not broken.
+- Bookmarks no longer crash on an empty PDF; Recovery says so when a restore could not be written.
+- A corrupt PDF no longer leaves a file handle open in Translate, text reading and import.
+
 ### Crash and data fixes (audit batch 4)
 - Scanning a QR code with a broken mail link no longer crashes the app.
 - Camera: every shot is saved to the draft at once, so shots can be recovered if the app is killed.

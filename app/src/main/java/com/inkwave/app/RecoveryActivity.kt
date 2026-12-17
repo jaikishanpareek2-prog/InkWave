@@ -77,8 +77,8 @@ class RecoveryActivity : ComponentActivity() {
             st.folderOf[t.id] = fo
         }
         if (t.favorite) st.favs.add(t.id)
-        LibraryStore.write(libFile(), st)
-        toast(tr("Restored", "Восстановлено"))
+        val wrote = synchronized(LibraryStore) { LibraryStore.write(libFile(), st) }
+        toast(if (wrote) tr("Restored", "Восстановлено") else tr("Could not restore this scan", "Не получилось восстановить скан"))
         refresh()
     }
 

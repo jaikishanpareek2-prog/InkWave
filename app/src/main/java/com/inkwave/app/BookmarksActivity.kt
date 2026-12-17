@@ -283,7 +283,7 @@ class BookmarksActivity : ComponentActivity() {
                             val item = PDOutlineItem()
                             item.title = e.title
                             val d = PDPageFitDestination()
-                            d.page = doc.getPage(e.page.coerceIn(0, n - 1))
+                            d.page = doc.getPage(e.page.coerceIn(0, (n - 1).coerceAtLeast(0)))
                             item.destination = d
                             while (stack.size > e.level + 1) stack.removeAt(stack.size - 1)
                             stack[stack.size - 1].addLast(item)
@@ -387,7 +387,7 @@ class BookmarksActivity : ComponentActivity() {
         val e = edit ?: return
         val c = Ink.colors
         var title by androidx.compose.runtime.remember(e) { mutableStateOf(e.title) }
-        var page by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableIntStateOf(e.page.coerceIn(0, pageCount() - 1)) }
+        var page by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableIntStateOf(e.page.coerceIn(0, (pageCount() - 1).coerceAtLeast(0))) }
         ScDialog(
             title = if (e.index >= 0) tr("Edit bookmark", "Изменить закладку") else tr("New bookmark", "Новая закладка"),
             onDismiss = { edit = null },

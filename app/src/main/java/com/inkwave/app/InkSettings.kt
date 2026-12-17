@@ -258,7 +258,14 @@ private val BLOBS = arrayOf(
         InfoRow(RowPos.MIDDLE, IconKind.HOME, tr("Stored on this phone", "Хранятся на телефоне"), tr("Scans live in InkWave's own private folder.", "Сканы лежат в закрытой папке InkWave."))
         InkRow(RowPos.MIDDLE, tr("Printer", "Печать"), tr("PDF printing and system print options", "Печать PDF и параметры Android"), Modifier.inkClick { go(5) }, icon = { InkIcon(IconKind.PRINTER, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) }, action = true, chevron = true)
         InkRow(RowPos.LAST, tr("Clear temporary files", "Очистить временные файлы"), tr("Frees $cacheText of working copies. Your scans and PDFs are not touched.", "Освободит $cacheText рабочих копий. Ваши сканы и PDF не затрагиваются."), modifier = Modifier.inkClick {
-            try { for (k in ctx.cacheDir.listFiles() ?: emptyArray()) k.deleteRecursively() } catch (e: Exception) { Diag.handle(e) }
+            // only files that are not in use right now: an open viewer or a running job keeps its working copy
+            try {
+                val now = System.currentTimeMillis()
+                for (k in ctx.cacheDir.listFiles() ?: emptyArray()) {
+                    if (k == ScanDraft.file(ctx.cacheDir)) continue
+                    if (now - k.lastModified() > 10 * 60 * 1000L) k.deleteRecursively()
+                }
+            } catch (e: Exception) { Diag.handle(e) }
             cacheText = sizeText(dirSize(ctx.cacheDir))
             android.widget.Toast.makeText(ctx, tr("Temporary files cleared", "Временные файлы удалены"), android.widget.Toast.LENGTH_SHORT).show()
         }, action = true, chevron = false, icon = { InkIcon(IconKind.TRASH, Ink.colors.onPrimaryContainer, Modifier.size(24.dp)) })

@@ -138,7 +138,7 @@ class ExtractActivity : ComponentActivity() {
                     val png = bm.hasAlpha()
                     val ext = if (png) "png" else "jpg"
                     zip.putNextEntry(ZipEntry(ExtractLogic.imageName(ct.page, ct.onPage, ext)))
-                    if (png) bm.compress(Bitmap.CompressFormat.PNG, 100, zip) else bm.compress(Bitmap.CompressFormat.JPEG, 95, zip)
+                    if (!(if (png) bm.compress(Bitmap.CompressFormat.PNG, 100, zip) else bm.compress(Bitmap.CompressFormat.JPEG, 95, zip))) throw java.io.IOException("compress")
                     zip.closeEntry()
                     ct.saved++
                 } catch (e: OutOfMemoryError) {

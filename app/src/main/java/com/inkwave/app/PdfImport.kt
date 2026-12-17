@@ -63,6 +63,9 @@ object PdfImport {
             } catch (e: SecurityException) {
                 try { pfd.close() } catch (x: Exception) {}
                 return Result.Locked
+            } catch (e: Throwable) {
+                try { pfd.close() } catch (x: Exception) {}
+                throw e
             }
             try {
                 val count = r.pageCount

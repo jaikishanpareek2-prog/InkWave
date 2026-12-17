@@ -49,7 +49,7 @@ class DeviceCheckActivity : ComponentActivity() {
     private val saveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             try {
-                contentResolver.openOutputStream(uri)?.use { it.write(reportText.toByteArray()) }
+                (contentResolver.openOutputStream(uri) ?: throw java.io.IOException("no output")).use { it.write(reportText.toByteArray()) }
                 Toast.makeText(this, tr("Report saved", "Отчёт сохранён"), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this, tr("Could not save the report", "Не удалось сохранить отчёт"), Toast.LENGTH_SHORT).show()

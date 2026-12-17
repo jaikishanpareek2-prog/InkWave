@@ -561,7 +561,7 @@ internal fun ToolActivity.buildPdf(refs: List<PageRef>, overlay: ((Canvas, Int, 
             val sz = pageSize(pr.doc, pr.idx)
             val pw0 = sz[0]
             val ph0 = sz[1]
-            val bmp = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: continue
+            val bmp = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: return false  // a page that cannot be drawn is a failure, never a quiet gap
             val rot = ((pr.rot % 360) + 360) % 360
             val ow = if (rot % 180 == 0) pw0 else ph0
             val oh = if (rot % 180 == 0) ph0 else pw0
@@ -832,7 +832,7 @@ internal fun ToolActivity.buildCropImages(refs: List<PageRef>, flags: BooleanArr
         var n = 0
         for ((k, pr) in refs.withIndex()) {
             val sz = pageSize(pr.doc, pr.idx)
-            val bmp0 = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: continue
+            val bmp0 = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: return false  // a page that cannot be drawn is a failure, never a quiet gap
             val rot = ((pr.rot % 360) + 360) % 360
             val bmp = if (rot == 0) {
                 bmp0
@@ -990,7 +990,7 @@ internal fun ToolActivity.buildLayoutImages(refs: List<PageRef>, per: Int, paper
                 page = np
             }
             val cur = page ?: return false
-            val bmp = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: continue
+            val bmp = renderScaled(pr.doc, pr.idx, dpiScale(150f), PdfRenderer.Page.RENDER_MODE_FOR_PRINT) ?: return false
             val cell = cellOf(k, per, ss[0], ss[1])
             val s = min(cell[2] / bmp.width, cell[3] / bmp.height)
             val dw = bmp.width * s
@@ -1033,8 +1033,9 @@ internal fun ToolActivity.exportImages(tree: Uri) {
                 val name = "InkWave_" + stamp + "_" + (n + 1).toString().padStart(3, '0') + ".jpg"
                 val u = DocumentsContract.createDocument(contentResolver, parent, "image/jpeg", name)
                 if (u != null) {
-                    contentResolver.openOutputStream(u)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                    okCount++
+                    // counted as saved only when the picture was really written
+                    val wrote = try { contentResolver.openOutputStream(u)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) } == true } catch (e: Exception) { Diag.handle(e); false }
+                    if (wrote) okCount++
                 }
                 bmp.recycle()
                 val done = n + 1

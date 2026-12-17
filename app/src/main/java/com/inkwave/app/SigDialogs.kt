@@ -63,9 +63,14 @@ object SigDialogs {
                             Toast.makeText(act, tr("Please sign first", "Сначала распишись"), Toast.LENGTH_LONG).show()
                         } else {
                             val f = File(SigKit.dir(act), "sig_" + System.currentTimeMillis() + ".png")
-                            FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                            close()
-                            done(f)
+                            val wrote = try { FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (e: Exception) { Diag.handle(e); false }
+                            if (!wrote) {
+                                f.delete()
+                                Toast.makeText(act, tr("Could not save the signature", "Не получилось сохранить подпись"), Toast.LENGTH_LONG).show()
+                            } else {
+                                close()
+                                done(f)
+                            }
                         }
                     })
                 },
