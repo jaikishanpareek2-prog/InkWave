@@ -69,8 +69,13 @@ object ModelPacks {
         if (!verified(tmp, p)) return false
         val dst = fileOf(filesDir, p.lang)
         dst.parentFile?.mkdirs()
-        if (dst.exists() && !dst.delete()) return false
-        return tmp.renameTo(dst)
+        // The new file is put beside the old one first and then swapped in with one rename,
+        // so a failure never leaves the person without the language they already had.
+        val part = File(dst.parentFile, dst.name + ".part")
+        return try {
+            tmp.copyTo(part, true)
+            if (part.renameTo(dst)) { tmp.delete(); true } else { part.delete(); false }
+        } catch (e: java.io.IOException) { part.delete(); false }
     }
 
     /** Removing a language deletes its file. Removing a quality pack deletes the file too, and InkWave copies the bundled one back when needed. */

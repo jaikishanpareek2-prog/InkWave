@@ -27,11 +27,11 @@ object A11y {
     fun load(c: Context) {
         refresh(c)
         if (loaded) return
-        loaded = true
         try {
             val p = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             largeButtons = p.getBoolean("large", false)
             speakResults = p.getBoolean("speak", true)
+            loaded = true // only after a good read, so a failed first read is tried again
         } catch (e: Exception) { Diag.handle(e) }
     }
 

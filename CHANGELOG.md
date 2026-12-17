@@ -4,6 +4,13 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Smaller audit fixes (batch 6)
+- Form fill: typed values show in viewers that rebuild field looks.
+- Page size: a big margin on a small sheet no longer gives a blank page.
+- Backups with the maximum number of files restore (the file list limit was too small).
+- Downloading a language or quality pack never removes the pack you already have, and leaving the Models screen stops the download.
+- Erase pictures saved in the same minute no longer share a name; accessibility settings are read again after a failed first read.
+
 ### Honest results and leaks (audit batch 5)
 - Erase, Signature, PDF to pictures, Extract pictures and the phone check report say Saved only when the file was really written.
 - Merge, crop, layout and the other page tools fail clearly if a page cannot be drawn, instead of finishing with a page missing.

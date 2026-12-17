@@ -151,7 +151,7 @@ class EraseActivity : ComponentActivity() {
                     InkText(tr("Paint over what you want gone, then tap Erase.", "Закрась лишнее и нажми «Стереть»."), size = 13, color = c.subtle, maxLines = 2)
                 }
                 ScChip(tr("Save", "Сохранить")) {
-                    if (busy == null && bmp != null) saver.launch("InkWave_" + SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date()) + ".jpg")
+                    if (busy == null && bmp != null) saver.launch("InkWave_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg")
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {

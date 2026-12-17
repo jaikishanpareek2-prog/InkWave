@@ -124,14 +124,16 @@ class PageSizeActivity : ComponentActivity() {
                             val sw = if (rot == 90 || rot == 270) box.height else box.width
                             val sh = if (rot == 90 || rot == 270) box.width else box.height
                             val sheet = PageSizeLogic.sheet(base.first, base.second, sw, sh, o)
-                            val pl = PageSizeLogic.place(sw, sh, sheet.first, sheet.second, margin, md)
+                            // a margin can never eat the whole sheet (a small sheet with a big margin used to give a blank page)
+                            val mg = margin.coerceIn(0f, (minOf(sheet.first, sheet.second) / 2f - 1f).coerceAtLeast(0f))
+                            val pl = PageSizeLogic.place(sw, sh, sheet.first, sheet.second, mg, md)
                             val form = lu.importPageAsForm(sd, i)
                             val np = PDPage(PDRectangle(sheet.first, sheet.second))
                             nd.addPage(np)
                             PDPageContentStream(nd, np).use { cs ->
                                 // keep whatever lies outside the margins out of view when filling
-                                if (md == PageSizeLogic.FILL || margin > 0f) {
-                                    cs.addRect(margin, margin, sheet.first - 2 * margin, sheet.second - 2 * margin)
+                                if (md == PageSizeLogic.FILL || mg > 0f) {
+                                    cs.addRect(mg, mg, sheet.first - 2 * mg, sheet.second - 2 * mg)
                                     cs.clip()
                                 }
                                 cs.saveGraphicsState()

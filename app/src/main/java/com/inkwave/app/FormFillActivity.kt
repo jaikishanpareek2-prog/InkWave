@@ -259,6 +259,8 @@ class FormFillActivity : ComponentActivity() {
                                 bad.add(p.first.first)
                             }
                         }
+                        // viewers that rebuild the look of fields from their values show what was typed
+                        if (!flat) acro.setNeedAppearances(true)
                         if (flat) acro.flatten()
                     }
                     FileOutputStream(o).use { doc.save(it) }

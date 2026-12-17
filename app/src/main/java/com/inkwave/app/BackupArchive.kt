@@ -164,7 +164,7 @@ object BackupArchive {
                     require(count <= MAX_ENTRIES + 1 && !entry.isDirectory && safe(entry.name)) { "Invalid backup entry." }
                     if (!seenManifest) {
                         require(entry.name == MANIFEST) { "Not an InkWave backup." }
-                        val bytes = readBounded(zip, 2_000_000L)
+                        val bytes = readBounded(zip, 8_000_000L)
                         val lines = bytes.toString(Charsets.UTF_8).lines()
                         require(lines.firstOrNull() == "INKWAVE_BACKUP\t1") { "Unsupported backup version." }
                         lines.drop(1).filter { it.isNotBlank() }.forEach { line ->

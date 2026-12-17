@@ -34,6 +34,12 @@ class ModelsActivity : ComponentActivity() {
     private var done by mutableStateOf(0L)
     private var job: JobCancel? = null
 
+    override fun onDestroy() {
+        // leaving the screen stops a download that is still running
+        if (isFinishing) job?.cancel()
+        super.onDestroy()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         inkWindow()
