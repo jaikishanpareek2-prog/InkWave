@@ -158,6 +158,7 @@ class TranslateActivity : ComponentActivity() {
                         contentResolver.openInputStream(u)?.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } } ?: throw java.io.IOException("no input")
                         PDFBoxResourceLoader.init(applicationContext)
                         val pages = ArrayList<String>()
+                        if (!MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                         PDDocument.load(f).use { doc ->
                             val total = doc.numberOfPages
                             val n = minOf(total, MAX_PAGES)

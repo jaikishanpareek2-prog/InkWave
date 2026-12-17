@@ -135,6 +135,7 @@ class MetaActivity : ComponentActivity() {
                 val f = TempFiles.fresh(cacheDir, "meta_src", ".pdf")
                 contentResolver.openInputStream(u)?.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } }
                 srcFile = f
+                if (!MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                 PDDocument.load(f).use { doc ->
                     val info = doc.documentInformation
                     t = info.title ?: ""
@@ -195,6 +196,7 @@ class MetaActivity : ComponentActivity() {
             var out: File? = null
             try {
                 val o = TempFiles.fresh(cacheDir, "meta_out", ".pdf")
+                if (!MemGuard.pdfFits(src.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                 PDDocument.load(src).use { doc ->
                     val info = doc.documentInformation
                     info.title = t.ifEmpty { null }

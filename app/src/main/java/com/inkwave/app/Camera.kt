@@ -852,6 +852,7 @@ class CameraActivity : ComponentActivity() {
                 ScanSession.pages[ri] = ScanPage(f, corners, 0, 0)
             } else {
                 ScanSession.pages.add(ScanPage(f, corners, 0, 0))
+                ScanDraft.save(this)
             }
             updateUi()
             return
@@ -863,6 +864,7 @@ class CameraActivity : ComponentActivity() {
             return
         }
         ScanSession.pages.add(ScanPage(f, corners, 0, 0))
+                ScanDraft.save(this)
         updateUi()
         if (mode == 0) goEdit() else if (mode == 2 && ScanSession.pages.size >= 2) goEdit()
     }
@@ -936,9 +938,11 @@ class CameraActivity : ComponentActivity() {
     private fun copyUri(u: Uri): File? {
         try {
             val f = newRawFile()
-            contentResolver.openInputStream(u)?.use { i ->
-                FileOutputStream(f).use { o -> i.copyTo(o) }
-            }
+            val input = contentResolver.openInputStream(u)
+            if (input == null) { f.delete(); return null }
+            input.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } }
+            // an empty copy is a failed copy: never let the caller delete the person's original after it
+            if (f.length() == 0L) { f.delete(); return null }
             return f
         } catch (e: Exception) {
             return null
@@ -985,6 +989,7 @@ class CameraActivity : ComponentActivity() {
                         onShot(files[0], found[0])
                     } else {
                         for (i in files.indices) ScanSession.pages.add(ScanPage(files[i], found[i], 0, 0))
+                        ScanDraft.save(this)
                         updateUi()
                         if (files.isNotEmpty()) goEdit()
                     }

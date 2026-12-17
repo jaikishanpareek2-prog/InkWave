@@ -195,7 +195,7 @@ class BookmarksActivity : ComponentActivity() {
         editBmp = null
         val t = ++previewToken
         Thread {
-            val bm = src?.render(page.coerceIn(0, pageCount() - 1), 600)
+            val bm = try { src?.render(page.coerceIn(0, pageCount() - 1).coerceAtLeast(0), 600) } catch (e: Throwable) { Diag.handle(e); null }
             onUi { if (t == previewToken) editBmp = bm }
         }.start()
     }

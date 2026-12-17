@@ -4,6 +4,14 @@ All notable changes to InkWave. Development builds are published as pre-releases
 
 ## Unreleased
 
+### Crash and data fixes (audit batch 4)
+- Scanning a QR code with a broken mail link no longer crashes the app.
+- Camera: every shot is saved to the draft at once, so shots can be recovered if the app is killed.
+- Camera: an empty copy of a gallery photo is a failed copy, so your original is never deleted after it.
+- Meta, Form fill and Translate refuse a PDF too large for the phone's memory instead of crashing.
+- Sharing to InkWave reads the right item for one file or many.
+- Compare, Bookmarks and Clean no longer crash if the document closes while a page is drawing.
+
 ### Trash moved to Settings
 - The Trash chip is gone from My scans. Settings, Trash now holds deleted scans: tap one to restore it (with its folder and favourite mark) or delete it for good, or empty the whole Trash.
 

@@ -178,7 +178,7 @@ class CleanActivity : ComponentActivity() {
         Thread {
             val made = HashMap<Int, Bitmap>()
             for (p in need) {
-                val bm = s.render(p, 200) ?: continue
+                val bm = (try { s.render(p, 200) } catch (e: Throwable) { Diag.handle(e); null }) ?: continue
                 made[p] = bm
             }
             onUi { thumbs = thumbs + made }

@@ -163,6 +163,7 @@ class FormFillActivity : ComponentActivity() {
                 val f = TempFiles.fresh(cacheDir, "form_src", ".pdf")
                 contentResolver.openInputStream(u)?.use { i -> FileOutputStream(f).use { o -> i.copyTo(o) } }
                 srcFile = f
+                if (!MemGuard.pdfFits(f.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                 PDDocument.load(f).use { doc ->
                     pageCount = doc.numberOfPages
                     val acro = doc.documentCatalog.acroForm
@@ -219,6 +220,7 @@ class FormFillActivity : ComponentActivity() {
             var out: File? = null
             try {
                 val o = TempFiles.fresh(cacheDir, "form_out", ".pdf")
+                if (!MemGuard.pdfFits(src.length(), Runtime.getRuntime().maxMemory())) throw OutOfMemoryError("file too big")
                 PDDocument.load(src).use { doc ->
                     val acro = doc.documentCatalog.acroForm
                     if (acro != null) {

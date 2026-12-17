@@ -105,10 +105,16 @@ class ShareInActivity : ComponentActivity() {
 
     private fun collect(i: Intent): List<Uri> {
         val out = ArrayList<Uri>()
-        val one = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
-        if (one != null) out.add(one)
-        val many = IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
-        if (many != null) out.addAll(many)
+        // read the extra the sender really put there: one item for SEND, a list for SEND_MULTIPLE
+        try {
+            if (i.action == Intent.ACTION_SEND_MULTIPLE) {
+                val many = IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
+                if (many != null) out.addAll(many)
+            } else {
+                val one = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
+                if (one != null) out.add(one)
+            }
+        } catch (e: Throwable) { Diag.handle(e) }
         val cd = i.clipData
         if (out.isEmpty() && cd != null) for (k in 0 until cd.itemCount) cd.getItemAt(k).uri?.let { out.add(it) }
         return ShareInRules.limit(out)

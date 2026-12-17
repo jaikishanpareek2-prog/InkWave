@@ -232,7 +232,7 @@ class CompareActivity : ComponentActivity() {
         val i = if (v == 1) pageOld else pageNew
         shot = null
         Thread {
-            val bm = src?.render(i, 1400)
+            val bm = try { src?.render(i, 1400) } catch (e: Throwable) { Diag.handle(e); null }
             onUi { if (view == v && (if (v == 1) pageOld else pageNew) == i) shot = bm }
         }.start()
     }

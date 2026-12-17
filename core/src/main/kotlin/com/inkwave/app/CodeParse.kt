@@ -92,7 +92,9 @@ object CodeParse {
         val q = body.substringAfter('?', "")
         for (kv in q.split('&')) {
             val k = kv.substringBefore('=').lowercase(Locale.ROOT)
-            val v = java.net.URLDecoder.decode(kv.substringAfter('=', ""), "UTF-8")
+            val raw = kv.substringAfter('=', "")
+            // a broken escape (%zz, a lone %) must not crash the scanner: show the text as it is
+            val v = try { java.net.URLDecoder.decode(raw, "UTF-8") } catch (e: IllegalArgumentException) { raw }
             if (v.isEmpty()) continue
             if (k == "subject") f.add("Subject" to v) else if (k == "body") f.add("Message" to v)
         }
