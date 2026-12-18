@@ -41,8 +41,8 @@ fun SavedPdfDialog(act: Activity, uri: Uri, onClose: () -> Unit) {
         dismiss = { ScTextBtn(tr("Done", "Готово"), onClose) }
     ) {
         Column {
-            InkText(name, size = 14, weight = FontWeight.Medium, color = c.subtle, maxLines = 2)
-            Spacer(Modifier.height(6.dp))
+            FileCard(uri, name)
+            Spacer(Modifier.height(8.dp))
             ScRow(tr("Open", "Открыть")) {
                 onClose()
                 try {
