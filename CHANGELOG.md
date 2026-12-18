@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool Smart Split: cut a PDF every N pages, by file size, at bookmarks (named after them) or at blank pages; all parts in one zip.
 - New tool PDF to Word: makes an editable .docx on the phone with headings, paragraphs, bold text and pictures; scanned pages are read with OCR. Open or share when done.
 - Page pictures in Merge, Reorder and the other page tools now load right away: own workers, visible pages first, no more waiting behind saves, failed pictures retried.
 
