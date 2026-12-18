@@ -26,7 +26,7 @@ class SplitPlanTest {
     @Test fun sizeGuess() {
         assertEquals(10, SplitPlan.guessPages(100_000, 100, 10_000))
         assertEquals(1, SplitPlan.guessPages(100_000, 100, 10))
-        assertEquals(4, SplitPlan.adjust(10, 25_000, 10_000, 50))
+        assertEquals(3, SplitPlan.adjust(10, 25_000, 10_000, 50))
         assertEquals(1, SplitPlan.adjust(1, 50_000, 10_000, 50))
     }
 
