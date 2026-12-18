@@ -223,7 +223,7 @@ class ExtractActivity : ComponentActivity() {
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-                InkText(baseName, size = 17, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.text)
+                FileCard(intent.data, baseName)
                 Spacer(Modifier.height(14.dp))
                 InkText(tr("Text", "Текст"), size = 13, weight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.subtle)
                 InkText(tr("Saves all the words as a .txt file. Scans and photos are read on the phone, so mistakes are possible.", "Сохраняет все слова в файл .txt. Сканы и фото читаются на телефоне, возможны ошибки."), size = 14, color = c.subtle, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))

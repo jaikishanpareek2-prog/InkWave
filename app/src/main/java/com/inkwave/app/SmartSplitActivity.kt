@@ -272,7 +272,7 @@ class SmartSplitActivity : ComponentActivity() {
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-                InkText(baseName, size = 17, weight = FontWeight.Bold, color = c.text)
+                FileCard(intent.data, baseName)
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ScChip(tr("Every N pages", "Каждые N страниц"), selected = mode == 0) { mode = 0; note = "" }

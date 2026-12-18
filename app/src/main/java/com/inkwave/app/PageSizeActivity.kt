@@ -182,7 +182,7 @@ class PageSizeActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding()) {
             ScTopBar(tr("Page size", "Размер страниц")) { if (busy == null) finish() }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-                InkText(baseName, size = 17, weight = FontWeight.Bold, color = c.text)
+                FileCard(intent.data, baseName)
                 Spacer(Modifier.height(12.dp))
                 Label(tr("Sheet size", "Размер листа"))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

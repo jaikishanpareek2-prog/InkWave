@@ -229,7 +229,7 @@ class FlattenActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding()) {
             ScTopBar(tr("Flatten and fix", "Склеить и починить")) { if (busy == null) finish() }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-                InkText(baseName, size = 17, weight = FontWeight.Bold, color = c.text)
+                FileCard(intent.data, baseName)
                 Spacer(Modifier.height(14.dp))
                 val items = listOf(
                     Triple(0, tr("Fix a damaged PDF", "Починить повреждённый PDF"), tr("Rebuilds a file that will not open or shows errors, and checks that all pages are there.", "Пересобирает файл, который не открывается или даёт ошибки, и проверяет, что все страницы на месте.")),

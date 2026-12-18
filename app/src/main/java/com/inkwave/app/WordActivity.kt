@@ -149,7 +149,7 @@ class WordActivity : ComponentActivity() {
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-                InkText(baseName, size = 17, weight = FontWeight.Bold, color = c.text)
+                FileCard(intent.data, baseName)
                 Spacer(Modifier.height(10.dp))
                 InkText(
                     tr("Makes an editable .docx. Headings, paragraphs, bold text and pictures are kept. Scanned pages are read with OCR on the phone. Tables come out as plain text.", "Делает редактируемый .docx. Заголовки, абзацы, жирный текст и картинки сохраняются. Сканы читаются на телефоне через OCR. Таблицы будут обычным текстом."),
