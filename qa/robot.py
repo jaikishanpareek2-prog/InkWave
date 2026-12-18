@@ -553,7 +553,7 @@ def main():
     for a in manifest_activities():
         print("screen:", a, flush=True)
         sweep(a.split(".")[-1], a.split(".")[-1])
-    for t in range(0, 41):
+    for t in range(0, 42):
         sweep("Tool %d" % t, "ToolActivity", "--ei tool %d" % t)
     russian_pass()
     look_pass()

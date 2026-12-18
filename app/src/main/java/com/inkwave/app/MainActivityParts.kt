@@ -130,6 +130,13 @@ internal fun MainActivity.openTool(t: Tool) {
         startActivityForResult(ci, if (t.id == 39) 17 else 18)
         return
     }
+    if (t.id == 41) {
+        val wi = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        wi.addCategory(Intent.CATEGORY_OPENABLE)
+        wi.type = "application/pdf"
+        startActivityForResult(wi, 19)
+        return
+    }
     if (t.id == 37) {
         WebPageActivity.open(this)
         return
