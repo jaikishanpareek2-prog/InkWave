@@ -16,12 +16,13 @@ import kotlin.math.pow
 /**
  * The scan filters, done with OpenCV (the same library that finds the page edges).
  * Ids: 0 Original, 1 Auto, 2 Document, 3 Black and white, 4 Strong black and white, 5 Receipt,
- * 6 Whiteboard, 7 Book, 8 Vivid, 9 Soft, 10 Warm, 11 Cool, 12 Grey, 13 Sepia.
+ * 6 Whiteboard, 7 Book, 8 Vivid, 9 Soft, 10 Warm, 11 Cool, 12 Grey, 13 Sepia,
+ * 14 Magic colour, 15 Shadows out, 16 Sharp text.
  * Most paper filters start by "flattening": the paper colour is estimated on a small copy,
  * smoothed, and divided out, so shadows and uneven light disappear before the contrast is set.
  */
 object CvFilters {
-    const val COUNT = 14
+    const val COUNT = 17
 
     internal val ready: Boolean by lazy {
         try { OpenCVLoader.initLocal() } catch (e: Throwable) { Diag.handle(e); false }
@@ -51,6 +52,9 @@ object CvFilters {
                 10 -> gains(rgb, ::m, 1.07, 1.0, 0.90)
                 11 -> gains(rgb, ::m, 0.93, 1.0, 1.08)
                 12 -> grey(rgb, ::m)
+                14 -> magicColour(rgb, ::m)
+                15 -> shadowsOut(rgb, ::m)
+                16 -> sharpText(rgb, ::m)
                 else -> sepia(rgb, ::m)
             }
             val back = m()
@@ -254,6 +258,33 @@ object CvFilters {
         val moved = m()
         Core.add(out, Scalar(4.0, 4.0, 4.0, 0.0), moved)
         return moved
+    }
+
+    /** Colour kept, paper turned white, light made even, colours lifted. Like the "magic colour" of the big scanner apps. */
+    private fun magicColour(src: Mat, m: () -> Mat): Mat {
+        val flat = flatten(src, m, 1.0, true)
+        val g = gray(flat, m)
+        val lo = percentile(g, 0.015, m)
+        val stretched = levels(flat, min(lo, 100), 245, m)
+        return sharpen(saturate(stretched, 1.25, m), 0.6, m)
+    }
+
+    /** Only the shadows and uneven light go; the picture is not made harder or brighter. */
+    private fun shadowsOut(src: Mat, m: () -> Mat): Mat {
+        val flat = flatten(src, m, 1.0, true)
+        val soft = m()
+        Core.addWeighted(flat, 0.92, src, 0.08, 0.0, soft)
+        return soft
+    }
+
+    /** Grey page with clean white paper and crisp dark text, but still smooth, not pure black and white. */
+    private fun sharpText(src: Mat, m: () -> Mat): Mat {
+        val flat = flatten(src, m)
+        val g = gray(flat, m)
+        val lo = percentile(g, 0.03, m)
+        val stretched = levels(g, min(lo + 5, 130), 235, m)
+        val dark = gamma(stretched, 1.3, m)
+        return sharpen(toRgb(dark, m), 1.1, m)
     }
 
     private fun grey(src: Mat, m: () -> Mat): Mat = toRgb(gray(src, m), m)

@@ -75,8 +75,8 @@ object ScanSession {
     }
 }
 
-val FILTERS_EN = arrayOf("Original", "Auto", "Document", "Black and white", "Strong B&W", "Receipt", "Whiteboard", "Book", "Vivid", "Soft", "Warm", "Cool", "Grey", "Sepia")
-val FILTERS_RU = arrayOf("Оригинал", "Авто", "Документ", "Чёрно-белый", "Ч/б усиленный", "Чек", "Доска", "Книга", "Яркий", "Мягкий", "Тёплый", "Холодный", "Серый", "Сепия")
+val FILTERS_EN = arrayOf("Original", "Auto", "Document", "Black and white", "Strong B&W", "Receipt", "Whiteboard", "Book", "Vivid", "Soft", "Warm", "Cool", "Grey", "Sepia", "Magic colour", "Shadows out", "Sharp text")
+val FILTERS_RU = arrayOf("Оригинал", "Авто", "Документ", "Чёрно-белый", "Ч/б усиленный", "Чек", "Доска", "Книга", "Яркий", "Мягкий", "Тёплый", "Холодный", "Серый", "Сепия", "Магия цвета", "Без теней", "Чёткий текст")
 
 object ScanImg {
     fun rawDir(c: Context): File {
