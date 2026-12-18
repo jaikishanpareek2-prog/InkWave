@@ -106,8 +106,14 @@ class ToolActivity : ComponentActivity() {
     internal val docs = CopyOnWriteArrayList<Doc>()
     internal val pages = ArrayList<PageRef>()
     internal val exec = Executors.newSingleThreadExecutor()
-    internal val cache = LruCache<Int, Bitmap>(80)
+    internal val cache = LruCache<Int, Bitmap>(400)
     internal val pending = HashSet<Int>()
+    internal val failed = HashMap<Int, Int>()
+    // Page pictures have their own workers so saving never blocks them.
+    // Newest request first: the pages on screen now are drawn before the ones scrolled past.
+    internal val thumbQ = java.util.ArrayDeque<Pair<Int, PageRef>>()
+    internal val thumbPool = Executors.newFixedThreadPool(2)
+    @Volatile internal var thumbDead = false
     internal val ui = Handler(Looper.getMainLooper())
     internal var notifyQueued = false
     internal var tool = 0
@@ -457,21 +463,29 @@ class ToolActivity : ComponentActivity() {
         val key = pr.doc * 100000 + pr.idx
         val c = cache.get(key)
         if (c != null) return c
+        if ((failed[key] ?: 0) >= 3) return null
         if (pending.add(key)) {
-            exec.execute {
-                val bmp = try {
-                    renderScaled(pr.doc, pr.idx, { w, _ -> 260f / w }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                } catch (e: Exception) {
-                    null
-                }
-                ui.post {
-                    pending.remove(key)
-                    if (bmp != null) cache.put(key, bmp)
-                    queueNotify()
-                }
-            }
+            synchronized(thumbQ) { thumbQ.addFirst(key to pr) }
+            thumbPool.execute { runThumb() }
         }
         return null
+    }
+
+    private fun runThumb() {
+        val job = synchronized(thumbQ) { thumbQ.pollFirst() } ?: return
+        val key = job.first
+        val pr = job.second
+        if (thumbDead) return
+        val bmp = try {
+            renderScaled(pr.doc, pr.idx, { w, _ -> 260f / w }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        } catch (e: Throwable) {
+            null
+        }
+        ui.post {
+            pending.remove(key)
+            if (bmp != null) cache.put(key, bmp) else failed[key] = (failed[key] ?: 0) + 1
+            queueNotify()
+        }
     }
 
     internal fun queueNotify() {
@@ -484,7 +498,9 @@ class ToolActivity : ComponentActivity() {
     }
 
     internal fun renderScaled(di: Int, idx: Int, scaleFor: (Int, Int) -> Float, mode: Int): Bitmap? {
-        val page = docs[di].r.openPage(idx)
+        val rd = docs[di].r
+        synchronized(rd) {
+        val page = rd.openPage(idx)
         try {
             val sc = scaleFor(page.width, page.height)
             val bw = max(1, (page.width * sc).toInt())
@@ -498,14 +514,18 @@ class ToolActivity : ComponentActivity() {
         } finally {
             page.close()
         }
+        }
     }
 
     internal fun pageSize(di: Int, idx: Int): IntArray {
-        val page = docs[di].r.openPage(idx)
-        try {
-            return intArrayOf(page.width, page.height)
-        } finally {
-            page.close()
+        val rd = docs[di].r
+        synchronized(rd) {
+            val page = rd.openPage(idx)
+            try {
+                return intArrayOf(page.width, page.height)
+            } finally {
+                page.close()
+            }
         }
     }
 
@@ -810,6 +830,9 @@ class ToolActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        thumbDead = true
+        synchronized(thumbQ) { thumbQ.clear() }
+        thumbPool.shutdown()
         val fin = isFinishing
         busyMsg = null
         // Cleanup runs behind any work that is still going, so it is not cut off in the middle.
@@ -819,7 +842,7 @@ class ToolActivity : ComponentActivity() {
             if (fin) TempFiles.delete(out)
             for (dd in toClose) {
                 try {
-                    dd.r.close()
+                    synchronized(dd.r) { dd.r.close() }
                     dd.pfd.close()
                 } catch (e: Exception) {
                 }

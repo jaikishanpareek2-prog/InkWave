@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Page pictures in Merge, Reorder and the other page tools now load right away: own workers, visible pages first, no more waiting behind saves, failed pictures retried.
 
 ### Smaller audit fixes (batch 6)
 - Form fill: typed values show in viewers that rebuild field looks.
