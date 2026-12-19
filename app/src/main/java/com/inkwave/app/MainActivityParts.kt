@@ -130,6 +130,13 @@ internal fun MainActivity.openTool(t: Tool) {
         startActivityForResult(ci, if (t.id == 39) 17 else 18)
         return
     }
+    if (t.id == 43) {
+        val ei = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        ei.addCategory(Intent.CATEGORY_OPENABLE)
+        ei.type = "application/pdf"
+        startActivityForResult(ei, 21)
+        return
+    }
     if (t.id == 42) {
         val xi = Intent(Intent.ACTION_OPEN_DOCUMENT)
         xi.addCategory(Intent.CATEGORY_OPENABLE)
