@@ -9,7 +9,6 @@ This file is the plan for the Windows app. It lists every Android tool and featu
 - **PDF engine:** Apache PDFBox 3 on the JVM (Apache-2.0). The Android app uses the same PDFBox family, so results match.
 - **Separate Gradle build:** `windows/` has its own `settings.gradle.kts`. The Android build never sees it. Build with `./gradlew -p windows test` and `./gradlew -p windows createDistributable`.
 - **Output:** a portable zip with its own Java (no install needed) and an `.msi` installer, both built by the "InkWave for Windows" workflow on `windows-latest`.
-- **No scanner:** the Windows app has no scanner or camera scanning. It works with files and photos that already exist.
 - **Same rules as Android:** every tool works unlimited, for life, for everyone; offline first; English and Russian for everything visible; nothing uploaded unless the person chooses an online part.
 - **Licence:** GPLv3 like the Android app. MuPDF (AGPL) and other copyleft engines are not used without a decision.
 
@@ -74,7 +73,7 @@ This file is the plan for the Windows app. It lists every Android tool and featu
 | 43 | PDF to Excel | Turn tables into a spreadsheet | PDFBox words into the same table finder | core: TableDetect, XlsxWriter |
 | 45 | PDF to PowerPoint | Turn pages into editable slides | PDFBox words and pictures into the same slide writer | core: PptxLayout, PptxWriter |
 
-### Phase 3: photos, files and cloud
+### Phase 3: scanner, photos and cloud
 
 | Id | Tool | What it does | Windows way | Shared code |
 | --- | --- | --- | --- | --- |
@@ -96,7 +95,8 @@ This file is the plan for the Windows app. It lists every Android tool and featu
 | --- | --- |
 | Library of documents, folders, favourites | `LibraryStore` from core, files in the user folder |
 | Trash and drafts | `ScanTrash` from core, Settings page like Android |
-| Scanner and camera scan | **Not in the Windows app** (owner decision). Scanning stays on the phone. Windows only opens files and photos that already exist |
+| Scanner | Windows scanners through WIA (COM bridge). Hardest part, so last. Until then: import photos and PDFs, and the Enhance scan tool |
+| Camera scan | Webcam optional. Phone camera stays the main way to scan |
 | Backup and restore | `BackupArchive` logic moved from the app into core, same file format so a backup moves between phone and PC |
 | App lock | PIN only at first. Windows Hello later |
 | Themes, motion, shapes (Make it yours) | Material 3 colour roles; same theme file format, later |
@@ -118,6 +118,6 @@ This file is the plan for the Windows app. It lists every Android tool and featu
 
 ## Honest limits
 
-- Windows Hello and some picture models need Windows only code and real testing on a PC. There is no PC in this workflow, so these come last and will be shipped as "beta" until someone tests them.
+- Windows Hello, WIA scanning and some picture models need Windows only code and real testing on a PC. There is no PC in this workflow, so these come last and will be shipped as "beta" until someone tests them.
 - Web page to PDF needs Microsoft Edge. It is on all current Windows 10 and 11 computers.
 

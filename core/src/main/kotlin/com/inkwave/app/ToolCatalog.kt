@@ -5,7 +5,7 @@ package com.inkwave.app
  * Ids are the same as in the Android app (Main.kt). [phase] says when the Windows app gets the tool.
  */
 object ToolCatalog {
-    enum class Phase(val label: String) { P0("In the first version"), P1("Next: PDF page tools"), P2("Then: convert, edit and sign"), P3("Later: photos, files and cloud") }
+    enum class Phase(val label: String) { P0("In the first version"), P1("Next: PDF page tools"), P2("Then: convert, edit and sign"), P3("Later: scanner, photos and cloud") }
 
     enum class Group { PDF, CONVERT, EDIT, SAFE, SCAN, CLOUD }
 
