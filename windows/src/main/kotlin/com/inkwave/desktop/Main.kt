@@ -38,7 +38,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.inkwave.app.ToolCatalog
 
 /** Tools that already work in the Windows app. Every other tool in the catalog shows as "coming". */
-val READY = setOf(0, 42)
+val READY = setOf(0, 1, 2, 3, 7, 8, 15, 17, 32, 42)
 
 fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = "InkWave", state = rememberWindowState(width = 1100.dp, height = 720.dp)) {
@@ -80,6 +80,11 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
             else when (o) {
                 0 -> MergeScreen { open = null }
                 42 -> SplitScreen { open = null }
+                1, 2, 3, 15 -> PageEditorScreen(o, ToolCatalog.byId(o)?.let { tr(it.en, it.ru) } ?: "") { open = null }
+                17 -> CropScreen { open = null }
+                8 -> NumbersScreen { open = null }
+                32 -> HeaderFooterScreen { open = null }
+                7 -> WatermarkScreen { open = null }
                 else -> Unit
             }
         }

@@ -47,7 +47,7 @@ object Files {
 }
 
 @Composable
-private fun Page(title: String, back: () -> Unit, body: @Composable () -> Unit) {
+internal fun Page(title: String, back: () -> Unit, body: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(back) { Text(tr("Back", "Назад")) }
