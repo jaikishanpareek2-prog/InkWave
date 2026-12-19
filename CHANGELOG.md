@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Scan editor: new Adjust panel with Brightness, Contrast, Sharpness and Shadow removal sliders on top of any filter, live preview, Reset, same settings for all pages; saved in drafts.
 - Three new scan filters: Magic colour (colour kept, paper white, even light), Shadows out (only shadows go) and Sharp text (clean grey page, crisp text).
 - The "PDF saved" window of every page tool now shows the result: first page, page count and size.
 - Every single file tool (PDF to Word, Smart Split, Extract, Flatten, Page size) now opens with a file card: first page picture, page count and file size.

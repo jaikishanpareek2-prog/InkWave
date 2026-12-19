@@ -40,6 +40,8 @@ class ScanPage(var raw: File, var corners: FloatArray?, var filter: Int, var rot
     var smart = false
     var blur = 0
     var blurOff = false
+    /** Hand adjustments: brightness, contrast, sharpness, shadow removal. */
+    var adj = IntArray(4)
     val sigs = ArrayList<SigPlace>()
     val marks = ArrayList<MarkItem>()
 
@@ -58,6 +60,7 @@ class ScanPage(var raw: File, var corners: FloatArray?, var filter: Int, var rot
         val n = ScanPage(raw, corners?.copyOf(), filter, rot)
         n.blur = blur
         n.blurOff = blurOff
+        n.adj = adj.copyOf()
         n.auto = auto
         n.smart = smart
         n.sigs.addAll(sigs)
@@ -182,6 +185,11 @@ object ScanImg {
                 val filtered = applyFilter(b, p.filter)
                 if (filtered !== b) b.recycle()
                 b = filtered
+                if (p.adj.any { it != 0 }) {
+                    val adjusted = try { CvFilters.adjust(b, p.adj) } catch (e: Throwable) { Diag.handle(e); b }
+                    if (adjusted !== b) b.recycle()
+                    b = adjusted
+                }
             }
             if (withFilter && (p.sigs.isNotEmpty() || p.marks.isNotEmpty())) {
                 val mb = if (b.isMutable) b else b.copy(Bitmap.Config.ARGB_8888, true)

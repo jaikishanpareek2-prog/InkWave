@@ -67,6 +67,39 @@ object CvFilters {
         }
     }
 
+    /**
+     * Hand adjustments on top of any filter. [a] = brightness -100..100, contrast -100..100,
+     * sharpness 0..100, shadow removal 0..100. All zero returns the picture unchanged.
+     */
+    fun adjust(src: Bitmap, a: IntArray): Bitmap {
+        if (a.size < 4 || a.all { it == 0 }) return src
+        if (src.width < 16 || src.height < 16 || !ready) return src
+        val keep = ArrayList<Mat>()
+        fun m(): Mat { val x = Mat(); keep.add(x); return x }
+        try {
+            val rgba = m()
+            Utils.bitmapToMat(src, rgba)
+            var cur = m()
+            Imgproc.cvtColor(rgba, cur, Imgproc.COLOR_RGBA2RGB)
+            if (a[3] > 0) cur = flatten(cur, ::m, a[3].coerceIn(0, 100) / 100.0, true)
+            if (a[0] != 0 || a[1] != 0) {
+                val alpha = 1.0 + a[1].coerceIn(-100, 100) / 100.0 * 0.6
+                val beta = a[0].coerceIn(-100, 100) * 0.6 + 128.0 * (1.0 - alpha)
+                val o = m()
+                cur.convertTo(o, -1, alpha, beta)
+                cur = o
+            }
+            if (a[2] > 0) cur = sharpen(cur, a[2].coerceIn(0, 100) / 100.0 * 1.5, ::m)
+            val back = m()
+            Imgproc.cvtColor(cur, back, Imgproc.COLOR_RGB2RGBA)
+            val bmp = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+            Utils.matToBitmap(back, bmp)
+            return bmp
+        } finally {
+            for (x in keep) x.release()
+        }
+    }
+
     // ---------- building blocks ----------
 
     private fun odd(v: Int): Int { val a = max(3, v); return if (a % 2 == 0) a + 1 else a }

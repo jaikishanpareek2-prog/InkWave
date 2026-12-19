@@ -109,6 +109,9 @@ class ScanEditActivity : ComponentActivity() {
     private var cropCorners by mutableStateOf(floatArrayOf(0.04f, 0.04f, 0.96f, 0.04f, 0.96f, 0.96f, 0.04f, 0.96f))
     private var cropView: CropView? = null
     private var dlg by mutableStateOf<ScanDlg?>(null)
+    private var adjOpen by mutableStateOf(false)
+    private var adjTick by mutableStateOf(0)
+    private val adjRun = Runnable { render(false) }
     private var busyMsg by mutableStateOf<String?>(null)
     private var ocrText by mutableStateOf("")
     private var ocrLang by mutableStateOf("eng")
@@ -195,6 +198,7 @@ class ScanEditActivity : ComponentActivity() {
             Triple(tr("Earlier", "Раньше"), IconKind.BACK) { movePage(-1) },
             Triple(tr("Later", "Позже"), IconKind.CHEVRON) { movePage(1) },
             null,
+            Triple(tr("Adjust", "Настройка"), IconKind.SLIDERS) { adjOpen = !adjOpen },
             Triple(tr("Sign", "Подпись"), IconKind.PEN) { signMenu() },
             Triple(tr("Markup", "Пометки"), IconKind.MARKUP) { openMarkup() },
             Triple(tr("Read text", "Читать текст"), IconKind.TEXT) { readText() }
@@ -315,6 +319,37 @@ class ScanEditActivity : ComponentActivity() {
             }
         }
         val filters: @Composable () -> Unit = { 
+          if (adjOpen && pg != null && adjTick >= 0) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                val names = listOf(tr("Brightness", "Яркость"), tr("Contrast", "Контраст"), tr("Sharpness", "Резкость"), tr("Shadow removal", "Удаление теней"))
+                val lows = floatArrayOf(-100f, -100f, 0f, 0f)
+                for (k in 0..3) {
+                    val v = pg.adj[k]
+                    InkSlider(names[k] + (if (v != 0) "  $v" else ""), v.toFloat(), lows[k], 100f, null) { nv ->
+                        val iv = Math.round(nv)
+                        if (iv != pg.adj[k]) {
+                            pg.adj[k] = iv
+                            adjTick++
+                            ui.removeCallbacks(adjRun)
+                            ui.postDelayed(adjRun, 300)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScChoice(tr("Reset", "Сбросить"), false) {
+                        for (k in 0..3) pg.adj[k] = 0
+                        adjTick++
+                        render(false)
+                    }
+                    ScChoice(tr("Same for all pages", "Для всех страниц"), false) {
+                        for (o in pages) o.adj = pg.adj.copyOf()
+                        adjTick++
+                        toast(tr("Applied to all pages", "Применено ко всем страницам"))
+                    }
+                    ScChoice(tr("Done", "Готово"), false) { adjOpen = false }
+                }
+            }
+          } else
             LazyRow(
                 Modifier
                     .fillMaxWidth()

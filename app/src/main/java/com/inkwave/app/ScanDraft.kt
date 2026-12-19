@@ -52,7 +52,8 @@ object ScanDraft {
             b.append("P\t").append(esc(p.raw.name)).append('\t').append(floats(p.corners)).append('\t')
                 .append(p.filter).append('\t').append(p.rot).append('\t')
                 .append(if (p.auto) 1 else 0).append('\t').append(if (p.smart) 1 else 0).append('\t')
-                .append(p.blur).append('\t').append(if (p.blurOff) 1 else 0).append('\n')
+                .append(p.blur).append('\t').append(if (p.blurOff) 1 else 0).append('\t')
+                .append(p.adj.joinToString(",")).append('\n')
             for (s in p.sigs) {
                 b.append("G\t").append(esc(s.file.name)).append('\t').append(s.cx).append('\t').append(s.cy)
                     .append('\t').append(s.w).append('\t').append(s.rot).append('\n')
@@ -94,6 +95,8 @@ object ScanDraft {
                             pg.smart = f[6] == "1"
                             pg.blur = blur
                             pg.blurOff = f[8] == "1"
+                            val av = f.getOrNull(9)?.split(",")?.mapNotNull { it.toIntOrNull() }
+                            if (av != null && av.size == 4) pg.adj = av.map { it.coerceIn(-100, 100) }.toIntArray()
                             out.add(pg)
                             cur = pg
                         }
