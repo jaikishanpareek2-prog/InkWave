@@ -1,7 +1,7 @@
 name: InkWave for Windows
 on:
   push:
-    branches: [main]
+    branches: [windows]
     paths: ['windows/**', 'core/**', '.github/workflows/windows.yml']
   workflow_dispatch:
 permissions:
