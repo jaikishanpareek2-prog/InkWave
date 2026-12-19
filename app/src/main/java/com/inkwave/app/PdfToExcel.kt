@@ -17,7 +17,7 @@ object PdfToExcel {
 
     class Result(val pages: Int, val tables: Int, val sheets: Int, val scanned: Int)
 
-    private class Collector : PDFTextStripper() {
+    internal class Collector : PDFTextStripper() {
         val words = ArrayList<TableDetect.Word>()
         override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
             val tps = textPositions ?: return
@@ -26,9 +26,13 @@ object PdfToExcel {
             var x1 = 0f
             var top = 0f
             var bottom = 0f
+            var boldN = 0
+            var n = 0
             fun flush() {
-                if (sb.isNotBlank()) words.add(TableDetect.Word(sb.toString().trim(), x0, x1, top, bottom))
+                if (sb.isNotBlank()) words.add(TableDetect.Word(sb.toString().trim(), x0, x1, top, bottom, n > 0 && boldN * 2 > n))
                 sb = StringBuilder()
+                boldN = 0
+                n = 0
             }
             for (tp in tps) {
                 val u = tp.unicode ?: continue
@@ -37,6 +41,9 @@ object PdfToExcel {
                 if (sb.isNotEmpty() && tp.xDirAdj - x1 > size * 0.3f) flush()
                 if (sb.isEmpty()) { x0 = tp.xDirAdj; top = tp.yDirAdj - size; bottom = tp.yDirAdj }
                 sb.append(u)
+                n++
+                val fn = (tp.font?.name ?: "").lowercase()
+                if (fn.contains("bold") || fn.contains("black") || fn.contains("heavy")) boldN++
                 x1 = tp.xDirAdj + tp.widthDirAdj
             }
             flush()

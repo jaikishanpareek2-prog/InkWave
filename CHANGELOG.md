@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- New tool PDF to PowerPoint: one slide per page with real editable text boxes in place, pictures where they were, OCR for scanned pages (or keep them as pictures).
 - New tool Enhance scan: cleans every page of a scanned PDF (Magic colour, Sharp text, Shadows out, Document, Black and white), straightens tilted pages, shows page 1 before and after, saves a new PDF.
 - New tool PDF to Excel: finds tables by the layout of the text (and OCR for scans) and makes an .xlsx, one sheet per page, numbers as real numbers.
 - Scan editor: new Adjust panel with Brightness, Contrast, Sharpness and Shadow removal sliders on top of any filter, live preview, Reset, same settings for all pages; saved in drafts.

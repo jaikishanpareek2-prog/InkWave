@@ -147,13 +147,14 @@ val TOOLS = listOf(
     Tool(41, "PDF to Word", "PDF в Word", "Make an editable Word file", "Сделай редактируемый файл Word", SKY, CORAL, true),
     Tool(42, "Smart Split", "Умное разделение", "Cut by pages, size, bookmarks or blanks", "Режь по страницам, размеру, закладкам или пустым", AQUA, ORCHID, true),
     Tool(43, "PDF to Excel", "PDF в Excel", "Turn tables into a spreadsheet", "Таблицы из PDF в Excel", SKY, AQUA, true),
-    Tool(44, "Enhance scan", "Улучшить скан", "Clean and straighten scanned pages", "Очисти и выровняй сканы", ORCHID, SKY, true)
+    Tool(44, "Enhance scan", "Улучшить скан", "Clean and straighten scanned pages", "Очисти и выровняй сканы", ORCHID, SKY, true),
+    Tool(45, "PDF to PowerPoint", "PDF в PowerPoint", "Turn pages into editable slides", "Страницы PDF в слайды", CORAL, ORCHID, true)
 )
 
 // Headers say what you can do here; the short chip names are only for filtering.
 val SECTIONS = listOf(
     Triple("Arrange your pages", "Наведите порядок в страницах", listOf(0, 1, 42, 2, 3, 15, 17, 18)),
-    Triple("Change the file type", "Смените формат файла", listOf(4, 5, 41, 43, 14, 37)),
+    Triple("Change the file type", "Смените формат файла", listOf(4, 5, 41, 43, 45, 14, 37)),
     Triple("Change and mark up", "Правка и пометки", listOf(16, 44, 6, 7, 8, 32, 33, 36, 38, 39, 12, 19, 20, 23, 26, 31)),
     Triple("Keep it private", "Защитите документ", listOf(9, 10, 11, 29, 40, 27)),
     Triple("Put it on paper", "Вывод на бумагу", listOf(13)),
@@ -321,6 +322,9 @@ class MainActivity : ComponentActivity() {
         } else if (req == 12) {
             val u = data.data
             if (u != null) BookmarksActivity.open(this, u)
+        } else if (req == 23) {
+            val u = data.data
+            if (u != null) PptxActivity.open(this, u)
         } else if (req == 22) {
             val u = data.data
             if (u != null) EnhanceActivity.open(this, u)

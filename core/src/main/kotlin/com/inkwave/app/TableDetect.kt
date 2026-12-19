@@ -2,7 +2,7 @@ package com.inkwave.app
 
 /** Finds tables in the words of a PDF page: lines first, then the empty vertical "rivers" that separate columns. */
 object TableDetect {
-    class Word(val text: String, val x0: Float, val x1: Float, val top: Float, val bottom: Float) {
+    class Word(val text: String, val x0: Float, val x1: Float, val top: Float, val bottom: Float, val bold: Boolean = false) {
         val size: Float get() = (bottom - top).coerceAtLeast(1f)
     }
 
