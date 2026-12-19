@@ -100,6 +100,62 @@ object CvFilters {
         }
     }
 
+    /** Straightens a slightly tilted page (up to 8 degrees) by finding the angle where the text lines are sharpest. */
+    fun deskew(src: Bitmap): Bitmap {
+        if (src.width < 64 || src.height < 64 || !ready) return src
+        val keep = ArrayList<Mat>()
+        fun m(): Mat { val x = Mat(); keep.add(x); return x }
+        try {
+            val rgba = m()
+            Utils.bitmapToMat(src, rgba)
+            val g = m()
+            Imgproc.cvtColor(rgba, g, Imgproc.COLOR_RGBA2GRAY)
+            val sc = min(1.0, 700.0 / max(g.cols(), g.rows()))
+            val small = m()
+            Imgproc.resize(g, small, Size(), sc, sc, Imgproc.INTER_AREA)
+            val bin = m()
+            Imgproc.GaussianBlur(small, small, Size(3.0, 3.0), 0.0)
+            Imgproc.threshold(small, bin, 0.0, 255.0, Imgproc.THRESH_BINARY_INV or Imgproc.THRESH_OTSU)
+            val ink = Core.countNonZero(bin).toDouble() / (bin.cols() * bin.rows())
+            if (ink < 0.004 || ink > 0.45) return src
+            fun score(deg: Double): Double {
+                val rot = m()
+                val mat = Imgproc.getRotationMatrix2D(org.opencv.core.Point(bin.cols() / 2.0, bin.rows() / 2.0), deg, 1.0)
+                Imgproc.warpAffine(bin, rot, mat, bin.size(), Imgproc.INTER_NEAREST)
+                mat.release()
+                val rows = m()
+                Core.reduce(rot, rows, 1, Core.REDUCE_SUM, CvType.CV_32S)
+                val buf = IntArray(rows.rows())
+                rows.get(0, 0, buf)
+                var sum = 0.0
+                for (v in buf) sum += v
+                val mean = sum / buf.size
+                var varr = 0.0
+                for (v in buf) varr += (v - mean) * (v - mean)
+                return varr
+            }
+            var best = 0.0
+            var bestScore = score(0.0)
+            var a = -8.0
+            while (a <= 8.0) { val sc2 = score(a); if (sc2 > bestScore) { bestScore = sc2; best = a }; a += 0.5 }
+            val c0 = best
+            a = c0 - 0.5
+            while (a <= c0 + 0.5) { val sc2 = score(a); if (sc2 > bestScore) { bestScore = sc2; best = a }; a += 0.1 }
+            if (Math.abs(best) < 0.3) return src
+            val full = m()
+            Utils.bitmapToMat(src, full)
+            val mat = Imgproc.getRotationMatrix2D(org.opencv.core.Point(full.cols() / 2.0, full.rows() / 2.0), best, 1.0)
+            val out = m()
+            Imgproc.warpAffine(full, out, mat, full.size(), Imgproc.INTER_LINEAR, Core.BORDER_CONSTANT, Scalar(255.0, 255.0, 255.0, 255.0))
+            mat.release()
+            val bmp = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+            Utils.matToBitmap(out, bmp)
+            return bmp
+        } finally {
+            for (x in keep) x.release()
+        }
+    }
+
     // ---------- building blocks ----------
 
     private fun odd(v: Int): Int { val a = max(3, v); return if (a % 2 == 0) a + 1 else a }
