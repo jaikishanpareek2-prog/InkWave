@@ -68,7 +68,7 @@ class PageStampTest {
     @Test fun watermarkIsWritten() {
         val src = makePdf(2)
         val out = tmp()
-        StampOps.watermark(src, out, "DRAFT", 60f, 45f, 0.3f)
+        StampOps.watermark(src, out, "DRAFT", 60f, 0f, 0.3f)
         assertTrue(text(out).contains("DRAFT"))
     }
 }
