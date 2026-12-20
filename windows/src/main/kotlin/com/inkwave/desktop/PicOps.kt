@@ -52,7 +52,7 @@ object PicOps {
             val r = PDFRenderer(d)
             val base = src.nameWithoutExtension
             for (p in pages) {
-                val img = r.renderImageWithDPI(p, dpi.toFloat(), if (format == "jpg") java.awt.image.ImageType.RGB else java.awt.image.ImageType.RGB)
+                val img = r.renderImageWithDPI(p, dpi.toFloat(), if (format == "jpg") org.apache.pdfbox.rendering.ImageType.RGB else org.apache.pdfbox.rendering.ImageType.RGB)
                 val f = File(dir, "$base-${(p + 1).toString().padStart(3, '0')}.$format")
                 require(ImageIO.write(img, if (format == "jpg") "jpg" else "png", f)) { "Cannot write $format" }
                 res.add(f)
