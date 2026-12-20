@@ -23,7 +23,7 @@ class CheckOpsTest {
                 val p = PDPage(PDRectangle.A4); d.addPage(p)
                 if (t != null) PDPageContentStream(d, p).use { cs ->
                     cs.beginText(); cs.setFont(PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 40f); cs.newLineAtOffset(60f, 600f); cs.showText(t); cs.endText()
-                    cs.addRect(60f, 300f, 300f, 200f); cs.fill()
+                    if (t == "Two") cs.addRect(300f, 100f, 200f, 300f) else cs.addRect(60f, 300f, 300f, 200f); cs.fill()
                 }
             }
             d.save(f)
