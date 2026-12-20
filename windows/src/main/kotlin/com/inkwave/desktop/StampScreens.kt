@@ -20,7 +20,7 @@ import java.io.File
 
 /** Picks a file, runs [work] on it and shows the honest result. Shared by the form tools. */
 @Composable
-private fun FileJob(label: String, suffix: String, note: String, onNote: (String) -> Unit, file: File?, onFile: (File) -> Unit, work: (File, File) -> Unit) {
+internal fun FileJob(label: String, suffix: String, note: String, onNote: (String) -> Unit, file: File?, onFile: (File) -> Unit, work: (File, File) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button({ Files.pick(tr("Choose a PDF", "Выберите PDF"), false).firstOrNull()?.let { onFile(it); onNote("") } }) { Text(tr("Choose PDF", "Выбрать PDF")) }
         Button({
@@ -40,7 +40,7 @@ private fun FileJob(label: String, suffix: String, note: String, onNote: (String
     if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
 }
 
-private fun num(s: String, d: Float = 0f): Float = s.replace(',', '.').toFloatOrNull() ?: d
+internal fun num(s: String, d: Float = 0f): Float = s.replace(',', '.').toFloatOrNull() ?: d
 
 @Composable
 fun CropScreen(back: () -> Unit) {

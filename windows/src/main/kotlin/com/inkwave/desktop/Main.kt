@@ -38,7 +38,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.inkwave.app.ToolCatalog
 
 /** Tools that already work in the Windows app. Every other tool in the catalog shows as "coming". */
-val READY = setOf(0, 1, 2, 3, 7, 8, 15, 17, 32, 42)
+val READY = setOf(0, 1, 2, 3, 6, 7, 8, 9, 10, 15, 17, 18, 23, 32, 35, 38, 40, 42)
 
 fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = "InkWave", state = rememberWindowState(width = 1100.dp, height = 720.dp)) {
@@ -85,6 +85,14 @@ fun App(dark: Boolean, setDark: (Boolean) -> Unit) {
                 8 -> NumbersScreen { open = null }
                 32 -> HeaderFooterScreen { open = null }
                 7 -> WatermarkScreen { open = null }
+                9 -> ProtectScreen { open = null }
+                10 -> UnlockScreen { open = null }
+                6 -> CompressScreen { open = null }
+                23 -> DetailsScreen { open = null }
+                38 -> PageSizeScreen { open = null }
+                18 -> LayoutScreen { open = null }
+                35 -> ExtractScreen { open = null }
+                40 -> AttachmentsScreen { open = null }
                 else -> Unit
             }
         }

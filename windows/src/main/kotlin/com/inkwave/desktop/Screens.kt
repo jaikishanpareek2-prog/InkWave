@@ -37,6 +37,13 @@ object Files {
         return d.files?.toList() ?: emptyList()
     }
 
+    fun pickAny(title: String): List<File> {
+        val d = FileDialog(null as Frame?, title, FileDialog.LOAD)
+        d.isMultipleMode = true
+        d.isVisible = true
+        return d.files?.toList() ?: emptyList()
+    }
+
     fun saveAs(title: String, name: String): File? {
         val d = FileDialog(null as Frame?, title, FileDialog.SAVE)
         d.file = name
