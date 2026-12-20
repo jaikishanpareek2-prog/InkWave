@@ -14,6 +14,19 @@ import java.util.zip.ZipOutputStream
 object PdfOps {
     fun pageCount(f: File): Int = Loader.loadPDF(f).use { it.numberOfPages }
 
+    /** "1-3,5" gives zero based pages 0,1,2,4. Pages outside the file are an error. */
+    fun parseRange(text: String, count: Int): List<Int> {
+        val out = LinkedHashSet<Int>()
+        for (part in text.split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }) {
+            val ab = part.split('-')
+            val a = ab[0].toIntOrNull()
+            val b = if (ab.size == 1) a else ab.getOrNull(1)?.toIntOrNull()
+            require(ab.size <= 2 && a != null && b != null && a >= 1 && b >= a && b <= count) { part }
+            for (i in a..b) out.add(i - 1)
+        }
+        return out.toList()
+    }
+
     /** Joins the files in the given order. The sources are never changed. */
     fun merge(files: List<File>, out: File) {
         require(files.size >= 2) { "Need two or more PDFs" }
