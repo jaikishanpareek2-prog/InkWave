@@ -3,7 +3,6 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
-- Windows app foundation: plan and full tool list in docs/WINDOWS.md, shared ToolCatalog in core, separate windows/ build with a PDF engine (merge, smart split) and a new workflow that builds a portable zip and an installer.
 - New tool PDF to PowerPoint: one slide per page with real editable text boxes in place, pictures where they were, OCR for scanned pages (or keep them as pictures).
 - New tool Enhance scan: cleans every page of a scanned PDF (Magic colour, Sharp text, Shadows out, Document, Black and white), straightens tilted pages, shows page 1 before and after, saves a new PDF.
 - New tool PDF to Excel: finds tables by the layout of the text (and OCR for scans) and makes an .xlsx, one sheet per page, numbers as real numbers.
