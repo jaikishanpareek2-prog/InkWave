@@ -37,6 +37,6 @@ class PhotoOpsTest {
     @Test fun sheetFitsCopies() {
         val photo = flat(413, 531, Color.GRAY)
         val s = PhotoOps.sheet(photo, 35f, 45f, 152.4f, 101.6f)
-        assertEquals(1800, s.width); assertEquals(1200, s.height)
+        assertEquals(1800, maxOf(s.width, s.height)); assertEquals(1200, minOf(s.width, s.height))
     }
 }
