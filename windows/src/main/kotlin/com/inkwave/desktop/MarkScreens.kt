@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,7 +45,7 @@ import java.io.File
 
 /** A page picture with page buttons. Dragging on it draws a box, given back in fractions of the page. */
 @Composable
-internal fun PagePreview(file: File, pages: Int, page: Int, onPage: (Int) -> Unit, overlays: List<RedactLogic.Box>, color: Color, onBox: (RedactLogic.Box) -> Unit) {
+internal fun PagePreview(file: File, pages: Int, page: Int, onPage: (Int) -> Unit, overlays: List<RedactLogic.Box>, color: Color, onTap: ((Float, Float) -> Unit)? = null, onBox: (RedactLogic.Box) -> Unit) {
     val bmp = remember(file, page) {
         try { Loader.loadPDF(file).use { PDFRenderer(it).renderImageWithDPI(page, 80f, ImageType.RGB).toComposeImageBitmap() } } catch (e: Exception) { null }
     }
@@ -60,6 +61,7 @@ internal fun PagePreview(file: File, pages: Int, page: Int, onPage: (Int) -> Uni
     val ratio = bmp.height.toFloat() / bmp.width
     Box(Modifier.width(560.dp).height((560 * ratio).dp).border(1.dp, Color.Gray)
         .onSizeChanged { size = it }
+        .pointerInput(page, onTap != null) { if (onTap != null) detectTapGestures { if (size.width > 1) onTap(it.x / size.width, it.y / size.height) } }
         .pointerInput(page) {
             detectDragGestures(
                 onDragStart = { a = it; b = it },

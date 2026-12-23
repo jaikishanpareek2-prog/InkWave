@@ -83,3 +83,32 @@ fun WebScreen(back: () -> Unit) {
         if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
     }
 }
+
+@Composable
+fun OfficeScreen(back: () -> Unit) {
+    var file by remember { mutableStateOf<File?>(null) }
+    var note by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Page(tr("Word & Excel", "Word и Excel"), back) {
+        Text(tr("Turns a Word (.docx) or Excel (.xlsx) file into a PDF. If LibreOffice is installed it is used for the best look; otherwise InkWave draws text, headings, tables and pictures itself.", "Превращает файл Word (.docx) или Excel (.xlsx) в PDF. Если установлен LibreOffice, он даёт лучший вид; иначе InkWave рисует текст, заголовки, таблицы и картинки сам."))
+        Button({
+            Files.pickAny(tr("Choose a Word or Excel file", "Выберите файл Word или Excel")).firstOrNull { it.extension.lowercase() in setOf("docx", "xlsx") }?.let { file = it; note = "" }
+                ?: run { note = tr("Choose a .docx or .xlsx file.", "Выберите файл .docx или .xlsx.") }
+        }) { Text(tr("Choose file", "Выбрать файл")) }
+        file?.let { Text(it.name) }
+        Button({
+            val f = file
+            if (f == null) note = tr("Choose a file first.", "Сначала выберите файл.")
+            else if (!busy) Files.saveAs(tr("Save PDF", "Сохранить PDF"), f.nameWithoutExtension + ".pdf")?.let { out ->
+                busy = true; note = tr("Working…", "Работаю…")
+                kotlin.concurrent.thread {
+                    note = try { val lo = OfficeOps.toPdf(f, out); tr("Saved ${out.name}", "Сохранено: ${out.name}") + (if (lo) "" else tr(". Drawn by InkWave, fonts and layout may differ from Office.", ". Нарисовано InkWave, шрифты и вёрстка могут отличаться от Office.")) }
+                    catch (e: IllegalArgumentException) { tr("This file could not be read. Is it a real .docx or .xlsx?", "Не удалось прочитать файл. Это точно .docx или .xlsx?") }
+                    catch (e: Exception) { tr("The PDF could not be made.", "Не удалось создать PDF.") }
+                    busy = false
+                }
+            }
+        }) { Text(tr("Save as PDF", "Сохранить как PDF")) }
+        if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
+    }
+}
