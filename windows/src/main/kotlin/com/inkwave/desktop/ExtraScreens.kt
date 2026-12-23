@@ -13,6 +13,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -224,6 +225,81 @@ fun EnhanceScreen(back: () -> Unit) {
                 }
             }
         }) { Text(tr("Save enhanced PDF", "Сохранить улучшенный PDF")) }
+        if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+fun LanguagesScreen(back: () -> Unit) {
+    var note by remember { mutableStateOf("") }
+    var tick by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf("") }
+    Page(tr("Scan languages", "Языки сканера"), back) {
+        Text(tr("English and Russian come with the app. More languages are downloaded once from the official Tesseract files and checked before they are used. Needs internet for the download only.", "Английский и русский уже есть в приложении. Остальные языки скачиваются один раз из официальных файлов Tesseract и проверяются перед использованием. Интернет нужен только для скачивания."))
+        OcrOps.ensureBase()
+        key(tick) {
+            for (p in com.inkwave.app.ModelPacks.ALL) {
+                val has = com.inkwave.app.ModelPacks.installed(OcrOps.home, p) || (!p.quality && OcrOps.installedCodes().contains(p.lang))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text((if (Lang.ru) p.ru else p.en) + "  (" + (p.size / 1024 / 1024).coerceAtLeast(1) + " MB)", Modifier.width(380.dp))
+                    if (busy == p.id) Text(tr("Downloading…", "Скачиваю…"))
+                    else if (has) OutlinedButton({ note = if (com.inkwave.app.ModelPacks.remove(OcrOps.home, p)) "" else tr("Could not remove it.", "Не удалось удалить."); OcrOps.ensureBase(); tick++ }) { Text(tr("Remove", "Удалить")) }
+                    else OutlinedButton({
+                        if (busy.isEmpty()) { busy = p.id; note = ""; kotlin.concurrent.thread {
+                            note = try { if (OcrOps.download(p) { }) "" else tr("The download did not match the official file, so it was not installed.", "Загрузка не совпала с официальным файлом, поэтому не установлена.") } catch (e: Exception) { tr("The download failed. Check your internet.", "Не удалось скачать. Проверьте интернет.") }
+                            busy = ""; tick++ } }
+                    }) { Text(tr("Install", "Установить")) }
+                }
+            }
+        }
+        if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+fun ReceiptsScreen(back: () -> Unit) {
+    var card by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var langs by remember { mutableStateOf("eng+rus") }
+    Page(tr("Receipts and cards", "Чеки и карточки"), back) {
+        Text(tr("Reads a photo or PDF of a receipt or business card. Check the text, fix it if needed, then read the fields.", "Читает фото или PDF чека или визитки. Проверьте текст, при необходимости исправьте, затем прочитайте поля."))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!card, { card = false }, { Text(tr("Receipt", "Чек")) })
+            FilterChip(card, { card = true }, { Text(tr("Business card", "Визитка")) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(langs == "eng+rus", { langs = "eng+rus" }, { Text(tr("English + Russian", "Английский + русский")) })
+            FilterChip(langs == "eng", { langs = "eng" }, { Text(tr("English", "Английский")) })
+            FilterChip(langs == "rus", { langs = "rus" }, { Text(tr("Russian", "Русский")) })
+        }
+        Button({
+            Files.pickAny(tr("Choose a photo or PDF", "Выберите фото или PDF")).firstOrNull()?.let { f ->
+                if (!busy) { busy = true; note = tr("Reading…", "Читаю…")
+                    kotlin.concurrent.thread {
+                        note = try { text = OcrOps.readFile(f, langs); if (text.isBlank()) tr("No text was found.", "Текст не найден.") else "" }
+                        catch (e: UnsatisfiedLinkError) { tr("The reading engine could not start. Install the Microsoft Visual C++ Redistributable and try again.", "Не удалось запустить модуль чтения. Установите Microsoft Visual C++ Redistributable и повторите.") }
+                        catch (e: Throwable) { tr("That file could not be read.", "Не удалось прочитать файл.") }
+                        busy = false } }
+            }
+        }) { Text(tr("Choose photo or PDF", "Выбрать фото или PDF")) }
+        OutlinedTextField(text, { text = it.take(20000) }, Modifier.width(560.dp), label = { Text(tr("Text", "Текст")) }, minLines = 5, maxLines = 10)
+        if (text.isNotBlank()) {
+            if (!card) {
+                val r = com.inkwave.app.DocFields.parseReceipt(text)
+                Text(tr("Shop: ", "Магазин: ") + r.merchant); Text(tr("Date: ", "Дата: ") + r.date)
+                Text(tr("Total: ", "Итого: ") + (r.total?.let { "%.2f".format(java.util.Locale.US, it) } ?: "-") + " " + r.currency)
+                Text(tr("Tax: ", "Налог: ") + (r.tax?.let { "%.2f".format(java.util.Locale.US, it) } ?: "-"))
+                for ((n, a) in r.items) Text("• $n  ${"%.2f".format(java.util.Locale.US, a)}")
+                OutlinedButton({ Files.saveAs(tr("Save table", "Сохранить таблицу"), "receipt.csv")?.writeText("\uFEFF" + com.inkwave.app.DocFields.receiptCsv(r), Charsets.UTF_8) }) { Text(tr("Save as table (.csv)", "Сохранить как таблицу (.csv)")) }
+            } else {
+                val c = com.inkwave.app.DocFields.parseCard(text)
+                Text(tr("Name: ", "Имя: ") + c.name); Text(tr("Company: ", "Компания: ") + c.company); Text(tr("Title: ", "Должность: ") + c.title)
+                Text(tr("Phones: ", "Телефоны: ") + c.phones.joinToString(", ")); Text("Email: " + c.emails.joinToString(", ")); Text(tr("Sites: ", "Сайты: ") + c.sites.joinToString(", ")); Text(tr("Address: ", "Адрес: ") + c.address)
+                OutlinedButton({ Files.saveAs(tr("Save contact", "Сохранить контакт"), (c.name.ifBlank { "contact" }) + ".vcf")?.writeText(OcrOps.vcard(c), Charsets.UTF_8) }) { Text(tr("Save as contact (.vcf)", "Сохранить как контакт (.vcf)")) }
+            }
+        }
         if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
     }
 }
