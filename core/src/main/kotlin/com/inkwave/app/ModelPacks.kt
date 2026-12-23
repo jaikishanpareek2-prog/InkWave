@@ -42,7 +42,8 @@ object ModelPacks {
 
     fun installed(filesDir: File, p: Pack): Boolean {
         val f = fileOf(filesDir, p.lang)
-        return if (p.quality) f.length() >= BEST_MIN else f.length() > 0
+        // a pack counts as installed only when it has exactly the size of the checked official file
+        return f.length() == p.size
     }
 
     /** Extra languages the person has downloaded (not English or Russian), in list order. */

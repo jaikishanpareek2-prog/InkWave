@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Fixes from the audit: a killed scan editor comes back to the same page and name, picture extraction never leaves a half written file in the zip, a language pack counts as installed only when it has the exact checked size, and the View toggle and Download buttons are bigger and have a label for TalkBack.
 - New tool PDF to PowerPoint: one slide per page with real editable text boxes in place, pictures where they were, OCR for scanned pages (or keep them as pictures).
 - New tool Enhance scan: cleans every page of a scanned PDF (Magic colour, Sharp text, Shadows out, Document, Black and white), straightens tilted pages, shows page 1 before and after, saves a new PDF.
 - New tool PDF to Excel: finds tables by the layout of the text (and OCR for scans) and makes an .xlsx, one sheet per page, numbers as real numbers.

@@ -146,6 +146,11 @@ class ScanEditActivity : ComponentActivity() {
         }
         scanName = tr("Scan ", "Скан ") + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         scanNameAuto = scanName
+        if (b == null) {
+            // back after the app was closed by the system: the draft remembers the page and the name
+            idx = ScanSession.draftIdx.coerceIn(0, (ScanSession.pages.size - 1).coerceAtLeast(0))
+            if (ScanSession.draftName.isNotBlank()) scanName = ScanSession.draftName
+        }
         if (b != null) {
             // the screen was recreated (dark mode, font size, memory): keep the page and the name the person chose
             idx = b.getInt("idx", 0).coerceIn(0, (ScanSession.pages.size - 1).coerceAtLeast(0))
@@ -1374,7 +1379,11 @@ class ScanEditActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // Keep the unfinished scan in case Android closes the app. Leaving on purpose or saving clears it.
-        if (isFinishing || savedId != null) ScanDraft.clear(this) else ScanDraft.save(this)
+        if (isFinishing || savedId != null) ScanDraft.clear(this) else {
+            ScanSession.draftIdx = idx
+            ScanSession.draftName = if (scanName != scanNameAuto) scanName else ""
+            ScanDraft.save(this)
+        }
     }
 
     override fun onDestroy() {

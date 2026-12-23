@@ -257,7 +257,7 @@ fun ScField(value: String, onChange: (String) -> Unit, hint: String, modifier: M
 fun ScTextBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { contentDescription = text },
         shape = Ink.shapes.chip,
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Ink.colors.primary)
     ) { InkText(text, size = 16, weight = FontWeight.Bold, color = Ink.colors.primary, maxLines = 1) }

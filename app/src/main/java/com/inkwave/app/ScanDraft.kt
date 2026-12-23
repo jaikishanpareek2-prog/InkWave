@@ -44,10 +44,10 @@ object ScanDraft {
         return s.split(",").map { it.toFloat() }.toFloatArray()
     }
 
-    fun serialize(pages: List<ScanPage>, idMode: Boolean): String {
+    fun serialize(pages: List<ScanPage>, idMode: Boolean, idx: Int = 0, name: String = ""): String {
         val b = StringBuilder()
         b.append(HEAD).append('\n')
-        b.append("S\t").append(if (idMode) 1 else 0).append('\n')
+        b.append("S\t").append(if (idMode) 1 else 0).append('\t').append(idx.coerceAtLeast(0)).append('\t').append(esc(name)).append('\n')
         for (p in pages) {
             b.append("P\t").append(esc(p.raw.name)).append('\t').append(floats(p.corners)).append('\t')
                 .append(p.filter).append('\t').append(p.rot).append('\t')
@@ -66,7 +66,7 @@ object ScanDraft {
         return b.toString()
     }
 
-    class Parsed(val pages: List<ScanPage>, val idMode: Boolean)
+    class Parsed(val pages: List<ScanPage>, val idMode: Boolean, val idx: Int = 0, val name: String = "")
 
     /** Pages whose picture is gone are dropped. Returns null when the text is not a draft or is damaged. */
     fun parse(text: String, rawDir: File, sigDir: File): Parsed? {
@@ -74,13 +74,15 @@ object ScanDraft {
             val lines = text.split("\n")
             if (lines.isEmpty() || lines[0] != HEAD) return null
             var idMode = false
+            var dIdx = 0
+            var dName = ""
             val out = ArrayList<ScanPage>()
             var cur: ScanPage? = null
             for (ln in lines.drop(1)) {
                 if (ln.isEmpty()) continue
                 val f = ln.split("\t")
                 when (f[0]) {
-                    "S" -> idMode = f[1] == "1"
+                    "S" -> { idMode = f[1] == "1"; dIdx = f.getOrNull(2)?.toIntOrNull() ?: 0; dName = f.getOrNull(3)?.let { unesc(it) } ?: "" }
                     "P" -> {
                         val raw = File(rawDir, unesc(f[1]))
                         val corners = parseFloats(f[2])
@@ -116,7 +118,7 @@ object ScanDraft {
                     }
                 }
             }
-            Parsed(out, idMode)
+            Parsed(out, idMode, dIdx, dName)
         } catch (e: Exception) {
             null
         }
@@ -127,7 +129,7 @@ object ScanDraft {
             if (ScanSession.pages.isEmpty()) return
             val f = file(c.cacheDir)
             val tmp = File(c.cacheDir, FILE + ".part")
-            tmp.writeText(serialize(ScanSession.pages, ScanSession.idMode))
+            tmp.writeText(serialize(ScanSession.pages, ScanSession.idMode, ScanSession.draftIdx, ScanSession.draftName))
             if (!tmp.renameTo(f)) {
                 f.delete()
                 tmp.renameTo(f)
@@ -153,6 +155,8 @@ object ScanDraft {
             if (p.pages.isEmpty()) return false
             ScanSession.pages.addAll(p.pages)
             ScanSession.idMode = p.idMode
+            ScanSession.draftIdx = p.idx
+            ScanSession.draftName = p.name
             return true
         } catch (e: Exception) {
             return false

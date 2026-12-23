@@ -72,9 +72,14 @@ class ScanPage(var raw: File, var corners: FloatArray?, var filter: Int, var rot
 object ScanSession {
     val pages = ArrayList<ScanPage>()
     var idMode = false
+    /** Page being edited and the name the person typed, kept in the draft so a killed app comes back to the same place. */
+    var draftIdx = 0
+    var draftName = ""
     fun reset() {
         pages.clear()
         idMode = false
+        draftIdx = 0
+        draftName = ""
     }
 }
 
