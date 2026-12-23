@@ -52,6 +52,10 @@ Requirements: JDK 17 and the Android SDK (compileSdk 37.1). The Gradle wrapper (
 - Printing page ranges and Drive backup are covered by code review and unit tests, not by device tests.
 - Third party license texts for some bundled native libraries are still to be added (see `NOTICE.md`).
 
+## Windows app and code signing
+
+A Windows version of InkWave is developed on the `windows` branch. Code signing policy: see [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
 ## License
 InkWave is free software under the **GNU General Public License, version 3** (see `LICENSE`). Credits and licenses of the libraries and fonts it uses are in `NOTICE.md`, together with an additional permission for Google Play services and ML Kit.
 
