@@ -121,3 +121,7 @@ This file is the plan for the Windows app. It lists every Android tool and featu
 - Windows Hello and some picture models need Windows only code and real testing on a PC. There is no PC in this workflow, so these come last and will be shipped as "beta" until someone tests them.
 - Web page to PDF needs Microsoft Edge. It is on all current Windows 10 and 11 computers.
 
+
+## Status
+
+45 of the 46 tools work in the Windows app. Recovery center (27) is not built: the Windows app has no scanner, so it has no scan drafts or trash to recover. ID photo and Smart Erase use OpenCV (GrabCut and inpainting), so they are less fine than the trained models on the phone. Translate needs the person's own LibreTranslate server. Nothing has been tested on a real Windows computer, only in CI on windows-latest.

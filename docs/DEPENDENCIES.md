@@ -59,3 +59,5 @@ Pinned in `core/.../ModelPacks.kt`: tessdata_fast commit 87416418657359cb625c412
 | --- | --- | --- | --- |
 | org.apache.pdfbox:pdfbox:3.0.5 | Maven Central | Apache-2.0 | Windows app |
 | org.jetbrains.compose:compose (desktop, material3) 1.9.0 | Maven Central, Google Maven | Apache-2.0 | Windows app |
+| net.sourceforge.tess4j:tess4j:5.13.0 (Tesseract OCR for Java, needs the Microsoft Visual C++ Redistributable) | Maven Central | Apache-2.0 | Windows app |
+| org.openpnp:opencv:4.9.0-0 (OpenCV with Windows natives) | Maven Central | Apache-2.0 | Windows app |
