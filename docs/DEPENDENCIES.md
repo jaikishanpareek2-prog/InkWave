@@ -53,7 +53,6 @@ Test only: junit 4.13.2 (EPL-1.0).
 
 ## Optional language packs (downloaded by the user, full flavour)
 Pinned in `core/.../ModelPacks.kt`: tessdata_fast commit 87416418657359cb625c412a48b6e1d6d41c29bd and tessdata_best commit e12c65a915945e4c28e237a9b52bc4a8f39a0cec, every file checked by SHA-256 before it is installed.
-<<<<<<< HEAD
 
 ## Windows app (`windows/` build, not shipped in the APK)
 | Coordinate | Source | Licence | Flavour |
@@ -62,5 +61,3 @@ Pinned in `core/.../ModelPacks.kt`: tessdata_fast commit 87416418657359cb625c412
 | org.jetbrains.compose:compose (desktop, material3) 1.9.0 | Maven Central, Google Maven | Apache-2.0 | Windows app |
 | net.sourceforge.tess4j:tess4j:5.13.0 (Tesseract OCR for Java, needs the Microsoft Visual C++ Redistributable) | Maven Central | Apache-2.0 | Windows app |
 | org.openpnp:opencv:4.9.0-0 (OpenCV with Windows natives) | Maven Central | Apache-2.0 | Windows app |
-=======
->>>>>>> main
