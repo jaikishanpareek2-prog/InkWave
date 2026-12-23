@@ -15,6 +15,7 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation("org.apache.pdfbox:pdfbox:3.0.5")
+    implementation("org.openpnp:opencv:4.9.0-0")
     implementation("net.sourceforge.tess4j:tess4j:5.13.0") {
         exclude(group = "org.apache.pdfbox")
     }

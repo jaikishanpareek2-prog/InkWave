@@ -2,6 +2,7 @@ package com.inkwave.desktop
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -23,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import com.inkwave.app.DavEntry
 import com.inkwave.app.TranslateLogic
 import java.io.File
@@ -298,6 +302,124 @@ fun ReceiptsScreen(back: () -> Unit) {
                 Text(tr("Name: ", "Имя: ") + c.name); Text(tr("Company: ", "Компания: ") + c.company); Text(tr("Title: ", "Должность: ") + c.title)
                 Text(tr("Phones: ", "Телефоны: ") + c.phones.joinToString(", ")); Text("Email: " + c.emails.joinToString(", ")); Text(tr("Sites: ", "Сайты: ") + c.sites.joinToString(", ")); Text(tr("Address: ", "Адрес: ") + c.address)
                 OutlinedButton({ Files.saveAs(tr("Save contact", "Сохранить контакт"), (c.name.ifBlank { "contact" }) + ".vcf")?.writeText(OcrOps.vcard(c), Charsets.UTF_8) }) { Text(tr("Save as contact (.vcf)", "Сохранить как контакт (.vcf)")) }
+            }
+        }
+        if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+fun EraseScreen(back: () -> Unit) {
+    var img by remember { mutableStateOf<java.awt.image.BufferedImage?>(null) }
+    val history = remember { mutableListOf<java.awt.image.BufferedImage>() }
+    var tick by remember { mutableStateOf(0) }
+    val strokes = remember { androidx.compose.runtime.mutableStateListOf<List<Pair<Float, Float>>>() }
+    var brush by remember { mutableStateOf(0.04f) }
+    var note by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var cur by remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
+    var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize(1, 1)) }
+    Page(tr("Smart Erase", "Умный ластик"), back) {
+        Text(tr("Paint over what should go. It is filled from what is around it. Works best on small things on a calm background.", "Закрасьте то, что нужно убрать. Место заполнится по окружающему фону. Лучше всего работает для небольших предметов на спокойном фоне."))
+        Button({
+            Files.pickAny(tr("Choose a photo", "Выберите фото")).firstOrNull { it.extension.lowercase() in PicOps.IMAGE_EXT }?.let { f ->
+                val i = try { javax.imageio.ImageIO.read(f) } catch (e: Exception) { null }
+                if (i == null) note = tr("That file is not a picture.", "Этот файл не является картинкой.") else { img = i; history.clear(); strokes.clear(); note = ""; tick++ }
+            }
+        }) { Text(tr("Choose photo", "Выбрать фото")) }
+        img?.let { im ->
+            val bmp = remember(tick) { im.toComposeImageBitmap() }
+            val ratio = im.height.toFloat() / im.width
+            androidx.compose.foundation.layout.Box(Modifier.width(640.dp).height((640 * ratio).dp)
+                .onSizeChanged { boxSize = it }
+                .pointerInput(tick) {
+                    detectDragGestures(
+                        onDragStart = { cur = listOf(it.x / boxSize.width to it.y / boxSize.height) },
+                        onDrag = { c, _ -> cur = cur + (c.position.x / boxSize.width to c.position.y / boxSize.height) },
+                        onDragEnd = { if (cur.isNotEmpty()) strokes.add(cur); cur = emptyList() },
+                    )
+                }) {
+                Image(bmp, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    val bw = brush * size.width
+                    for (s in strokes + listOf(cur)) {
+                        val pts = s.map { androidx.compose.ui.geometry.Offset(it.first * size.width, it.second * size.height) }
+                        if (pts.size == 1) drawCircle(androidx.compose.ui.graphics.Color.Red.copy(alpha = 0.45f), bw / 2, pts[0])
+                        for (i in 1 until pts.size) drawLine(androidx.compose.ui.graphics.Color.Red.copy(alpha = 0.45f), pts[i - 1], pts[i], strokeWidth = bw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    }
+                }
+            }
+            Text(tr("Brush size", "Размер кисти"))
+            Slider(brush, { brush = it }, Modifier.width(300.dp), valueRange = 0.01f..0.12f)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({
+                    if (strokes.isEmpty()) note = tr("Paint over something first.", "Сначала что-нибудь закрасьте.")
+                    else if (!busy) { busy = true; note = tr("Working…", "Работаю…")
+                        val s = strokes.toList(); val b = brush; val cur0 = im
+                        kotlin.concurrent.thread {
+                            note = try { val m = PhotoOps.maskFrom(cur0.width, cur0.height, s, b); val r = PhotoOps.erase(cur0, m); history.add(cur0); img = r; strokes.clear(); tick++; "" }
+                            catch (e: Throwable) { tr("The erase failed.", "Не удалось стереть.") }
+                            busy = false }
+                    }
+                }) { Text(tr("Erase", "Стереть")) }
+                OutlinedButton({ if (strokes.isNotEmpty()) strokes.removeAt(strokes.size - 1) else if (history.isNotEmpty()) { img = history.removeAt(history.size - 1); tick++ } }) { Text(tr("Undo", "Отменить")) }
+                OutlinedButton({
+                    Files.saveAs(tr("Save photo", "Сохранить фото"), "erased.png")?.let { out ->
+                        note = try { val png = out.extension.lowercase() != "jpg" && out.extension.lowercase() != "jpeg"; javax.imageio.ImageIO.write(im, if (png) "png" else "jpg", if (png && out.extension.lowercase() != "png") File(out.path + ".png") else out); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Exception) { tr("The photo could not be saved.", "Не удалось сохранить фото.") }
+                    }
+                }) { Text(tr("Save", "Сохранить")) }
+            }
+        }
+        if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+fun IdPhotoScreen(back: () -> Unit) {
+    var src by remember { mutableStateOf<java.awt.image.BufferedImage?>(null) }
+    var size by remember { mutableStateOf(0) }
+    var bg by remember { mutableStateOf(0) }
+    var zoom by remember { mutableStateOf(1f) }
+    var panX by remember { mutableStateOf(0f) }
+    var panY by remember { mutableStateOf(0f) }
+    var result by remember { mutableStateOf<java.awt.image.BufferedImage?>(null) }
+    var note by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    fun make() {
+        val s = src ?: return
+        if (busy) return
+        busy = true; note = tr("Working…", "Работаю…")
+        val sz = com.inkwave.app.IdPhoto.SIZES[size]; val c = com.inkwave.app.IdPhoto.BGS[bg].rgb
+        kotlin.concurrent.thread {
+            note = try { result = PhotoOps.idPhoto(s, sz.wMm, sz.hMm, c, zoom, panX, panY); "" } catch (e: Throwable) { tr("The photo could not be made.", "Не удалось сделать фото.") }
+            busy = false
+        }
+    }
+    Page(tr("ID photo", "Фото на документы"), back) {
+        Text(tr("Cuts you out and puts a flat background, at the exact size, 300 dpi. Works best with a plain light wall behind you and the face in the middle. The phone version uses a trained model and can cut hair more finely.", "Вырезает вас и ставит ровный фон точного размера, 300 dpi. Лучше всего работает на простой светлой стене и с лицом посередине. В телефоне используется обученная модель, она точнее вырезает волосы."))
+        Button({
+            Files.pickAny(tr("Choose a photo", "Выберите фото")).firstOrNull { it.extension.lowercase() in PicOps.IMAGE_EXT }?.let { f ->
+                val i = try { javax.imageio.ImageIO.read(f) } catch (e: Exception) { null }
+                if (i == null) note = tr("That file is not a picture.", "Этот файл не является картинкой.") else { src = i; result = null; zoom = 1f; panX = 0f; panY = 0f; make() }
+            }
+        }) { Text(tr("Choose photo", "Выбрать фото")) }
+        Text(tr("Size", "Размер"))
+        for ((i, s) in com.inkwave.app.IdPhoto.SIZES.withIndex()) FilterChip(size == i, { size = i; make() }, { Text(s.label + "  " + (if (Lang.ru) s.ru else s.en)) })
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((i, b) in com.inkwave.app.IdPhoto.BGS.withIndex()) FilterChip(bg == i, { bg = i; make() }, { Text(if (Lang.ru) b.ru else b.en) })
+        }
+        if (src != null) {
+            Text(tr("Zoom", "Масштаб")); Slider(zoom, { zoom = it }, Modifier.width(300.dp), valueRange = 1f..2.5f, onValueChangeFinished = { make() })
+            Text(tr("Move left or right", "Сдвиг влево или вправо")); Slider(panX, { panX = it }, Modifier.width(300.dp), valueRange = -0.5f..0.5f, onValueChangeFinished = { make() })
+            Text(tr("Move up or down", "Сдвиг вверх или вниз")); Slider(panY, { panY = it }, Modifier.width(300.dp), valueRange = -0.5f..0.5f, onValueChangeFinished = { make() })
+        }
+        result?.let { r ->
+            Image(r.toComposeImageBitmap(), null, Modifier.width(260.dp))
+            val sz = com.inkwave.app.IdPhoto.SIZES[size]
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ Files.saveAs(tr("Save photo", "Сохранить фото"), "id-photo.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(r)); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Exception) { tr("The photo could not be saved.", "Не удалось сохранить фото.") } } }) { Text(tr("Save photo", "Сохранить фото")) }
+                OutlinedButton({ Files.saveAs(tr("Save sheet", "Сохранить лист"), "id-sheet-10x15.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(PhotoOps.sheet(r, sz.wMm, sz.hMm, 152.4f, 101.6f))); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Exception) { tr("The sheet could not be saved.", "Не удалось сохранить лист.") } } }) { Text(tr("Print sheet 10 × 15 cm", "Лист для печати 10 × 15 см")) }
+                OutlinedButton({ Files.saveAs(tr("Save sheet", "Сохранить лист"), "id-sheet-A4.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(PhotoOps.sheet(r, sz.wMm, sz.hMm, 210f, 297f))); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Exception) { tr("The sheet could not be saved.", "Не удалось сохранить лист.") } } }) { Text(tr("Print sheet A4", "Лист для печати A4")) }
             }
         }
         if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)
