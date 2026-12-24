@@ -5,6 +5,11 @@ on:
     tags: ['windows-v*']
     paths: ['windows/**', 'core/**', '.github/workflows/windows.yml']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish a pre-release with this tag, like windows-v1.0.0 (leave empty to only build)'
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -36,11 +41,12 @@ jobs:
             InkWave-windows-portable.zip
             windows/build/compose/binaries/main/msi/*.msi
           if-no-files-found: warn
-      - name: Publish a GitHub release (only for tags like windows-v1.0.0)
-        if: startsWith(github.ref, 'refs/tags/windows-v')
+      - name: Publish a GitHub release (tags like windows-v1.0.0, or the release_tag input)
+        if: startsWith(github.ref, 'refs/tags/windows-v') || inputs.release_tag != ''
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
         run: |
           $files = @('InkWave-windows-portable.zip') + (Get-ChildItem windows/build/compose/binaries/main/msi/*.msi | ForEach-Object { $_.FullName })
-          gh release create "${{ github.ref_name }}" $files --title "InkWave for Windows ${{ github.ref_name }}" --notes "Built by GitHub Actions from this repository. Not yet signed." --prerelease
+          gh release create "$env:TAG" $files --target "${{ github.sha }}" --title "InkWave for Windows $env:TAG" --notes "Built by GitHub Actions from this repository. Not yet signed." --prerelease
