@@ -12,7 +12,7 @@ import java.util.Base64
 
 /** Nextcloud, ownCloud and any WebDAV server. The password is only kept while the app runs. */
 class CloudOps(val rootUrl: String, val user: String, private val password: String) {
-    private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build()
+    private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build()
     private val auth = "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray(Charsets.UTF_8))
 
     class DavError(val code: Int) : Exception("HTTP $code")

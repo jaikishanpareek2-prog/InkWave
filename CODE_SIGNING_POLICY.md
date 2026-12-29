@@ -1,14 +1,16 @@
 # Code signing policy
 
-Free code signing for the InkWave Windows app is provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Status: code signing is planned and **not active yet**. The Windows app is currently published unsigned. This policy describes how signing will work once the SignPath Foundation approves the project; until then no file is signed with a SignPath certificate.
 
-## What is signed
+Planned free code signing for the InkWave Windows app: [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+## What will be signed
 
 Only the Windows files that InkWave builds itself: the installer (`InkWave-*.msi`) and the programs inside the portable zip. Android files are not signed with this certificate.
 
 ## How a file gets signed
 
-- Every signed file is built from this public repository (`jaikishanpareek2-prog/InkWave`) by GitHub Actions (workflow `InkWave for Windows`). Nobody uploads a file by hand.
+- Every signed file will be built from this public repository (`jaikishanpareek2-prog/InkWave`) by GitHub Actions (workflow `InkWave for Windows`). Nobody uploads a file by hand.
 - The product name (InkWave) and the version are set in the build and checked by the signing policy.
 - Every release is approved by hand before it is signed.
 - The private key stays with SignPath. It is never on a developer computer.

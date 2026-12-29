@@ -74,7 +74,13 @@ object ModelPacks {
         val part = File(dst.parentFile, dst.name + ".part")
         return try {
             tmp.copyTo(part, true)
-            if (part.renameTo(dst)) { tmp.delete(); true } else { part.delete(); false }
+            try {
+                java.nio.file.Files.move(part.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(part.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+            tmp.delete()
+            true
         } catch (e: java.io.IOException) { part.delete(); false }
     }
 

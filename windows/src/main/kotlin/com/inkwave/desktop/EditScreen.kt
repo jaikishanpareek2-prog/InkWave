@@ -44,7 +44,7 @@ fun EditPdfScreen(back: () -> Unit) {
         Text(tr("Changed or removed text is covered with the page colour, not erased from the file. For secrets use Safe redaction.", "Изменённый или удалённый текст закрывается цветом страницы, но не стирается из файла. Для секретов используйте Безопасное скрытие."))
         Button({
             Files.pick(tr("Choose a PDF", "Выберите PDF"), false).firstOrNull()?.let { f ->
-                note = try { pages = PdfOps.pageCount(f); file = f; edits.clear(); load(0); "" } catch (e: Exception) { tr("This PDF could not be opened. It may have a password.", "Не удалось открыть PDF. Возможно, он закрыт паролем.") }
+                note = try { pages = PdfOps.pageCount(f); file = f; edits.clear(); load(0); "" } catch (e: Throwable) { tr("This PDF could not be opened. It may have a password.", "Не удалось открыть PDF. Возможно, он закрыт паролем.") }
             }
         }) { Text(tr("Choose PDF", "Выбрать PDF")) }
         file?.let { f ->
@@ -104,7 +104,7 @@ fun EditPdfScreen(back: () -> Unit) {
                 Button({
                     if (edits.isEmpty()) note = tr("Make a change first.", "Сначала сделайте изменение.")
                     else Files.saveAs(tr("Save PDF", "Сохранить PDF"), f.nameWithoutExtension + "-edited.pdf")?.let { out ->
-                        note = try { EditOps.apply(f, out, edits.toList()); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Exception) { tr("The PDF could not be saved.", "Не удалось сохранить PDF.") }
+                        note = try { EditOps.apply(f, out, edits.toList()); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Throwable) { tr("The PDF could not be saved.", "Не удалось сохранить PDF.") }
                     }
                 }) { Text(tr("Save PDF", "Сохранить PDF")) }
             }

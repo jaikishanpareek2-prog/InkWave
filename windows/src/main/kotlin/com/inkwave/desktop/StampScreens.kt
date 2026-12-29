@@ -21,18 +21,27 @@ import java.io.File
 /** Picks a file, runs [work] on it and shows the honest result. Shared by the form tools. */
 @Composable
 internal fun FileJob(label: String, suffix: String, note: String, onNote: (String) -> Unit, file: File?, onFile: (File) -> Unit, work: (File, File) -> Unit) {
+    var busy by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button({ Files.pick(tr("Choose a PDF", "Выберите PDF"), false).firstOrNull()?.let { onFile(it); onNote("") } }) { Text(tr("Choose PDF", "Выбрать PDF")) }
         Button({
             val f = file
+            if (busy) return@Button
             if (f == null) onNote(tr("Choose a PDF first.", "Сначала выберите PDF."))
             else {
                 val out = Files.saveAs(tr("Save PDF", "Сохранить PDF"), f.nameWithoutExtension + suffix + ".pdf")
-                if (out != null) onNote(
-                    try { work(f, out); tr("Saved ${out.name}", "Сохранено: ${out.name}") }
-                    catch (e: IllegalArgumentException) { tr("These settings cannot be used: ${e.message}", "Эти настройки не подходят: ${e.message}") }
-                    catch (e: Exception) { tr("The PDF could not be saved. It may have a password.", "Не удалось сохранить PDF. Возможно, он закрыт паролем.") }
-                )
+                if (out != null) {
+                    busy = true
+                    onNote(tr("Working…", "Работаю…"))
+                    bg {
+                        onNote(
+                            try { Files.writeSafely(out) { tmp -> work(f, tmp) }; tr("Saved ${out.name}", "Сохранено: ${out.name}") }
+                            catch (e: IllegalArgumentException) { tr("These settings cannot be used: ${e.message}", "Эти настройки не подходят: ${e.message}") }
+                            catch (e: Throwable) { tr("The PDF could not be saved. It may have a password.", "Не удалось сохранить PDF. Возможно, он закрыт паролем.") }
+                        )
+                        busy = false
+                    }
+                }
             }
         }) { Text(label) }
     }

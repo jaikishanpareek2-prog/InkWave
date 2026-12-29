@@ -117,7 +117,7 @@ fun DetailsScreen(back: () -> Unit) {
                 if (f != null) {
                     val out = Files.saveAs(tr("Save PDF", "Сохранить PDF"), f.nameWithoutExtension + "-details.pdf")
                     if (out != null) note = try { SafeOps.saveDetails(f, out, title, author, subject, keywords, wipe); tr("Saved ${out.name}", "Сохранено: ${out.name}") }
-                    catch (e: Exception) { tr("The PDF could not be saved.", "Не удалось сохранить PDF.") }
+                    catch (e: Throwable) { tr("The PDF could not be saved.", "Не удалось сохранить PDF.") }
                 }
             }) { Text(tr("Save", "Сохранить")) }
         }
@@ -173,7 +173,7 @@ fun ExtractScreen(back: () -> Unit) {
                     note = try {
                         val n = ContentOps.extractText(f, out)
                         if (n == 0) tr("Saved, but there is no text in this PDF. It may be a scan.", "Сохранено, но в этом PDF нет текста. Возможно, это скан.") else tr("Saved ${out.name}", "Сохранено: ${out.name}")
-                    } catch (e: Exception) { tr("The text could not be read.", "Не удалось прочитать текст.") }
+                    } catch (e: Throwable) { tr("The text could not be read.", "Не удалось прочитать текст.") }
                 }
             }) { Text(tr("Save text", "Сохранить текст")) }
             Button({
@@ -183,7 +183,7 @@ fun ExtractScreen(back: () -> Unit) {
                     note = try {
                         val n = ContentOps.extractPictures(f, out)
                         if (n == 0) { out.delete(); tr("No pictures were found.", "Картинки не найдены.") } else tr("$n pictures saved in ${out.name}", "Картинок в ${out.name}: $n")
-                    } catch (e: Exception) { tr("The pictures could not be read.", "Не удалось прочитать картинки.") }
+                    } catch (e: Throwable) { tr("The pictures could not be read.", "Не удалось прочитать картинки.") }
                 }
             }) { Text(tr("Save pictures", "Сохранить картинки")) }
         }
@@ -208,13 +208,16 @@ fun AttachmentsScreen(back: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (list.isNotEmpty()) Button({
                     Files.saveAs(tr("Save files", "Сохранить файлы"), f.nameWithoutExtension + "-files.zip")?.let { out ->
-                        note = try { tr("${ContentOps.saveAttachments(f, out)} files saved in ${out.name}", "Файлов в ${out.name}: ${ContentOps.saveAttachments(f, out)}") } catch (e: Exception) { tr("The files could not be saved.", "Не удалось сохранить файлы.") }
+                        note = try {
+                            val n = Files.writeSafely(out, keep = { it > 0 }) { tmp -> ContentOps.saveAttachments(f, tmp) }
+                            if (n == 0) tr("This PDF has no attached files.", "В этом PDF нет вложенных файлов.") else tr("$n files saved in ${out.name}", "Файлов в ${out.name}: $n")
+                        } catch (e: Throwable) { tr("The files could not be saved.", "Не удалось сохранить файлы.") }
                     }
                 }) { Text(tr("Save all files", "Сохранить все файлы")) }
                 Button({
                     val pick = Files.pickAny(tr("Choose files to add", "Выберите файлы для добавления"))
                     if (pick.isNotEmpty()) Files.saveAs(tr("Save PDF", "Сохранить PDF"), f.nameWithoutExtension + "-with-files.pdf")?.let { out ->
-                        note = try { ContentOps.addAttachments(f, out, pick); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Exception) { tr("The PDF could not be saved.", "Не удалось сохранить PDF.") }
+                        note = try { ContentOps.addAttachments(f, out, pick); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Throwable) { tr("The PDF could not be saved.", "Не удалось сохранить PDF.") }
                     }
                 }) { Text(tr("Add files", "Добавить файлы")) }
             }

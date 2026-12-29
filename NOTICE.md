@@ -57,3 +57,6 @@ The short scan name (never the page) can be sent to the public LanguageTool serv
 
 ## Text reading language files (full version, optional downloads)
 Language files come from the Tesseract projects tessdata_fast and tessdata_best (Apache License 2.0), downloaded only when you tap Download in Scan languages, from fixed commits, and checked with a SHA-256 before use.
+
+## Windows app (separate `windows` branch)
+The Windows version uses JetBrains Compose Multiplatform (Apache License 2.0), Apache PDFBox 3.0.5 (Apache License 2.0), Tess4J 5.13.0 with Tesseract (Apache License 2.0) and OpenCV 4.9.0 through `org.openpnp:opencv` (Apache License 2.0). The full list with versions is in `docs/DEPENDENCIES.md` on that branch.

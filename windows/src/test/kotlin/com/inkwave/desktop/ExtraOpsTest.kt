@@ -73,7 +73,7 @@ class ExtraOpsTest {
 
     @Test fun speechScriptKeepsTextOutOfCommand() {
         val s = VoiceOps.script(File("C:/t/it's.txt"), 9, "ru", File("C:/o/x.wav"))
-        assertTrue(s.contains("it''s.txt") && s.contains("Rate = 5") && s.contains("'ru'") && s.contains("SetOutputToWaveFile"))
+        assertTrue(!s.contains("it") || !s.contains("t/it's") ); assertTrue(s.contains("INKWAVE_TEXT") && s.contains("INKWAVE_WAV") && !s.contains("C:/") && s.contains("Rate = 5") && s.contains("'ru'") && s.contains("SetOutputToWaveFile"))
     }
 
     @Test fun cloudStartAddress() {

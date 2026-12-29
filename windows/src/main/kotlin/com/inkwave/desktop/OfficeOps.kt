@@ -36,11 +36,44 @@ object OfficeOps {
         return f.newDocumentBuilder().parse(ByteArrayInputStream(b)).documentElement
     }
 
+    private const val MAX_TOTAL = 200L * 1024 * 1024
+    private const val MAX_PIXELS = 50_000_000L
+    private val spent = ThreadLocal.withInitial { 0L }
+
+    /** Reads one entry. The real number of bytes is counted, not the size the file claims. */
     private fun entry(z: ZipFile, name: String): ByteArray? {
         val e = z.getEntry(name) ?: return null
         if (e.size > MAX_ENTRY) throw IllegalArgumentException("too big")
-        return z.getInputStream(e).use { it.readBytes() }
+        val out = java.io.ByteArrayOutputStream()
+        z.getInputStream(e).use { ins ->
+            val buf = ByteArray(16 * 1024)
+            var n: Int
+            var total = 0L
+            while (ins.read(buf).also { n = it } > 0) {
+                total += n
+                if (total > MAX_ENTRY) throw IllegalArgumentException("too big")
+                out.write(buf, 0, n)
+            }
+            spent.set(spent.get() + total)
+            if (spent.get() > MAX_TOTAL) throw IllegalArgumentException("too big")
+        }
+        return out.toByteArray()
     }
+
+    /** Decodes a picture only when its size is sane, so a tiny file cannot unpack into gigabytes. */
+    private fun decodeImage(bytes: ByteArray): java.awt.image.BufferedImage? = try {
+        javax.imageio.ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { iis ->
+            val readers = javax.imageio.ImageIO.getImageReaders(iis)
+            if (!readers.hasNext()) null
+            else {
+                val r = readers.next()
+                try {
+                    r.setInput(iis)
+                    if (r.getWidth(0).toLong() * r.getHeight(0) > MAX_PIXELS) null else r.read(0)
+                } finally { r.dispose() }
+            }
+        }
+    } catch (e: Exception) { null }
 
     private fun kids(e: Element, tag: String): List<Element> {
         val out = ArrayList<Element>(); var n: Node? = e.firstChild
@@ -52,6 +85,7 @@ object OfficeOps {
 
     // ---------- docx ----------
     fun readDocx(f: File): List<Block> = ZipFile(f).use { z ->
+        spent.set(0L)
         val doc = xml(entry(z, "word/document.xml") ?: throw IllegalArgumentException("not a Word file"))
         val body = kid(doc, "w:body") ?: throw IllegalArgumentException("empty")
         val rels = HashMap<String, String>()
@@ -85,7 +119,7 @@ object OfficeOps {
                                 val id = (pics.item(i) as Element).getAttribute("r:embed")
                                 val t = rels[id] ?: continue
                                 val bytes = try { entry(z, "word/" + t.removePrefix("/word/").removePrefix("word/")) } catch (e: Exception) { null } ?: continue
-                                val img = try { javax.imageio.ImageIO.read(ByteArrayInputStream(bytes)) } catch (e: Exception) { null } ?: continue
+                                val img = decodeImage(bytes) ?: continue
                                 if (runs.isNotEmpty() || out.isNotEmpty()) {
                                     out.add(Block.Para(runs.toList(), heading, bullet)); runs.clear()
                                 }
@@ -115,6 +149,7 @@ object OfficeOps {
 
     // ---------- xlsx ----------
     fun readXlsx(f: File): List<Sheet> = ZipFile(f).use { z ->
+        spent.set(0L)
         val wb = xml(entry(z, "xl/workbook.xml") ?: throw IllegalArgumentException("not an Excel file"))
         val shared = ArrayList<String>()
         entry(z, "xl/sharedStrings.xml")?.let { b ->
@@ -148,7 +183,7 @@ object OfficeOps {
                     "s" -> shared.getOrNull(v.toIntOrNull() ?: -1) ?: ""
                     "inlineStr" -> c.getElementsByTagName("t").let { t -> (0 until t.length).joinToString("") { t.item(it).textContent } }
                     "b" -> if (v == "1") "TRUE" else "FALSE"
-                    else -> v.toDoubleOrNull()?.let { d -> if (d == Math.rint(d) && Math.abs(d) < 1e15) d.toLong().toString() else d.toString() } ?: v
+                    else -> v.toDoubleOrNull()?.let { d -> if (d == Math.rint(d) && Math.abs(d) < 1e15) d.toLong().toString() else try { java.math.BigDecimal(v.trim()).stripTrailingZeros().toPlainString() } catch (e: Exception) { d.toString() } } ?: v
                 }
                 if (text.isNotEmpty()) { grid.getOrPut(row) { java.util.TreeMap() }[col] = text; maxCol = maxOf(maxCol, col) }
             }
@@ -171,8 +206,9 @@ object OfficeOps {
         fun close() { cs?.close() }
     }
 
-    private fun wrap(font: PDFont, text: String, size: Float, width: Float): List<String> {
+    private fun wrap(font: PDFont, text0: String, size: Float, width: Float): List<String> {
         val out = ArrayList<String>()
+        val text = StampOps.safe(font, text0)
         for (para in text.split('\n')) {
             var line = ""
             for (w in para.split(' ')) {
@@ -313,7 +349,7 @@ object OfficeOps {
         return try {
             val p = ProcessBuilder(lo.absolutePath, "-env:UserInstallation=file:///" + prof.absolutePath.replace('\\', '/'), "--headless", "--convert-to", "pdf", "--outdir", dir.absolutePath, src.absolutePath).redirectErrorStream(true).start()
             Thread { try { p.inputStream.readAllBytes() } catch (e: Exception) { } }.also { it.isDaemon = true }.start()
-            if (!p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); false }
+            if (!p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) { p.descendants().forEach { it.destroyForcibly() }; p.destroyForcibly(); false }
             else File(dir, src.nameWithoutExtension + ".pdf").takeIf { it.isFile && it.length() > 100 }?.let { it.copyTo(out, true); true } ?: false
         } finally { dir.deleteRecursively(); prof.deleteRecursively() }
     }

@@ -18,6 +18,7 @@ dependencies {
     implementation("org.openpnp:opencv:4.9.0-0")
     implementation("net.sourceforge.tess4j:tess4j:5.13.0") {
         exclude(group = "org.apache.pdfbox")
+        exclude(group = "com.github.jai-imageio", module = "jai-imageio-jpeg2000")
     }
     testImplementation("junit:junit:4.13.2")
 }

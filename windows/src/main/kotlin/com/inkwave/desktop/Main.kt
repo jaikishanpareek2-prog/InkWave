@@ -141,7 +141,7 @@ private fun ToolList(filter: ToolCatalog.Group?, onOpen: (Int) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(tr("Tools", "Инструменты"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(tr("Everything runs on your computer. No internet, no limits.", "Всё работает на вашем компьютере. Без интернета и ограничений."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Your files stay on your computer. Internet is used only for features you start yourself, and there are no limits.", "Ваши файлы остаются на компьютере. Интернет нужен только функциям, которые вы запускаете сами. Ограничений нет."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
         }
         items(list) { t ->

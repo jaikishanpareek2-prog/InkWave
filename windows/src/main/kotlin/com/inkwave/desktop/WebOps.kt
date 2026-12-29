@@ -32,11 +32,12 @@ object WebOps {
         val b = browsers().firstOrNull() ?: throw IllegalStateException("no browser")
         val prof = java.nio.file.Files.createTempDirectory("ink_web").toFile()
         try {
-            out.delete()
-            val p = ProcessBuilder(command(b, url, out, prof)).redirectErrorStream(true).start()
+            val tmpOut = File(prof, "page.pdf")
+            val p = ProcessBuilder(command(b, url, tmpOut, prof)).redirectErrorStream(true).start()
             val t = Thread { try { p.inputStream.readAllBytes() } catch (e: Exception) { } }.also { it.isDaemon = true; it.start() }
-            if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); throw IllegalStateException("timeout") }
-            if (!out.isFile || out.length() < 100) throw IllegalStateException("empty")
+            if (!p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) { p.descendants().forEach { it.destroyForcibly() }; p.destroyForcibly(); throw IllegalStateException("timeout") }
+            if (!tmpOut.isFile || tmpOut.length() < 100) throw IllegalStateException("empty")
+            java.nio.file.Files.move(tmpOut.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         } finally { prof.deleteRecursively() }
     }
 }

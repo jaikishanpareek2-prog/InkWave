@@ -20,8 +20,8 @@ object VoiceOps {
         appendLine("\$s.Rate = ${rate.coerceIn(-5, 5)}")
         appendLine("\$v = \$s.GetInstalledVoices() | Where-Object { \$_.Enabled -and \$_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq '${if (lang == "ru") "ru" else "en"}' } | Select-Object -First 1")
         appendLine("if (\$v) { \$s.SelectVoice(\$v.VoiceInfo.Name) }")
-        if (wav != null) appendLine("\$s.SetOutputToWaveFile('${wav.absolutePath.replace("'", "''")}')")
-        appendLine("\$t = [System.IO.File]::ReadAllText('${textFile.absolutePath.replace("'", "''")}', [System.Text.Encoding]::UTF8)")
+        if (wav != null) appendLine("\$s.SetOutputToWaveFile(\$env:INKWAVE_WAV)")
+        appendLine("\$t = [System.IO.File]::ReadAllText(\$env:INKWAVE_TEXT, [System.Text.Encoding]::UTF8)")
         appendLine("\$s.Speak(\$t)")
         appendLine("\$s.Dispose()")
     }
@@ -31,7 +31,10 @@ object VoiceOps {
         val dir = java.nio.file.Files.createTempDirectory("ink_say").toFile()
         val t = File(dir, "t.txt").also { it.writeText(text, Charsets.UTF_8) }
         val ps = File(dir, "s.ps1").also { it.writeText("\uFEFF" + script(t, rate, lang, wav), Charsets.UTF_8) }
-        val p = ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps.absolutePath).redirectErrorStream(true).start()
+        val p = ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps.absolutePath).redirectErrorStream(true).also { pb ->
+            pb.environment()["INKWAVE_TEXT"] = t.absolutePath
+            if (wav != null) pb.environment()["INKWAVE_WAV"] = wav.absolutePath
+        }.start()
         Thread { try { p.inputStream.readAllBytes(); p.waitFor() } catch (e: Exception) { } finally { dir.deleteRecursively() } }.also { it.isDaemon = true }.start()
         return p
     }

@@ -44,10 +44,13 @@ fun CodesScreen(back: () -> Unit) {
         Text(tr("Reads QR codes and barcodes from a picture or a PDF.", "Читает QR коды и штрихкоды с картинки или из PDF."))
         Button({
             Files.pickAny(tr("Choose a picture or PDF", "Выберите картинку или PDF")).firstOrNull()?.let { f ->
-                note = try {
-                    results = ScanOps.scanFile(f)
-                    if (results.isEmpty()) tr("No code was found. Try a sharper or bigger picture.", "Код не найден. Попробуйте более чёткую или крупную картинку.") else ""
-                } catch (e: Exception) { results = emptyList(); tr("That file could not be read.", "Не удалось прочитать файл.") }
+                note = tr("Looking for codes…", "Ищу коды…")
+                bg {
+                    note = try {
+                        results = ScanOps.scanFile(f)
+                        if (results.isEmpty()) tr("No code was found. Try a sharper or bigger picture.", "Код не найден. Попробуйте более чёткую или крупную картинку.") else ""
+                    } catch (e: Throwable) { results = emptyList(); tr("That file could not be read.", "Не удалось прочитать файл.") }
+                }
             }
         }) { Text(tr("Choose file", "Выбрать файл")) }
         for ((page, c) in results) {
@@ -72,13 +75,16 @@ fun CloudScreen(back: () -> Unit) {
     var here by remember { mutableStateOf("") }
     var entries by remember { mutableStateOf<List<DavEntry>>(emptyList()) }
     var note by remember { mutableStateOf("") }
-    fun err(e: Exception): String = when {
+    fun err(e: Throwable): String = when {
         e is CloudOps.DavError && (e.code == 401 || e.code == 403) -> tr("The server refused the name or password. Nextcloud needs an app password.", "Сервер отклонил имя или пароль. Для Nextcloud нужен пароль приложения.")
         e is CloudOps.DavError && e.code == 404 -> tr("That folder was not found.", "Папка не найдена.")
         e is IllegalArgumentException -> tr("Use an https address (plain http only inside your home network).", "Используйте адрес https (простой http только в домашней сети).")
         else -> tr("The server could not be reached.", "Сервер недоступен.")
     }
-    fun open(c: CloudOps, url: String) { try { entries = c.list(url); here = url; note = "" } catch (e: Exception) { note = err(e) } }
+    fun open(c: CloudOps, url: String) {
+        note = tr("Working…", "Работаю…")
+        bg { try { val l = c.list(url); entries = l; here = url; note = "" } catch (e: Throwable) { note = err(e) } }
+    }
     Page(tr("Nextcloud and WebDAV", "Nextcloud и WebDAV"), back) {
         if (cloud == null) {
             Text(tr("Your own cloud. The password stays only in memory until you close the app.", "Ваше облако. Пароль хранится только в памяти, пока приложение открыто."))
@@ -89,7 +95,9 @@ fun CloudScreen(back: () -> Unit) {
                 if (addr.isBlank() || user.isBlank() || pass.isEmpty()) note = tr("Fill in all three fields.", "Заполните все три поля.")
                 else {
                     val c = CloudOps(CloudOps.start(addr, user), user, pass)
-                    try { entries = c.list(c.rootUrl); here = c.rootUrl; cloud = c; setPref("dav_addr", addr); setPref("dav_user", user); note = "" } catch (e: Exception) { note = err(e) }
+                    note = tr("Connecting…", "Подключаюсь…")
+                    val a = addr; val u = user
+                    bg { try { val l = c.list(c.rootUrl); entries = l; here = c.rootUrl; cloud = c; setPref("dav_addr", a); setPref("dav_user", u); note = "" } catch (e: Throwable) { note = err(e) } }
                 }
             }) { Text(tr("Connect", "Подключиться")) }
         } else cloud?.let { c ->
@@ -98,7 +106,9 @@ fun CloudScreen(back: () -> Unit) {
                 OutlinedButton({ com.inkwave.app.DavParse.parent(here, c.rootUrl)?.let { open(c, it) } }) { Text(tr("Up", "Вверх")) }
                 OutlinedButton({
                     Files.pick(tr("Choose a PDF to upload", "Выберите PDF для загрузки"), false).firstOrNull()?.let { f ->
-                        try { c.upload(com.inkwave.app.DavParse.join(here, f.name), f); note = tr("Uploaded ${f.name}", "Загружено: ${f.name}"); open(c, here) } catch (e: Exception) { note = err(e) }
+                        val target = com.inkwave.app.DavParse.join(here, f.name); val dir = here
+                        note = tr("Uploading…", "Загружаю…")
+                        bg { try { c.upload(target, f); note = tr("Uploaded ${f.name}", "Загружено: ${f.name}"); entries = c.list(dir) } catch (e: Throwable) { note = err(e) } }
                     }
                 }) { Text(tr("Upload a PDF here", "Загрузить PDF сюда")) }
                 OutlinedButton({ cloud = null; pass = ""; entries = emptyList() }) { Text(tr("Disconnect", "Отключиться")) }
@@ -107,7 +117,9 @@ fun CloudScreen(back: () -> Unit) {
                 if (e.isDir) OutlinedButton({ open(c, com.inkwave.app.DavParse.join(here, e.name, true)) }) { Text("📁 " + e.name) }
                 else if (e.name.lowercase().endsWith(".pdf")) OutlinedButton({
                     Files.saveAs(tr("Save PDF", "Сохранить PDF"), e.name)?.let { to ->
-                        note = try { c.download(com.inkwave.app.DavParse.join(here, e.name), to); tr("Saved ${to.name}", "Сохранено: ${to.name}") } catch (x: Exception) { err(x) }
+                        val src = com.inkwave.app.DavParse.join(here, e.name)
+                        note = tr("Downloading…", "Скачиваю…")
+                        bg { note = try { Files.writeSafely(to) { tmp -> c.download(src, tmp) }; tr("Saved ${to.name}", "Сохранено: ${to.name}") } catch (x: Throwable) { err(x) } }
                     }
                 }) { Text("📄 " + e.name + "  (" + (e.size / 1024) + " KB)") }
             }
@@ -125,7 +137,7 @@ fun SpeechScreen(back: () -> Unit) {
     var note by remember { mutableStateOf("") }
     Page(tr("Read aloud", "Читать вслух"), back) {
         Text(tr("Uses the voices already in Windows. A Russian or English voice is chosen from the text. If Windows has no voice for the language, its default voice reads it.", "Используются голоса, которые уже есть в Windows. Русский или английский голос выбирается по тексту. Если для языка нет голоса, читает голос по умолчанию."))
-        Button({ Files.pick(tr("Choose a PDF", "Выберите PDF"), false).firstOrNull()?.let { f -> file = f; note = try { text = VoiceOps.pdfText(f).take(200000); if (text.isBlank()) tr("This PDF has no text (a scan).", "В этом PDF нет текста (скан).") else "" } catch (e: Exception) { tr("This PDF could not be read.", "Не удалось прочитать PDF.") } } }) { Text(tr("Choose PDF", "Выбрать PDF")) }
+        Button({ Files.pick(tr("Choose a PDF", "Выберите PDF"), false).firstOrNull()?.let { f -> file = f; note = try { text = VoiceOps.pdfText(f).take(200000); if (text.isBlank()) tr("This PDF has no text (a scan).", "В этом PDF нет текста (скан).") else "" } catch (e: Throwable) { tr("This PDF could not be read.", "Не удалось прочитать PDF.") } } }) { Text(tr("Choose PDF", "Выбрать PDF")) }
         OutlinedTextField(text, { text = it.take(200000) }, Modifier.width(560.dp), label = { Text(tr("Text (or type your own)", "Текст (или введите свой)")) }, minLines = 4, maxLines = 8)
         Text(tr("Speed: ${rate.toInt()}", "Скорость: ${rate.toInt()}"))
         Slider(rate, { rate = it }, Modifier.width(300.dp), valueRange = -5f..5f, steps = 9)
@@ -139,7 +151,7 @@ fun SpeechScreen(back: () -> Unit) {
                 if (text.isBlank()) note = tr("There is no text to read.", "Нет текста для чтения.")
                 else Files.saveAs(tr("Save audio", "Сохранить звук"), (file?.nameWithoutExtension ?: "reading") + ".wav")?.let { out ->
                     note = tr("Saving audio…", "Сохраняю звук…")
-                    kotlin.concurrent.thread { note = try { val p = VoiceOps.start(text, rate.toInt(), out); p.waitFor(); if (out.isFile && out.length() > 100) tr("Saved ${out.name}", "Сохранено: ${out.name}") else tr("Audio could not be saved.", "Не удалось сохранить звук.") } catch (e: Exception) { tr("Audio could not be saved.", "Не удалось сохранить звук.") } }
+                    kotlin.concurrent.thread { note = try { val p = VoiceOps.start(text, rate.toInt(), out); p.waitFor(); if (out.isFile && out.length() > 100) tr("Saved ${out.name}", "Сохранено: ${out.name}") else tr("Audio could not be saved.", "Не удалось сохранить звук.") } catch (e: Throwable) { tr("Audio could not be saved.", "Не удалось сохранить звук.") } }
                 }
             }) { Text(tr("Save as audio file", "Сохранить как аудио")) }
         }
@@ -184,7 +196,7 @@ fun TranslateScreen(back: () -> Unit) {
                                 else -> tr("The server could not be reached.", "Сервер недоступен.")
                             } else { VoiceOps.textToPdf(res, out); tr("Saved ${out.name}. The new PDF has text only, without pictures or layout.", "Сохранено: ${out.name}. В новом PDF только текст, без картинок и вёрстки.") }
                         }
-                    } catch (e: Exception) { tr("The document could not be translated.", "Не удалось перевести документ.") }
+                    } catch (e: Throwable) { tr("The document could not be translated.", "Не удалось перевести документ.") }
                     busy = false
                 }
             }
@@ -224,7 +236,7 @@ fun EnhanceScreen(back: () -> Unit) {
             else if (!busy) Files.saveAs(tr("Save PDF", "Сохранить PDF"), f.nameWithoutExtension + "-enhanced.pdf")?.let { out ->
                 busy = true; note = tr("Working…", "Работаю…")
                 kotlin.concurrent.thread {
-                    note = try { val n = ScanOps.enhance(f, out, look, straight); tr("Saved ${out.name}. $n pages straightened.", "Сохранено: ${out.name}. Выровнено страниц: $n.") } catch (e: Exception) { tr("The PDF could not be made.", "Не удалось создать PDF.") }
+                    note = try { val n = ScanOps.enhance(f, out, look, straight); tr("Saved ${out.name}. $n pages straightened.", "Сохранено: ${out.name}. Выровнено страниц: $n.") } catch (e: Throwable) { tr("The PDF could not be made.", "Не удалось создать PDF.") }
                     busy = false
                 }
             }
@@ -250,7 +262,7 @@ fun LanguagesScreen(back: () -> Unit) {
                     else if (has) OutlinedButton({ note = if (com.inkwave.app.ModelPacks.remove(OcrOps.home, p)) "" else tr("Could not remove it.", "Не удалось удалить."); OcrOps.ensureBase(); tick++ }) { Text(tr("Remove", "Удалить")) }
                     else OutlinedButton({
                         if (busy.isEmpty()) { busy = p.id; note = ""; kotlin.concurrent.thread {
-                            note = try { if (OcrOps.download(p) { }) "" else tr("The download did not match the official file, so it was not installed.", "Загрузка не совпала с официальным файлом, поэтому не установлена.") } catch (e: Exception) { tr("The download failed. Check your internet.", "Не удалось скачать. Проверьте интернет.") }
+                            note = try { if (OcrOps.download(p) { }) "" else tr("The download did not match the official file, so it was not installed.", "Загрузка не совпала с официальным файлом, поэтому не установлена.") } catch (e: Throwable) { tr("The download failed. Check your internet.", "Не удалось скачать. Проверьте интернет.") }
                             busy = ""; tick++ } }
                     }) { Text(tr("Install", "Установить")) }
                 }
@@ -365,7 +377,7 @@ fun EraseScreen(back: () -> Unit) {
                 OutlinedButton({ if (strokes.isNotEmpty()) strokes.removeAt(strokes.size - 1) else if (history.isNotEmpty()) { img = history.removeAt(history.size - 1); tick++ } }) { Text(tr("Undo", "Отменить")) }
                 OutlinedButton({
                     Files.saveAs(tr("Save photo", "Сохранить фото"), "erased.png")?.let { out ->
-                        note = try { val png = out.extension.lowercase() != "jpg" && out.extension.lowercase() != "jpeg"; javax.imageio.ImageIO.write(im, if (png) "png" else "jpg", if (png && out.extension.lowercase() != "png") File(out.path + ".png") else out); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Exception) { tr("The photo could not be saved.", "Не удалось сохранить фото.") }
+                        note = try { val png = out.extension.lowercase() != "jpg" && out.extension.lowercase() != "jpeg"; javax.imageio.ImageIO.write(im, if (png) "png" else "jpg", if (png && out.extension.lowercase() != "png") File(out.path + ".png") else out); tr("Saved ${out.name}", "Сохранено: ${out.name}") } catch (e: Throwable) { tr("The photo could not be saved.", "Не удалось сохранить фото.") }
                     }
                 }) { Text(tr("Save", "Сохранить")) }
             }
@@ -417,9 +429,9 @@ fun IdPhotoScreen(back: () -> Unit) {
             Image(r.toComposeImageBitmap(), null, Modifier.width(260.dp))
             val sz = com.inkwave.app.IdPhoto.SIZES[size]
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ Files.saveAs(tr("Save photo", "Сохранить фото"), "id-photo.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(r)); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Exception) { tr("The photo could not be saved.", "Не удалось сохранить фото.") } } }) { Text(tr("Save photo", "Сохранить фото")) }
-                OutlinedButton({ Files.saveAs(tr("Save sheet", "Сохранить лист"), "id-sheet-10x15.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(PhotoOps.sheet(r, sz.wMm, sz.hMm, 152.4f, 101.6f))); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Exception) { tr("The sheet could not be saved.", "Не удалось сохранить лист.") } } }) { Text(tr("Print sheet 10 × 15 cm", "Лист для печати 10 × 15 см")) }
-                OutlinedButton({ Files.saveAs(tr("Save sheet", "Сохранить лист"), "id-sheet-A4.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(PhotoOps.sheet(r, sz.wMm, sz.hMm, 210f, 297f))); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Exception) { tr("The sheet could not be saved.", "Не удалось сохранить лист.") } } }) { Text(tr("Print sheet A4", "Лист для печати A4")) }
+                Button({ Files.saveAs(tr("Save photo", "Сохранить фото"), "id-photo.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(r)); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Throwable) { tr("The photo could not be saved.", "Не удалось сохранить фото.") } } }) { Text(tr("Save photo", "Сохранить фото")) }
+                OutlinedButton({ Files.saveAs(tr("Save sheet", "Сохранить лист"), "id-sheet-10x15.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(PhotoOps.sheet(r, sz.wMm, sz.hMm, 152.4f, 101.6f))); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Throwable) { tr("The sheet could not be saved.", "Не удалось сохранить лист.") } } }) { Text(tr("Print sheet 10 × 15 cm", "Лист для печати 10 × 15 см")) }
+                OutlinedButton({ Files.saveAs(tr("Save sheet", "Сохранить лист"), "id-sheet-A4.jpg")?.let { note = try { it.writeBytes(PhotoOps.jpegBytes(PhotoOps.sheet(r, sz.wMm, sz.hMm, 210f, 297f))); tr("Saved ${it.name}", "Сохранено: ${it.name}") } catch (e: Throwable) { tr("The sheet could not be saved.", "Не удалось сохранить лист.") } } }) { Text(tr("Print sheet A4", "Лист для печати A4")) }
             }
         }
         if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.primary)

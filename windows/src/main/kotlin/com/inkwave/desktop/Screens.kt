@@ -29,28 +29,70 @@ import java.io.File
 
 /** Plain Windows file dialogs. */
 object Files {
+    private val inputs = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private fun key(f: File): String = try { f.canonicalPath.lowercase() } catch (e: Exception) { f.absolutePath.lowercase() }
+
+    private fun remember(l: List<File>): List<File> { l.forEach { inputs.add(key(it)) }; return l }
+
+    fun isInput(f: File): Boolean = key(f) in inputs
+
     fun pick(title: String, multi: Boolean): List<File> {
         val d = FileDialog(null as Frame?, title, FileDialog.LOAD)
         d.isMultipleMode = multi
         d.setFilenameFilter { _, n -> n.lowercase().endsWith(".pdf") }
         d.isVisible = true
-        return d.files?.toList() ?: emptyList()
+        return remember(d.files?.toList() ?: emptyList())
     }
 
     fun pickAny(title: String): List<File> {
         val d = FileDialog(null as Frame?, title, FileDialog.LOAD)
         d.isMultipleMode = true
         d.isVisible = true
-        return d.files?.toList() ?: emptyList()
+        return remember(d.files?.toList() ?: emptyList())
     }
 
+    /** Asks for a save place. A file that was picked as input is never offered as output. */
     fun saveAs(title: String, name: String): File? {
-        val d = FileDialog(null as Frame?, title, FileDialog.SAVE)
-        d.file = name
-        d.isVisible = true
-        val n = d.file ?: return null
-        return File(d.directory, n)
+        var suggestion = name
+        while (true) {
+            val d = FileDialog(null as Frame?, title, FileDialog.SAVE)
+            d.file = suggestion
+            d.isVisible = true
+            val n = d.file ?: return null
+            val out = File(d.directory, n)
+            if (!isInput(out)) return out
+            javax.swing.JOptionPane.showMessageDialog(
+                null,
+                tr("That is one of the files you are working on. Choose a new name so the original stays safe.", "Это один из ваших исходных файлов. Выберите новое имя, чтобы оригинал остался целым."),
+            )
+            suggestion = out.nameWithoutExtension + "-new." + out.extension
+        }
     }
+
+    /**
+     * Writes into a temporary file next to [out] and moves it into place only when [work] succeeded
+     * and [keep] accepts the result, so a failure never leaves a broken or half written file.
+     */
+    fun <T> writeSafely(out: File, keep: (T) -> Boolean = { true }, work: (File) -> T): T {
+        val dir = out.absoluteFile.parentFile
+        val tmp = java.nio.file.Files.createTempFile(dir.toPath(), "inkwave-", ".part").toFile()
+        try {
+            val r = work(tmp)
+            if (!keep(r)) return r
+            java.nio.file.Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            return r
+        } finally {
+            tmp.delete()
+        }
+    }
+}
+
+/** Runs [block] on a daemon thread so the window never freezes. Errors must be handled inside. */
+internal fun bg(block: () -> Unit) {
+    Thread {
+        try { block() } catch (t: Throwable) { }
+    }.also { it.isDaemon = true }.start()
 }
 
 @Composable
@@ -68,6 +110,7 @@ internal fun Page(title: String, back: () -> Unit, body: @Composable () -> Unit)
 fun MergeScreen(back: () -> Unit) {
     val files = remember { mutableStateListOf<File>() }
     var note by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     Page(tr("Merge", "Объединить"), back) {
         Button({ files.addAll(Files.pick(tr("Choose PDFs", "Выберите PDF"), true)); note = "" }) { Text(tr("Add PDFs", "Добавить PDF")) }
         for ((i, f) in files.withIndex()) {
@@ -79,14 +122,23 @@ fun MergeScreen(back: () -> Unit) {
             }
         }
         Button({
+            if (busy) return@Button
             if (files.size < 2) note = tr("Add at least two PDFs.", "Добавьте минимум два PDF.")
             else {
                 val out = Files.saveAs(tr("Save merged PDF", "Сохранить объединённый PDF"), "merged.pdf")
-                if (out != null) note = try {
-                    PdfOps.merge(files.toList(), out)
-                    tr("Saved ${PdfOps.pageCount(out)} pages to ${out.name}", "Сохранено страниц: ${PdfOps.pageCount(out)} в ${out.name}")
-                } catch (e: Exception) {
-                    tr("The PDFs could not be merged. A file may be damaged or locked.", "Не удалось объединить. Файл повреждён или закрыт паролем.")
+                if (out != null) {
+                    val list = files.toList()
+                    busy = true
+                    note = tr("Working…", "Работаю…")
+                    bg {
+                        note = try {
+                            val pages = Files.writeSafely(out) { tmp -> PdfOps.merge(list, tmp); PdfOps.pageCount(tmp) }
+                            tr("Saved $pages pages to ${out.name}", "Сохранено страниц: $pages в ${out.name}")
+                        } catch (e: Throwable) {
+                            tr("The PDFs could not be merged. A file may be damaged or locked.", "Не удалось объединить. Файл повреждён или закрыт паролем.")
+                        }
+                        busy = false
+                    }
                 }
             }
         }) { Text(tr("Merge and save", "Объединить и сохранить")) }
@@ -100,6 +152,7 @@ fun SplitScreen(back: () -> Unit) {
     var byBookmarks by remember { mutableStateOf(false) }
     var n by remember { mutableStateOf("10") }
     var note by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     Page(tr("Smart Split", "Умное разделение"), back) {
         Button({ Files.pick(tr("Choose a PDF", "Выберите PDF"), false).firstOrNull()?.let { file = it; note = "" } }) { Text(tr("Choose PDF", "Выбрать PDF")) }
         file?.let { Text(it.name) }
@@ -110,6 +163,7 @@ fun SplitScreen(back: () -> Unit) {
         if (!byBookmarks) OutlinedTextField(n, { n = it.filter { c -> c.isDigit() }.take(5) }, label = { Text(tr("Pages per part", "Страниц в части")) })
         Button({
             val f = file
+            if (busy) return@Button
             if (f == null) note = tr("Choose a PDF first.", "Сначала выберите PDF.")
             else {
                 val num = n.toIntOrNull() ?: 0
@@ -117,14 +171,21 @@ fun SplitScreen(back: () -> Unit) {
                 else {
                     val base = f.nameWithoutExtension
                     val out = Files.saveAs(tr("Save zip", "Сохранить zip"), "$base-split.zip")
-                    if (out != null) note = try {
-                        val made = PdfOps.splitToZip(f, out, base, if (byBookmarks) null else num, byBookmarks)
-                        if (made == 0) {
-                            out.delete()
-                            tr("Nothing to cut with these settings.", "С такими настройками резать нечего.")
-                        } else tr("$made files saved in ${out.name}", "Файлов в ${out.name}: $made")
-                    } catch (e: Exception) {
-                        tr("The PDF could not be split.", "Не удалось разделить PDF.")
+                    if (out != null) {
+                        busy = true
+                        note = tr("Working…", "Работаю…")
+                        bg {
+                            note = try {
+                                val made = Files.writeSafely(out, keep = { it > 0 }) { tmp ->
+                                    PdfOps.splitToZip(f, tmp, base, if (byBookmarks) null else num, byBookmarks)
+                                }
+                                if (made == 0) tr("Nothing to cut with these settings.", "С такими настройками резать нечего.")
+                                else tr("$made files saved in ${out.name}", "Файлов в ${out.name}: $made")
+                            } catch (e: Throwable) {
+                                tr("The PDF could not be split.", "Не удалось разделить PDF.")
+                            }
+                            busy = false
+                        }
                     }
                 }
             }

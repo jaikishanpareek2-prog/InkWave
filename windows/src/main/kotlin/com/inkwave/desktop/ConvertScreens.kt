@@ -49,7 +49,7 @@ fun ConvertScreen(kind: Int, back: () -> Unit) {
                             (if (kind == 1) tr(", ${r.tables} tables", ", таблиц: ${r.tables}") else "") +
                             (if (r.scanned > 0) tr(". ${r.scanned} pages had no text.", ". Страниц без текста: ${r.scanned}.") else ".")
                     } catch (e: org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException) { tr("This PDF has a password. Unlock it first.", "PDF закрыт паролем. Сначала снимите пароль.") }
-                    catch (e: Exception) { tr("The file could not be made.", "Не удалось создать файл.") }
+                    catch (e: Throwable) { tr("The file could not be made.", "Не удалось создать файл.") }
                     busy = false
                 }
             }
@@ -75,7 +75,7 @@ fun WebScreen(back: () -> Unit) {
                 kotlin.concurrent.thread {
                     note = try { WebOps.save(u, out); tr("Saved ${out.name}", "Сохранено: ${out.name}") }
                     catch (e: IllegalStateException) { if (e.message == "timeout") tr("The page took too long.", "Страница загружалась слишком долго.") else tr("The page could not be saved. Check the address and internet.", "Не удалось сохранить страницу. Проверьте адрес и интернет.") }
-                    catch (e: Exception) { tr("The page could not be saved.", "Не удалось сохранить страницу.") }
+                    catch (e: Throwable) { tr("The page could not be saved.", "Не удалось сохранить страницу.") }
                     busy = false
                 }
             }
@@ -104,7 +104,7 @@ fun OfficeScreen(back: () -> Unit) {
                 kotlin.concurrent.thread {
                     note = try { val lo = OfficeOps.toPdf(f, out); tr("Saved ${out.name}", "Сохранено: ${out.name}") + (if (lo) "" else tr(". Drawn by InkWave, fonts and layout may differ from Office.", ". Нарисовано InkWave, шрифты и вёрстка могут отличаться от Office.")) }
                     catch (e: IllegalArgumentException) { tr("This file could not be read. Is it a real .docx or .xlsx?", "Не удалось прочитать файл. Это точно .docx или .xlsx?") }
-                    catch (e: Exception) { tr("The PDF could not be made.", "Не удалось создать PDF.") }
+                    catch (e: Throwable) { tr("The PDF could not be made.", "Не удалось создать PDF.") }
                     busy = false
                 }
             }
