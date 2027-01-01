@@ -38,4 +38,23 @@ class PptxTest {
         assertTrue(slide.contains("A &amp; B"))
         assertTrue(slide.contains("b=\"1\""))
     }
+
+    @Test fun otherSizedPageIsShrunkIntoTheDeck() {
+        val o = ByteArrayOutputStream()
+        val pic = { PptxWriter.Pic(ByteArray(4), "png", 0f, 0f, 400f, 200f) }
+        // first page 400 x 200, second page 800 x 400: half size, same shape
+        PptxWriter.write(listOf(PptxWriter.Slide(400f, 200f, listOf(pic()), emptyList()), PptxWriter.Slide(800f, 400f, listOf(pic().let { PptxWriter.Pic(it.bytes, it.ext, 0f, 0f, 800f, 400f) }), emptyList())), o)
+        var slide2 = ""
+        ZipInputStream(ByteArrayInputStream(o.toByteArray())).use { z ->
+            while (true) { val e = z.nextEntry ?: break; if (e.name == "ppt/slides/slide2.xml") slide2 = z.readBytes().toString(Charsets.UTF_8) }
+        }
+        assertTrue(slide2.contains("cx=\"${400L * 12700}\""))
+    }
+
+    @Test fun pageBreakSentenceHelpers() {
+        assertTrue(WordLayout.isOpenEnd("and then the"))
+        assertTrue(!WordLayout.isOpenEnd("It ended."))
+        assertTrue(WordLayout.continuesSentence("report was sent"))
+        assertTrue(!WordLayout.continuesSentence("Next chapter"))
+    }
 }

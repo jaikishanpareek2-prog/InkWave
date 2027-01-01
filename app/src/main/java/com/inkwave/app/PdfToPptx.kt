@@ -27,7 +27,7 @@ import java.io.FileOutputStream
 object PdfToPptx {
     const val MAX_PAGES = 300
 
-    class Result(val pages: Int, val scanned: Int, val pictures: Int, val skippedPictures: Int, val asPicture: Int)
+    class Result(val pages: Int, val scanned: Int, val pictures: Int, val skippedPictures: Int, val asPicture: Int, val docPages: Int = 0)
 
     private class Found(val img: PDImageXObject, val x: Float, val y: Float, val w: Float, val h: Float)
 
@@ -86,6 +86,7 @@ object PdfToPptx {
         var rend: PdfRenderer? = null
         val slides = ArrayList<PptxWriter.Slide>()
         var scanned = 0
+        var allPages = 0
         var pictures = 0
         var skipped = 0
         var asPicture = 0
@@ -93,6 +94,7 @@ object PdfToPptx {
             pfd = ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY)
             rend = PdfRenderer(pfd)
             PDDocument.load(src).use { doc ->
+                allPages = doc.numberOfPages
                 val total = minOf(doc.numberOfPages, MAX_PAGES)
                 for (p in 0 until total) {
                     cancel.check()
@@ -161,7 +163,7 @@ object PdfToPptx {
                                 pictures++
                             } catch (e: OutOfMemoryError) {
                                 skipped++
-                            } catch (e: java.io.IOException) {
+                            } catch (e: JobCancelled) {
                                 throw e
                             } catch (e: Throwable) {
                                 Diag.handle(e)
@@ -171,8 +173,6 @@ object PdfToPptx {
                             }
                         }
                     } catch (e: JobCancelled) {
-                        throw e
-                    } catch (e: java.io.IOException) {
                         throw e
                     } catch (e: Throwable) {
                         Diag.handle(e)
@@ -186,6 +186,6 @@ object PdfToPptx {
         }
         if (slides.isEmpty()) throw java.io.IOException("no pages")
         FileOutputStream(out).use { PptxWriter.write(slides, it) }
-        return Result(slides.size, scanned, pictures, skipped, asPicture)
+        return Result(slides.size, scanned, pictures, skipped, asPicture, allPages)
     }
 }

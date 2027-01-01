@@ -93,6 +93,15 @@ object ScanImg {
         return d
     }
 
+    /** A new scan folder name nobody else has. The folder is created here, so two saves can never share one. */
+    fun newScanId(c: Context): String {
+        val base = scansDir(c)
+        while (true) {
+            val id = "s" + System.currentTimeMillis() + "_" + java.lang.Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt(0x1000, 0xFFFF))
+            if (File(base, id).mkdir()) return id
+        }
+    }
+
     fun scansDir(c: Context): File {
         val d = File(c.filesDir, "scans")
         d.mkdirs()

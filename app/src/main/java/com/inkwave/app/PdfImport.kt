@@ -37,7 +37,7 @@ object PdfImport {
     fun metaText(name: String, now: Long, pages: Int): String = name.replace('\n', ' ').replace('\r', ' ').trim().ifEmpty { "Document" } + "\n" + now + "\n" + pages + "\n"
 
     fun import(ctx: Context, uri: Uri, name: String, cancel: JobCancel? = null): Result {
-        val id = "s" + System.currentTimeMillis()
+        val id = ScanImg.newScanId(ctx)
         val dir = File(ScanImg.scansDir(ctx), id)
         var done = false
         try {

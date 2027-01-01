@@ -132,27 +132,34 @@ class ExtractActivity : ComponentActivity() {
                 if (!seen.add(x.cosObject)) continue
                 if (!ExtractLogic.worthSaving(x.width, x.height)) continue
                 var bm: Bitmap? = null
+                var data: ByteArray? = null
+                var ext = "jpg"
                 try {
                     bm = x.image
-                    ct.onPage++
                     val png = bm.hasAlpha()
-                    val ext = if (png) "png" else "jpg"
-                    // the picture is made first, so running out of memory never leaves a half written entry in the zip
+                    ext = if (png) "png" else "jpg"
+                    // the picture is made first, so a picture that cannot be read is skipped and never leaves a half written entry in the zip
                     val bo = java.io.ByteArrayOutputStream()
                     if (!(if (png) bm.compress(Bitmap.CompressFormat.PNG, 100, bo) else bm.compress(Bitmap.CompressFormat.JPEG, 95, bo))) throw java.io.IOException("compress")
-                    zip.putNextEntry(ZipEntry(ExtractLogic.imageName(ct.page, ct.onPage, ext)))
-                    bo.writeTo(zip)
-                    zip.closeEntry()
-                    ct.saved++
+                    data = bo.toByteArray()
                 } catch (e: OutOfMemoryError) {
                     ct.skipped++
-                } catch (e: java.io.IOException) {
+                } catch (e: JobCancelled) {
                     throw e
                 } catch (e: Throwable) { Diag.handle(e);
                     ct.skipped++
                 } finally {
                     bm?.recycle()
                 }
+                if (data != null) {
+                    // only a failure while writing the zip stops the job
+                    ct.onPage++
+                    zip.putNextEntry(ZipEntry(ExtractLogic.imageName(ct.page, ct.onPage, ext)))
+                    zip.write(data)
+                    zip.closeEntry()
+                    ct.saved++
+                }
+            }
             }
         }
     }

@@ -56,6 +56,10 @@ object PptxWriter {
                 val sp = StringBuilder()
                 val srels = StringBuilder("$HEAD<Relationships xmlns=\"$REL_NS\">${rel("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")}")
                 var id = 2
+                // One PowerPoint file has one slide size (the first page). A page of another size is shrunk to fit and centred.
+                val f = if (s.widthPt > 0f && s.heightPt > 0f) minOf(first.widthPt / s.widthPt, first.heightPt / s.heightPt) else 1f
+                val ox = (first.widthPt - s.widthPt * f) / 2f
+                val oy = (first.heightPt - s.heightPt * f) / 2f
                 for (p in s.pics) {
                     mediaN++
                     val ext = if (p.ext == "png") "png" else "jpeg"
@@ -63,15 +67,15 @@ object PptxWriter {
                     val rid = "rIdM$mediaN"
                     srels.append(rel(rid, "image", "../media/image$mediaN.$ext"))
                     sp.append("<p:pic><p:nvPicPr><p:cNvPr id=\"$id\" name=\"Picture $id\"/><p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"$rid\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>")
-                    sp.append("<p:spPr><a:xfrm><a:off x=\"${emu(p.x)}\" y=\"${emu(p.y)}\"/><a:ext cx=\"${emu(p.w)}\" cy=\"${emu(p.h)}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>")
+                    sp.append("<p:spPr><a:xfrm><a:off x=\"${emu(ox + p.x * f)}\" y=\"${emu(oy + p.y * f)}\"/><a:ext cx=\"${emu(p.w * f)}\" cy=\"${emu(p.h * f)}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>")
                     id++
                 }
                 for (b in s.boxes) {
-                    sp.append("<p:sp><p:nvSpPr><p:cNvPr id=\"$id\" name=\"Text $id\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"${emu(b.x)}\" y=\"${emu(b.y)}\"/><a:ext cx=\"${emu(b.w + 4f)}\" cy=\"${emu(b.h)}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>")
+                    sp.append("<p:sp><p:nvSpPr><p:cNvPr id=\"$id\" name=\"Text $id\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"${emu(ox + b.x * f)}\" y=\"${emu(oy + b.y * f)}\"/><a:ext cx=\"${emu(b.w * f + 4f)}\" cy=\"${emu(b.h * f)}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>")
                     sp.append("<p:txBody><a:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\"><a:noAutofit/></a:bodyPr><a:lstStyle/>")
                     for (l in b.lines) {
-                        val sz = Math.round(l.size.coerceIn(2f, 400f) * 100)
-                        sp.append("<a:p><a:pPr><a:lnSpc><a:spcPts val=\"${Math.round(l.pitch.coerceIn(2f, 800f) * 100)}\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef></a:pPr>")
+                        val sz = Math.round((l.size * f).coerceIn(2f, 400f) * 100)
+                        sp.append("<a:p><a:pPr><a:lnSpc><a:spcPts val=\"${Math.round((l.pitch * f).coerceIn(2f, 800f) * 100)}\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef></a:pPr>")
                         sp.append("<a:r><a:rPr lang=\"en-US\" sz=\"$sz\"${if (l.bold) " b=\"1\"" else ""} dirty=\"0\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill><a:latin typeface=\"Calibri\"/><a:cs typeface=\"Calibri\"/></a:rPr><a:t>${DocxWriter.esc(l.text)}</a:t></a:r></a:p>")
                     }
                     sp.append("</p:txBody></p:sp>")

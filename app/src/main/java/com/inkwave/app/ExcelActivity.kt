@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import java.io.FileOutputStream
 
-/** PDF to Excel: finds tables and makes an .xlsx on the phone. No internet, no limits. */
+/** PDF to Excel: finds tables and makes an .xlsx on the phone. No internet. Very long PDFs are converted in parts. */
 private class NoTables : Exception()
 
 class ExcelActivity : ComponentActivity() {
@@ -118,6 +118,7 @@ class ExcelActivity : ComponentActivity() {
                         val extra = StringBuilder()
                         if (r != null && r.scanned > 0) extra.append(tr("Scanned pages were read on the phone, so check them for mistakes. ", "Сканы прочитаны на телефоне, проверьте их на ошибки. "))
                         extra.append(tr("Check tables with merged cells, they can come out a little off. ", "Проверьте таблицы с объединёнными ячейками, они могут выйти неточно. "))
+                        if (r != null && r.docPages > r.pages) extra.append(tr("Only the first ${r.pages} of ${r.docPages} pages were converted. Pages ${r.pages + 1} to ${r.docPages} are not in the file; split the PDF to convert them. ", "Преобразованы только первые ${r.pages} из ${r.docPages} страниц. Страницы с ${r.pages + 1} по ${r.docPages} не вошли в файл; разделите PDF, чтобы преобразовать их. "))
                         doneNote = tr("${r?.tables ?: 0} tables on ${r?.sheets ?: 0} sheets. ", "Таблиц: ${r?.tables ?: 0}, листов: ${r?.sheets ?: 0}. ") + extra
                         Toast.makeText(this, tr("Excel file saved", "Файл Excel сохранён"), Toast.LENGTH_LONG).show()
                     }

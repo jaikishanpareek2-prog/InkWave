@@ -19,7 +19,7 @@ import java.io.FileOutputStream
 object PdfToWord {
     const val MAX_PAGES = 500
 
-    class Result(val pages: Int, val scanned: Int, val pictures: Int, val skippedPictures: Int)
+    class Result(val pages: Int, val scanned: Int, val pictures: Int, val skippedPictures: Int, val docPages: Int = 0)
 
     private class Seg(val text: String, val size: Float, val bold: Boolean, val top: Float, val bottom: Float, val left: Float)
 
@@ -91,9 +91,10 @@ object PdfToWord {
                     if (use !== bm) use.recycle()
                 } catch (e: OutOfMemoryError) {
                     pics.skipped++
-                } catch (e: java.io.IOException) {
+                } catch (e: JobCancelled) {
                     throw e
                 } catch (e: Throwable) {
+                    // a picture that cannot be decoded is left out and counted; it never stops the conversion
                     Diag.handle(e)
                     pics.skipped++
                 } finally {
@@ -113,7 +114,9 @@ object PdfToWord {
         val texts = ArrayList<List<WordLayout.Line>>()
         val picsPer = ArrayList<List<DocxWriter.Block.Picture>>()
         var total = 0
+        var all = 0
         PDDocument.load(src).use { doc ->
+            all = doc.numberOfPages
             total = minOf(doc.numberOfPages, MAX_PAGES)
             val seen = HashSet<Any>()
             for (p in 0 until total) {
@@ -151,8 +154,7 @@ object PdfToWord {
                         val bm = Bitmap.createBitmap(sz[0], sz[1], Bitmap.Config.ARGB_8888)
                         bm.eraseColor(android.graphics.Color.WHITE)
                         pg.render(bm, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        ocrText[idx] = OcrKit.readText(c, bm, lang, false)
-                        bm.recycle()
+                        try { ocrText[idx] = OcrKit.readText(c, bm, lang, false) } finally { bm.recycle() }
                     } finally {
                         pg.close()
                     }
@@ -165,7 +167,8 @@ object PdfToWord {
         }
         for (p in 0 until total) {
             if (p > 0) blocks.add(DocxWriter.Block.PageBreak)
-            val ocr = ocrText[p]
+            // a page the reader found nothing on keeps its own text and pictures instead of coming out blank
+            val ocr = ocrText[p]?.takeIf { it.isNotBlank() }
             if (ocr != null) {
                 for (para in ocr.split(Regex("\n\\s*\n"))) {
                     var s = ""
@@ -177,13 +180,27 @@ object PdfToWord {
                     if (s.isNotEmpty()) blocks.add(DocxWriter.Block.Para(listOf(DocxWriter.Run(s))))
                 }
             } else {
-                for (pp in WordLayout.paragraphs(texts[p], body)) {
+                val outs = WordLayout.paragraphs(texts[p], body)
+                var from = 0
+                // a paragraph that runs over a page break is joined back into one
+                val first = outs.firstOrNull()
+                val lastIdx = blocks.indexOfLast { it is DocxWriter.Block.Para }
+                val prevPara = if (lastIdx >= 0) blocks[lastIdx] as DocxWriter.Block.Para else null
+                val prevRun = prevPara?.runs?.singleOrNull()
+                if (first != null && first.heading == 0 && prevPara != null && prevPara.heading == 0 && prevRun != null &&
+                    blocks.lastOrNull() is DocxWriter.Block.PageBreak && lastIdx == blocks.size - 2 &&
+                    WordLayout.isOpenEnd(prevRun.text) && WordLayout.continuesSentence(first.text)) {
+                    blocks.removeAt(blocks.size - 1)
+                    blocks[lastIdx] = DocxWriter.Block.Para(listOf(DocxWriter.Run(WordLayout.join(prevRun.text, first.text), bold = prevRun.bold)), 0)
+                    from = 1
+                }
+                for (pp in outs.drop(from)) {
                     blocks.add(DocxWriter.Block.Para(listOf(DocxWriter.Run(pp.text, bold = pp.bold && pp.heading == 0)), pp.heading))
                 }
             }
             if (ocr == null) for (pic in picsPer[p]) { blocks.add(pic); pictures++ }
         }
         FileOutputStream(out).use { DocxWriter.write(blocks, it) }
-        return Result(total, scannedPages, pictures, skipped)
+        return Result(total, scannedPages, pictures, skipped, all)
     }
 }

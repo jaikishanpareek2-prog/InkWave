@@ -15,7 +15,7 @@ import java.io.FileOutputStream
 object PdfToExcel {
     const val MAX_PAGES = 500
 
-    class Result(val pages: Int, val tables: Int, val sheets: Int, val scanned: Int)
+    class Result(val pages: Int, val tables: Int, val sheets: Int, val scanned: Int, val docPages: Int = 0)
 
     internal class Collector : PDFTextStripper() {
         val words = ArrayList<TableDetect.Word>()
@@ -55,7 +55,9 @@ object PdfToExcel {
         val perPage = ArrayList<List<TableDetect.Table>>()
         var total = 0
         val needOcr = ArrayList<Int>()
+        var all = 0
         PDDocument.load(src).use { doc ->
+            all = doc.numberOfPages
             total = minOf(doc.numberOfPages, MAX_PAGES)
             for (p in 0 until total) {
                 cancel.check()
@@ -111,8 +113,8 @@ object PdfToExcel {
             }
             sheets.add(XlsxWriter.Sheet("Page ${p + 1}", rows, bold))
         }
-        if (sheets.isEmpty()) return Result(total, 0, 0, fromOcr.size)
+        if (sheets.isEmpty()) return Result(total, 0, 0, fromOcr.size, all)
         FileOutputStream(out).use { XlsxWriter.write(sheets, it) }
-        return Result(total, tables, sheets.size, fromOcr.size)
+        return Result(total, tables, sheets.size, fromOcr.size, all)
     }
 }

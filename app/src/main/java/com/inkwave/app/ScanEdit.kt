@@ -1281,7 +1281,7 @@ class ScanEditActivity : ComponentActivity() {
         }
         busyMsg = tr("Saving your scan...", "Сохраняю скан...")
         val snap = ScanSession.pages.map { it.snap() }
-        val id = "s" + System.currentTimeMillis()
+        val id = ScanImg.newScanId(this)
         val name = scanName
         val idm = ScanSession.idMode
         exec.execute {

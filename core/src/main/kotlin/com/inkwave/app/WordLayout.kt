@@ -91,4 +91,15 @@ object WordLayout {
         flush()
         return out
     }
+
+    /** True when a paragraph stops without finishing its sentence, so the next page may continue it. */
+    fun isOpenEnd(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return false
+        val last = t.last()
+        return !(last == '.' || last == '!' || last == '?' || last == ':' || last == ';' || last == '\u2026' || last == '"' || last == '\u201D')
+    }
+
+    /** True when a paragraph starts in the middle of a sentence (a small letter). */
+    fun continuesSentence(text: String): Boolean = text.trim().firstOrNull()?.isLowerCase() == true
 }

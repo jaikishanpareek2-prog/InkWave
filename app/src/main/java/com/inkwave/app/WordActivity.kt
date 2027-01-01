@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import java.io.FileOutputStream
 
-/** PDF to Word: makes an editable .docx on the phone, with headings, pictures and OCR for scans. No internet, no limits. */
+/** PDF to Word: makes an editable .docx on the phone, with headings, pictures and OCR for scans. No internet. Very long PDFs are converted in parts. */
 class WordActivity : ComponentActivity() {
     private var busy by mutableStateOf<String?>(null)
     private var note by mutableStateOf("")
@@ -114,6 +114,7 @@ class WordActivity : ComponentActivity() {
                         val extra = StringBuilder()
                         if (r != null && r.scanned > 0) extra.append(tr("Scanned pages were read on the phone, so check them for mistakes. ", "Сканы прочитаны на телефоне, проверьте их на ошибки. "))
                         if (r != null && r.skippedPictures > 0) extra.append(tr("${r.skippedPictures} pictures could not be used. ", "Не удалось взять картинок: ${r.skippedPictures}. "))
+                        if (r != null && r.docPages > r.pages) extra.append(tr("Only the first ${r.pages} of ${r.docPages} pages were converted. Pages ${r.pages + 1} to ${r.docPages} are not in the file; split the PDF to convert them. ", "Преобразованы только первые ${r.pages} из ${r.docPages} страниц. Страницы с ${r.pages + 1} по ${r.docPages} не вошли в файл; разделите PDF, чтобы преобразовать их. "))
                         doneNote = tr("${r?.pages ?: 0} pages, ${r?.pictures ?: 0} pictures. ", "Страниц: ${r?.pages ?: 0}, картинок: ${r?.pictures ?: 0}. ") + extra
                         Toast.makeText(this, tr("Word file saved", "Файл Word сохранён"), Toast.LENGTH_LONG).show()
                     }

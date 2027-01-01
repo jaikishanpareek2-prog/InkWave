@@ -263,6 +263,8 @@ private val BLOBS = arrayOf(
                 val now = System.currentTimeMillis()
                 for (k in ctx.cacheDir.listFiles() ?: emptyArray()) {
                     if (k == ScanDraft.file(ctx.cacheDir)) continue
+                    // unfinished scan photos and the edit draft are somebody's work in progress
+                    if (k.name == "scan_raw" || k.name == EditDraft.DIR) continue
                     if (now - k.lastModified() > 10 * 60 * 1000L) k.deleteRecursively()
                 }
             } catch (e: Exception) { Diag.handle(e) }
