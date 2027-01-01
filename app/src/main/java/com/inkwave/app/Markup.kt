@@ -244,6 +244,7 @@ class MarkView(context: Context) : View(context) {
 
     private fun push() {
         undoSt.add(ArrayList(items))
+        if (undoSt.size > 100) undoSt.removeAt(0)
         redoSt.clear()
         changed = true
         onHistory?.invoke()

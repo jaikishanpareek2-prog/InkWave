@@ -106,7 +106,10 @@ class ToolActivity : ComponentActivity() {
     internal val docs = CopyOnWriteArrayList<Doc>()
     internal val pages = ArrayList<PageRef>()
     internal val exec = Executors.newSingleThreadExecutor()
-    internal val cache = LruCache<Int, Bitmap>(400)
+    // counted in bytes (about 24 MB), so big thumbnails can never fill the phone's memory
+    internal val cache = object : LruCache<Int, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.allocationByteCount
+    }
     internal val pending = HashSet<Int>()
     internal val failed = HashMap<Int, Int>()
     // Page pictures have their own workers so saving never blocks them.

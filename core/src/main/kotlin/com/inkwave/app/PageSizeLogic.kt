@@ -23,8 +23,8 @@ object PageSizeLogic {
 
     /** Custom size in millimetres, or null when a side is not a sensible number. */
     fun custom(wMm: String, hMm: String): Pair<Float, Float>? {
-        val w = wMm.trim().replace(',', '.').toFloatOrNull() ?: return null
-        val h = hMm.trim().replace(',', '.').toFloatOrNull() ?: return null
+        val w = wMm.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
+        val h = hMm.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
         if (w < 20f || h < 20f || w > MAX_MM || h > MAX_MM) return null
         return Pair(mmToPt(w), mmToPt(h))
     }
@@ -55,7 +55,7 @@ object PageSizeLogic {
 
     /** Margin in millimetres from text, within 0..50, or null. */
     fun margin(text: String): Float? {
-        val m = text.trim().replace(',', '.').ifEmpty { "0" }.toFloatOrNull() ?: return null
+        val m = text.trim().replace(',', '.').ifEmpty { "0" }.toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
         return if (m < 0f || m > 50f) null else m
     }
 }

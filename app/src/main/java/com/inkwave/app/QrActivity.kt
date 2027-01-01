@@ -94,6 +94,11 @@ class QrActivity : ComponentActivity() {
 
     private val ui = Handler(Looper.getMainLooper())
     private val exec = Executors.newSingleThreadExecutor()
+
+    override fun onDestroy() {
+        exec.shutdown()
+        super.onDestroy()
+    }
     private var detBmp: Bitmap? = null
     private var decoding = false
     private val tick = object : Runnable {

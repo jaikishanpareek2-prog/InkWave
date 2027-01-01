@@ -47,7 +47,7 @@ object SplitPlan {
 
     /** Next page count to try after a part of [k] pages came out [size] bytes against the [max] wanted. */
     fun adjust(k: Int, size: Long, max: Long, left: Int): Int {
-        if (size <= 0) return k
+        if (size <= 0 || max <= 0 || left < 1) return k.coerceAtLeast(1)
         val f = max.toDouble() / size * 0.97
         return (k * f).toInt().coerceIn(1, left)
     }
