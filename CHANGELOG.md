@@ -3,6 +3,7 @@
 All notable changes to InkWave. Development builds are published as pre-releases; official releases come from version tags.
 
 ## Unreleased
+- Audit fix: Excel files with a huge empty gap between rows no longer shift later data to the wrong row; reading stops at the gap.
 - Audit fixes: page thumbnails in tools are limited by memory size; Markup undo keeps the last 100 steps; QR reader stops its worker when closed; page size ignores invalid numbers; Smart Split size guard.
 - Audit fixes: Settings cleanup keeps scan and edit drafts; every scan gets its own folder; long PDFs say exactly which pages were left out; scanned Word pages are never blank; a bad picture no longer stops Word, PowerPoint or Extract; PowerPoint pages of other sizes fit the slide; Word paragraphs continue across page breaks.
 - Fixes from the audit: a killed scan editor comes back to the same page and name, picture extraction never leaves a half written file in the zip, a language pack counts as installed only when it has the exact checked size, and the View toggle and Download buttons are bigger and have a label for TalkBack.

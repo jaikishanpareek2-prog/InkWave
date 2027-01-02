@@ -716,6 +716,7 @@ object OfXlsx {
         val merges = ArrayList<IntArray>()
         val p = pullOf(bytes)
         var rowList: ArrayList<OfXCell>? = null
+        var gapStop = false
         var colNext = 0
         var cType = ""
         var cStyle = 0
@@ -737,6 +738,8 @@ object OfXlsx {
                             rows.add(ArrayList())
                             gap++
                         }
+                        // a gap this big would put later rows in the wrong place, so reading stops here instead
+                        if (rows.size < want) gapStop = true
                     }
                     rowList = ArrayList()
                     colNext = 0
@@ -819,6 +822,7 @@ object OfXlsx {
                     }
                 } else if (n == "row") {
                     val rl = rowList
+                    if (gapStop) break
                     if (rl != null) {
                         rows.add(rl)
                         if (rows.size > 20000) break
